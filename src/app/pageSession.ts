@@ -2,6 +2,8 @@ import { database } from '../data/localDatabase';
 
 export type TodoSession = {
   date: string;
+  savedToday: string;
+  followsToday: boolean;
   view: 'date' | 'all';
   categoryId: string;
   completedOpen: boolean;

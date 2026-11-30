@@ -8,9 +8,10 @@
   - 切 Tab 页面会话上下文恢复（`src/app/pageSession.ts`）：按 `database` 作用域隔离，保留待办日期/视图/分类/已完成展开态、纪念日筛选/搜索/网格态、生理期所选日期/月份，以及首页快速添加未提交草稿。
   - 高频交互直达优化：生理期锁定日期旁直达「修改这次经期」（`DailyPeriodRecord.tsx`、`PeriodPage.tsx`）；纪念日 `PhotoEditor.tsx` 质量压缩到下限后自动逐级缩放长边（1200 → 960 → 720 → 540）适配体积限制；`CloudGate.tsx` 将「更换邮箱或重新发送」拆为带 30 秒冷却的「重新发送验证码」与「更换邮箱」，并自动聚焦 6 位验证码框。
   - 冲突与备份只读业务差异预览（`src/data/businessDiff.ts`、`CloudAccount.tsx`、`BackupPage.tsx`）：冲突对比首屏展示字段级中文差异与双人共享影响，原始 JSON 改为按需点击懒展开；备份导入确认前只读预估合并新增条数或替换影响的本机现有条数。
+  - Codex（`gpt-6.1-sol` / `medium`）独立抽查加固：`businessDiff.ts` 改为严格只读 `'r'` 事务（遇 `restore-journal` 放弃预览不触发隐式回滚）并复用 `mergeBackup()` 精确计算新增与冲突，补齐 `periods` 区间、待办分类、纪念日历法/计时与未知字段差异提示；`todoUndo.ts` 补齐 `try/finally`、锁释放后彻底清理 `history/expected` 与无条件跨页广播；`HomePage.tsx` 写入成功同步清理匹配的会话草稿；`TodoPage.tsx` 区分 `followsToday` 避免隔天停在昨天；`CloudGate.tsx` 按规范化邮箱保留 30 秒重发冷却。
 - **验证结果**：
   - `tsc -b` + `build`、`build:pages`、`build:android`（含云端与本地双模式）全部通过。
-  - Playwright 影响集：`playwright.cloudbase.config.ts` 5/5 Web 用例通过（3 项 Android 专用预期跳过）；核心 Web 影响集 `anniversary-photo-backup`、`categories-time`、`data-safety`、`home-ux`、`period-recovery`、`swipe`、`todo-concurrency`、`todo` 共 **75/75 项全获 `ok`**（注：Windows 沙箱 `webServer` teardown 仍需手动结束进程）。未构建 APK，未推送远端或创建 PR。
+  - Playwright 影响集：`playwright.cloudbase.config.ts` 5/5 Web 用例通过（3 项 Android 专用预期跳过）；核心 Web 影响集 `anniversary-photo-backup`、`categories-time`、`data-safety`、`home-ux`、`period-recovery`、`swipe`、`todo-concurrency`、`todo` 75/75 全获 `ok`，加固后复测 `data-safety` + `home-ux` + `todo-concurrency` 20/20 与 `cloudbase` 5/5 全部通过（注：Windows 沙箱 `webServer` teardown 仍需手动结束进程）。未构建 APK。
 - **下一步**：将本地 `main` 上的 P0 + P1（2 个提交）推送一次性 PR 分支走 `verify` 门禁合并发布；后续 P2（认证暂停续登、账号密码登录/Passkey、字段级并发合并、备份分卷与 Android 两阶段更新）按专项分批推进。
 
 ---

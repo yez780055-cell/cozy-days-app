@@ -68,6 +68,7 @@ export function CloudGate({ children }: { children: ReactNode }) {
   const exiting = useRef(false);
   const submitting = useRef(false);
   const codeInputRef = useRef<HTMLInputElement>(null);
+  const cooldownUntilByEmail = useRef(new Map<string, number>());
   const proof = useRef<{ verification: string; code: string; token: string }>();
 
   const signOut = useCallback(() => {
@@ -131,10 +132,21 @@ export function CloudGate({ children }: { children: ReactNode }) {
     return () => { sync.stop(); clearInterval(timer); };
   }, [scope, page, signOut]);
 
+  function startCooldown(targetEmail: string) {
+    const key = targetEmail.trim().toLowerCase();
+    cooldownUntilByEmail.current.set(key, Date.now() + 30000);
+    setResendCooldown(30);
+  }
+
+  function syncCooldown(targetEmail: string) {
+    const until = cooldownUntilByEmail.current.get(targetEmail.trim().toLowerCase()) ?? 0;
+    const remaining = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+    setResendCooldown(remaining);
+  }
+
   function resetVerification() {
     setVerification('');
     setCode('');
-    setResendCooldown(0);
     proof.current = undefined;
     setError('');
     setErrorCode('');
@@ -142,16 +154,24 @@ export function CloudGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
-    const timer = window.setTimeout(() => setResendCooldown(prev => Math.max(0, prev - 1)), 1000);
+    const timer = window.setTimeout(() => syncCooldown(email), 1000);
     return () => clearTimeout(timer);
-  }, [resendCooldown]);
+  }, [resendCooldown, email]);
 
   useEffect(() => {
-    if (verification && !emailVerified) codeInputRef.current?.focus();
-  }, [verification, emailVerified]);
+    if (verification && !emailVerified) {
+      syncCooldown(email);
+      codeInputRef.current?.focus();
+    }
+  }, [verification, emailVerified, email]);
 
   async function resendCode() {
-    if (submitting.current || resendCooldown > 0 || !email.trim()) return;
+    if (submitting.current || !email.trim()) return;
+    const until = cooldownUntilByEmail.current.get(email.trim().toLowerCase()) ?? 0;
+    if (until > Date.now()) {
+      syncCooldown(email);
+      return;
+    }
     submitting.current = true;
     setBusy(true);
     setError('');
@@ -161,7 +181,7 @@ export function CloudGate({ children }: { children: ReactNode }) {
       setVerification(nextId);
       setCode('');
       proof.current = undefined;
-      setResendCooldown(30);
+      startCooldown(email);
     } catch (reason) {
       setError(message(reason));
       setErrorCode(reason instanceof CloudError ? reason.code : '');
@@ -206,7 +226,7 @@ export function CloudGate({ children }: { children: ReactNode }) {
         await openAccount();
       } else if (!verification) {
         setVerification(await sendEmailCode(email.trim(), page === 'signup'));
-        setResendCooldown(30);
+        startCooldown(email);
       } else {
         const enteredCode = code.trim();
         if (proof.current?.verification !== verification || proof.current.code !== enteredCode) {

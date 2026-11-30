@@ -144,6 +144,9 @@ export function HomePage({ onNavigate, onSettings, startup, onInitialReady }: {
       return;
     }
     setTodos(current => [...current, { ...draft, id }]);
+    if (getPageSession('home')?.quickAddText.trim() === text) {
+      setPageSession('home', { quickAddOpen: false, quickAddText: '' });
+    }
     setQuickAddText('');
     setQuickAddOpen(false);
     try {

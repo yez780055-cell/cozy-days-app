@@ -49,6 +49,18 @@ function emit() {
   listeners.forEach(listener => listener());
 }
 
+function pruneScopeHistory(state: ScopeUndoState) {
+  if (state.busy.size) return;
+  const now = Date.now();
+  const stillLive = state.undos.filter(record => record.expiresAt > now);
+  if (stillLive.length !== state.undos.length) state.undos = stillLive;
+  const liveIds = new Set(state.undos.map(record => record.snapshot.id));
+  state.history = state.history.filter(record => liveIds.has(record.snapshot.id));
+  for (const id of state.expected.keys()) {
+    if (!liveIds.has(id)) state.expected.delete(id);
+  }
+}
+
 export function subscribeTodoUndo(listener: () => void) {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
@@ -70,6 +82,7 @@ export function recordTodoUndo(
 ) {
   if (snapshot.id === undefined) return;
   const state = getScope();
+  pruneScopeHistory(state);
   state.expected.set(snapshot.id, expectedAfter);
   const record: UndoRecord = {
     token: ++state.sequence,
@@ -87,13 +100,7 @@ export function recordTodoUndo(
 export function expireTodoUndo(token: number) {
   const state = getScope();
   state.undos = state.undos.filter(record => record.token !== token);
-  const liveIds = new Set(state.undos.map(record => record.snapshot.id));
-  if (!state.busy.size) {
-    state.history = state.history.filter(record => liveIds.has(record.snapshot.id));
-    for (const id of state.expected.keys()) {
-      if (!liveIds.has(id)) state.expected.delete(id);
-    }
-  }
+  pruneScopeHistory(state);
   emit();
 }
 
@@ -128,10 +135,8 @@ async function runFallbackAction(
       const row = await todoRepository.restore({ ...snapshot, completed: target.completed });
       onRestored(structuredClone(row));
     }
-    window.dispatchEvent(new Event(todoUndoChangedEvent));
     return { ok: true };
   } catch (reason) {
-    window.dispatchEvent(new Event(todoUndoChangedEvent));
     return {
       ok: false,
       error: reason instanceof TodoConflictError ? reason.message : '撤销失败，请重试。',
@@ -145,46 +150,56 @@ export async function performTodoUndo(token: number) {
   const record = state.undos.find(item => item.token === token);
   if (!record || Date.now() >= record.expiresAt || state.busy.size) return;
   state.busy.add(token);
-  const operations = state.history.filter(item => item.snapshot.id === record.snapshot.id);
-  let target: Todo | null = operations[0].snapshot;
-  for (const item of operations) {
-    if (item.undone || item.token === token) continue;
-    target = item.kind === 'delete' ? null : { ...item.snapshot, completed: !item.snapshot.completed };
-  }
-  const id = record.snapshot.id!;
-  if (!state.expected.has(id)) {
+  let broadcasted = false;
+  try {
+    const operations = state.history.filter(item => item.snapshot.id === record.snapshot.id);
+    let target: Todo | null = operations[0].snapshot;
+    for (const item of operations) {
+      if (item.undone || item.token === token) continue;
+      target = item.kind === 'delete' ? null : { ...item.snapshot, completed: !item.snapshot.completed };
+    }
+    const id = record.snapshot.id!;
+    if (!state.expected.has(id)) return;
+    const expected = state.expected.get(id)!;
+    let restored: Todo | undefined;
+    let success = false;
+    let errorMessage = '';
+    const executorEntry = activeExecutor?.scope === scopeKey ? activeExecutor : null;
+    if (executorEntry) {
+      success = target === null
+        ? (expected === null || await executorEntry.executor.remove(id, expected))
+        : expected !== null
+          ? await executorEntry.executor.complete(id, target.completed, expected)
+          : await executorEntry.executor.restore({ ...record.snapshot, completed: target.completed }, row => { restored = row; });
+      if (!success && activeExecutor !== executorEntry) {
+        errorMessage = '撤销未完成，请刷新后重试。';
+      }
+    } else {
+      const result = await runFallbackAction(target, expected, record.snapshot, row => { restored = row; });
+      success = result.ok;
+      errorMessage = result.error ?? '';
+    }
+    broadcasted = true;
+    if (success) {
+      if (target === null) state.expected.set(id, null);
+      else if (expected !== null) state.expected.set(id, { ...expected, completed: target.completed });
+      else if (restored) state.expected.set(id, restored);
+      else state.expected.delete(id);
+      record.undone = true;
+      state.undos = state.undos.filter(item => item.token !== token);
+      state.error = '';
+    } else if (errorMessage) {
+      state.error = errorMessage;
+    }
+  } catch (reason) {
+    broadcasted = true;
+    state.error = reason instanceof TodoConflictError ? reason.message : '撤销失败，请重试。';
+  } finally {
     state.busy.delete(token);
-    return;
-  }
-  const expected = state.expected.get(id)!;
-  let restored: Todo | undefined;
-  let success = false;
-  let errorMessage = '';
-  const executor = activeExecutor?.scope === scopeKey ? activeExecutor.executor : null;
-  if (executor) {
-    success = target === null
-      ? (expected === null || await executor.remove(id, expected))
-      : expected !== null
-        ? await executor.complete(id, target.completed, expected)
-        : await executor.restore({ ...record.snapshot, completed: target.completed }, row => { restored = row; });
-  } else {
-    const result = await runFallbackAction(target, expected, record.snapshot, row => { restored = row; });
-    success = result.ok;
-    errorMessage = result.error ?? '';
-  }
-  if (success) {
-    if (target === null) state.expected.set(id, null);
-    else if (expected !== null) state.expected.set(id, { ...expected, completed: target.completed });
-    else if (restored) state.expected.set(id, restored);
-    else state.expected.delete(id);
-    record.undone = true;
-    state.error = '';
-    expireTodoUndo(token);
-  } else if (errorMessage) {
-    state.error = errorMessage;
+    pruneScopeHistory(state);
     emit();
+    if (broadcasted) window.dispatchEvent(new Event(todoUndoChangedEvent));
   }
-  state.busy.delete(token);
 }
 
 let cachedVersion = -1;

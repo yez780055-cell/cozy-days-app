@@ -137,7 +137,7 @@ export function BackupPage({ onBack }: { onBack: () => void }) {
           </dl>
           {selection.impact && <p className="settings-notice">
             {mode === 'merge'
-              ? `预计新增：待办 ${selection.impact.newTodos} 条、分类 ${selection.impact.newCategories} 个、纪念日 ${selection.impact.newAnniversaries} 条、生理期区间 ${selection.impact.newPeriods} 段；本机现有记录将保留。`
+              ? `预计新增：待办 ${selection.impact.newTodos} 条、分类 ${selection.impact.newCategories} 个、纪念日 ${selection.impact.newAnniversaries} 条、生理期区间 ${selection.impact.newPeriods} 段${selection.impact.periodConflicts > 0 ? `（另有 ${selection.impact.periodConflicts} 项生理期冲突将保留本机版本）` : ''}；本机现有记录将保留。`
               : `本机当前有待办 ${selection.impact.currentTodos} 条、分类 ${selection.impact.currentCategories} 个、纪念日 ${selection.impact.currentAnniversaries} 条、生理期区间 ${selection.impact.currentPeriods} 段，将被此备份替换（替换前会自动留存一份备份）。`}
           </p>}
           <fieldset disabled={busy}>

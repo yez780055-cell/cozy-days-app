@@ -27,7 +27,12 @@ export default function TodoPage({initialDialog,initialAll=false}:{initialDialog
 
 export function TodoView({ store, initialDialog, initialAll=false }: { store: TodoStore; initialDialog?: InitialDialog; initialAll?: boolean }) {
   const savedSession = getPageSession('todo');
-  const [date, setDate] = useState(() => savedSession?.date && isDateKey(savedSession.date) ? savedSession.date : todayKey());
+  const [date, setDate] = useState(() => {
+    const currentToday = todayKey();
+    if (!savedSession?.date || !isDateKey(savedSession.date)) return currentToday;
+    if (savedSession.followsToday && savedSession.savedToday !== currentToday) return currentToday;
+    return savedSession.date;
+  });
   const [view, setView] = useState<'date' | 'all'>(() => initialAll ? 'all' : (savedSession?.view ?? 'date'));
   const [categoryId,setCategoryId]=useState(() => savedSession?.categoryId ?? 'all');
   const [dialog, setDialog] = useState<'add' | 'edit' | 'delete' | 'calendar' | 'categories' | null>(
@@ -50,7 +55,8 @@ export function TodoView({ store, initialDialog, initialAll=false }: { store: To
   const totalForDate = dateTodos.length;
   const completedForDate = dateTodos.filter(todo => todo.completed).length;
   useEffect(() => {
-    setPageSession('todo', { date, view, categoryId, completedOpen });
+    const currentToday = todayKey();
+    setPageSession('todo', { date, savedToday: currentToday, followsToday: date === currentToday, view, categoryId, completedOpen });
   }, [date, view, categoryId, completedOpen]);
   useEffect(() => {
     if (initialDialog === 'undo') return;

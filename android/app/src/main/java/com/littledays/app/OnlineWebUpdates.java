@@ -39,23 +39,42 @@ final class OnlineWebUpdates {
         }
     }
 
+    static final class CheckResult {
+        final Release release;
+        final boolean shellUpgradeAvailable;
+        final int newerShell;
+        final boolean truncated;
+
+        CheckResult(Release release, boolean shellUpgradeAvailable, int newerShell, boolean truncated) {
+            this.release = release;
+            this.shellUpgradeAvailable = shellUpgradeAvailable;
+            this.newerShell = newerShell;
+            this.truncated = truncated;
+        }
+    }
+
     Release check(int current, int failed, boolean prerelease) throws Exception {
+        return checkWithStatus(current, failed, prerelease).release;
+    }
+
+    CheckResult checkWithStatus(int current, int failed, boolean prerelease) throws Exception {
         String value = BuildConfig.WEB_UPDATE_ROOT;
         int shell = BuildConfig.VERSION_CODE;
         if (value.isEmpty()) {
-            return new GitHubWebReleases(shell, prerelease).check(current, failed, OnlineWebUpdates::read);
+            return new GitHubWebReleases(shell, prerelease).checkWithStatus(current, failed, OnlineWebUpdates::read);
         }
         URI root = new URI(value.endsWith("/") ? value : value + "/");
         if (!"https".equals(root.getScheme()) || root.getHost() == null || root.getUserInfo() != null
                 || root.getRawQuery() != null || root.getRawFragment() != null) throw new IOException("Invalid update root");
         URI catalog = root.resolve("shell-" + shell + "/");
         String payload = read(catalog.resolve("latest.json").toURL(), MAX_CATALOG, false, true);
-        if (payload == null) return null;
+        if (payload == null) return new CheckResult(null, false, 0, false);
         JSONObject json = new JSONObject(payload);
         long web = integer(json, "web");
         URL url = catalog.resolve("web-" + web + "/" + packageName(shell, web)).toURL();
         Release release = parseCatalog(json, shell, url, false);
-        return release.web <= current || release.web == failed ? null : release;
+        Release eligible = release.web <= current || release.web == failed ? null : release;
+        return new CheckResult(eligible, false, 0, false);
     }
 
     static String packageName(int shell, long web) {

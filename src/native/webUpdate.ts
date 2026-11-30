@@ -1,12 +1,26 @@
 import { useSyncExternalStore } from 'react';
+import { persistPageSession } from '../app/pageSession';
 import { AndroidShell, androidPageReady, type WebUpdateProgress } from './shell';
 
 type Version = Awaited<ReturnType<typeof AndroidShell.updateInfo>>;
 type Release = NonNullable<Awaited<ReturnType<typeof AndroidShell.checkOnlineUpdate>>['release']>;
-type Status = 'idle' | 'checking' | 'unconfigured' | 'current' | 'available' | 'offline' | 'checkFailed'
+type Status = 'idle' | 'checking' | 'unconfigured' | 'current' | 'available' | 'shellUpgrade'
+  | 'staging' | 'staged' | 'offline' | 'checkFailed'
   | 'importing' | 'restoring' | 'nativeFailed' | 'installed' | 'rolledBack' | 'onlineFailed' | WebUpdateProgress['stage'];
 
-let state: { status: Status; version?: Version; release?: Release; prompt: boolean; feedback: boolean; error?: string; received: number; total?: number } = {
+let state: {
+  status: Status;
+  version?: Version;
+  release?: Release;
+  stagedWeb?: number;
+  newerShell?: number;
+  truncated?: boolean;
+  prompt: boolean;
+  feedback: boolean;
+  error?: string;
+  received: number;
+  total?: number;
+} = {
   status: 'idle', prompt: false, feedback: false, received: 0,
 };
 // Automatic checks run once per document lifetime, even after dismissal.
@@ -30,7 +44,7 @@ export function isOnlineUpdateBusy(status: Status) {
 }
 
 export function isUpdateBusy(status: Status) {
-  return isOnlineUpdateBusy(status) || status === 'checking' || status === 'importing' || status === 'restoring';
+  return isOnlineUpdateBusy(status) || status === 'staging' || status === 'checking' || status === 'importing' || status === 'restoring';
 }
 
 function message(cause: unknown, fallback: string) {
@@ -40,15 +54,34 @@ function message(cause: unknown, fallback: string) {
 export async function checkWebUpdate(startup = false) {
   if (isUpdateBusy(state.status) || (startup && startupChecked)) return;
   if (startup) startupChecked = true;
-  setState({ status: 'checking', release: undefined, error: undefined, prompt: false, feedback: !startup });
+  setState({
+    status: 'checking', release: undefined, newerShell: undefined, truncated: undefined,
+    error: undefined, prompt: false, feedback: !startup,
+  });
   try {
     await androidPageReady;
     const version = await AndroidShell.updateInfo();
-    setState({ version });
+    setState({ version, stagedWeb: version.stagedWeb });
     if (version.outcome) { setState({ status: version.outcome, prompt: true, feedback: true }); return; }
+    if (version.stagedWeb && version.stagedWeb > version.web) {
+      setState({ status: 'staged', stagedWeb: version.stagedWeb, prompt: true, feedback: true });
+      return;
+    }
     if (!navigator.onLine) { setState({ status: 'offline', prompt: false }); return; }
-    const { configured, release } = await AndroidShell.checkOnlineUpdate({ retryFailed: !startup, prerelease: false });
-    setState({ status: release ? 'available' : configured ? 'current' : 'unconfigured', release, prompt: Boolean(release) });
+    const { configured, release, shellUpgradeAvailable, newerShell, truncated } = await AndroidShell.checkOnlineUpdate({ retryFailed: !startup, prerelease: false });
+    if (release) {
+      setState({ status: 'available', release, newerShell, truncated: false, prompt: true });
+    } else if (shellUpgradeAvailable || truncated) {
+      setState({
+        status: 'shellUpgrade',
+        release: undefined,
+        newerShell,
+        truncated: !!truncated,
+        prompt: !startup,
+      });
+    } else {
+      setState({ status: configured ? 'current' : 'unconfigured', release: undefined, prompt: false });
+    }
   } catch (cause) {
     setState({ status: navigator.onLine ? 'checkFailed' : 'offline', prompt: false,
       error: startup ? undefined : message(cause, '暂时无法检查更新。可以继续使用本地网页。') });
@@ -56,12 +89,53 @@ export async function checkWebUpdate(startup = false) {
 }
 
 export function dismissWebUpdate() {
-  if (!isUpdateBusy(state.status)) setState({ prompt: false });
+  if (!isOnlineUpdateBusy(state.status) && state.status !== 'checking') setState({ prompt: false });
+}
+
+export async function stageOnlineWebUpdate() {
+  const release = state.release;
+  if (!release || isUpdateBusy(state.status)) return;
+  if (!state.version?.supportsTwoStage || typeof AndroidShell.stageOnlineUpdate !== 'function') {
+    return installOnlineWebUpdate();
+  }
+  setState({ status: 'staging', feedback: true, received: 0, total: release.bytes, error: undefined, prompt: true });
+  try {
+    const listener = await AndroidShell.addListener('webUpdateProgress', progress => {
+      setState({ received: progress.received, total: progress.total });
+    });
+    try {
+      const result = await AndroidShell.stageOnlineUpdate({ web: release.web });
+      setState({ status: 'staged', stagedWeb: result.web, prompt: true, error: undefined });
+    } finally {
+      void listener.remove();
+    }
+  } catch (cause) {
+    const code = (cause as { code?: string } | null)?.code;
+    if (code === 'UNIMPLEMENTED') {
+      setState({ status: 'available' });
+      return installOnlineWebUpdate();
+    }
+    setState({ status: 'onlineFailed', error: message(cause, '后台下载未完成，请重试。') });
+  }
+}
+
+export async function activateStagedWebUpdate() {
+  const targetWeb = state.stagedWeb ?? state.release?.web;
+  if (!targetWeb || isUpdateBusy(state.status) || typeof AndroidShell.activateStagedUpdate !== 'function') return;
+  // Persist active account drafts before switching WebView bundle.
+  persistPageSession();
+  setState({ status: 'installing', feedback: true, error: undefined, prompt: true });
+  try {
+    await AndroidShell.activateStagedUpdate({ web: targetWeb });
+  } catch (cause) {
+    setState({ status: 'onlineFailed', stagedWeb: undefined, error: message(cause, '切换更新未完成，请重试。') });
+  }
 }
 
 export async function installOnlineWebUpdate() {
   const release = state.release;
   if (!release || isUpdateBusy(state.status)) return;
+  persistPageSession();
   setState({ status: 'downloading', feedback: true, received: 0, total: undefined, error: undefined, prompt: true });
   try {
     const listener = await AndroidShell.addListener('webUpdateProgress', progress => {

@@ -22,6 +22,13 @@ public class AndroidShellPlugin extends Plugin {
     private static final AtomicBoolean UPDATING = new AtomicBoolean();
     private final OnlineWebUpdates online = new OnlineWebUpdates();
     private volatile OnlineWebUpdates.Release offered;
+    private volatile StagedUpdate stagedReady;
+
+    private static final class StagedUpdate {
+        final int web;
+        final File directory;
+        StagedUpdate(int web, File directory) { this.web = web; this.directory = directory; }
+    }
 
     @PluginMethod
     public void homeBack(PluginCall call) {
@@ -44,7 +51,13 @@ public class AndroidShellPlugin extends Plugin {
         activity.runOnUiThread(() -> {
             if (activity.pageReady(call.getInt("startupToken", -1), call.getBoolean("darkStatusIcons", true),
                     call.getBoolean("darkNavigationIcons", true))) {
-                UPDATES.execute(() -> activity.bundles().prune());
+                UPDATES.execute(() -> {
+                    var ready = stagedReady;
+                    if (ready == null || !ready.directory.isDirectory()) {
+                        stagedReady = null;
+                        activity.bundles().prune();
+                    }
+                });
                 call.resolve();
             } else {
                 call.reject("网页尚未完成启动。");
@@ -55,8 +68,14 @@ public class AndroidShellPlugin extends Plugin {
     @PluginMethod
     public void updateInfo(PluginCall call) {
         var activity = (MainActivity) getActivity();
-        call.resolve(new JSObject().put("shell", BuildConfig.VERSION_CODE).put("web", activity.bundles().activeRevision())
-            .put("outcome", activity.bundles().takeOutcome()));
+        var info = new JSObject().put("shell", BuildConfig.VERSION_CODE).put("web", activity.bundles().activeRevision())
+            .put("outcome", activity.bundles().takeOutcome())
+            .put("supportsTwoStage", true);
+        var ready = stagedReady;
+        if (ready != null && ready.directory.isDirectory() && ready.web > activity.bundles().activeRevision()) {
+            info.put("stagedWeb", ready.web);
+        }
+        call.resolve(info);
     }
 
     @PluginMethod
@@ -68,11 +87,83 @@ public class AndroidShellPlugin extends Plugin {
                 var result = new JSObject().put("configured", true);
                 var bundles = activity.bundles();
                 int failed = call.getBoolean("retryFailed", false) ? 0 : bundles.failedRevision();
-                offered = online.check(bundles.activeRevision(), failed, call.getBoolean("prerelease", false));
+                var checked = online.checkWithStatus(bundles.activeRevision(), failed, call.getBoolean("prerelease", false));
+                offered = checked.release;
                 if (offered != null) result.put("release", new JSObject().put("web", offered.web).put("bytes", offered.bytes));
+                if (checked.shellUpgradeAvailable) {
+                    result.put("shellUpgradeAvailable", true).put("newerShell", checked.newerShell);
+                }
+                if (checked.truncated) result.put("truncated", true);
                 call.resolve(result);
             } catch (Exception error) {
                 call.reject("暂时无法连接更新源或读取版本信息。可以继续使用本地网页。", error);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void stageOnlineUpdate(PluginCall call) {
+        var activity = (MainActivity) getActivity();
+        var release = offered;
+        if (release == null || release.web != call.getInt("web", 0)) {
+            call.reject("更新信息已失效，请重新检查更新。");
+            return;
+        }
+        if (!beginUpdate(call, activity)) return;
+        UPDATES.execute(() -> {
+            boolean keepStaged = false;
+            try {
+                if (release.web <= activity.bundles().activeRevision()) throw new IOException("Package is no longer newer");
+                stagedReady = null;
+                var bundles = activity.bundles();
+                File staged = DeltaWebUpdates.prepareOrFull(
+                    () -> bundles.prepareDelta(release, online.files(release),
+                        (received, total) -> progress("downloading", received, total),
+                        () -> progress("verifying", 0, 0)),
+                    bundles::discardStaged,
+                    () -> prepareFullDownload(activity, release));
+                stagedReady = new StagedUpdate(release.web, staged);
+                keepStaged = true;
+                call.resolve(new JSObject().put("web", release.web).put("staged", true));
+            } catch (WebBundles.SignatureMismatch error) {
+                call.reject("网页包签名与当前 APK 不匹配。", error);
+            } catch (SecurityException error) {
+                call.reject("网页包 SHA-256 校验失败，请重试。", error);
+            } catch (Exception error) {
+                call.reject("下载未完成。请检查网络和可用存储空间后重试。", error);
+            } finally {
+                if (!keepStaged) {
+                    stagedReady = null;
+                    activity.bundles().discardStaged();
+                }
+                UPDATING.set(false);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void activateStagedUpdate(PluginCall call) {
+        var activity = (MainActivity) getActivity();
+        var ready = stagedReady;
+        if (ready == null || ready.web != call.getInt("web", 0) || !ready.directory.isDirectory()) {
+            call.reject("待切换的网页包已失效，请重新检查更新。");
+            return;
+        }
+        if (!beginUpdate(call, activity)) return;
+        UPDATES.execute(() -> {
+            try {
+                var bundles = activity.bundles();
+                if (ready.web <= bundles.activeRevision()) throw new IOException("Package is no longer newer");
+                progress("installing", 0, 0);
+                File directory = bundles.activate(ready.directory, ready.web);
+                stagedReady = null;
+                reload(call, activity, directory);
+            } catch (Exception error) {
+                call.reject("切换更新未完成，请重试。", error);
+            } finally {
+                stagedReady = null;
+                activity.bundles().discardStaged();
+                UPDATING.set(false);
             }
         });
     }
@@ -89,6 +180,7 @@ public class AndroidShellPlugin extends Plugin {
         UPDATES.execute(() -> {
             try {
                 if (release.web <= activity.bundles().activeRevision()) throw new IOException("Package is no longer newer");
+                stagedReady = null;
                 var bundles = activity.bundles();
                 File staged = DeltaWebUpdates.prepareOrFull(
                     () -> bundles.prepareDelta(release, online.files(release),
@@ -106,6 +198,7 @@ public class AndroidShellPlugin extends Plugin {
             } catch (Exception error) {
                 call.reject("下载未完成。请检查网络和可用存储空间后重试。", error);
             } finally {
+                stagedReady = null;
                 activity.bundles().discardStaged();
                 UPDATING.set(false);
             }
@@ -165,6 +258,7 @@ public class AndroidShellPlugin extends Plugin {
         UPDATES.execute(() -> {
             try (var input = getContext().getContentResolver().openInputStream(uri)) {
                 if (input == null) throw new IllegalArgumentException("无法读取文件");
+                stagedReady = null;
                 File directory = activity.bundles().install(input, null, () -> {});
                 reload(call, activity, directory);
             } catch (Exception error) {
@@ -180,6 +274,7 @@ public class AndroidShellPlugin extends Plugin {
         var activity = (MainActivity) getActivity();
         if (!beginUpdate(call, activity)) return;
         try {
+            stagedReady = null;
             activity.bundles().reset();
             reload(call, activity, null);
         } catch (IllegalStateException error) {

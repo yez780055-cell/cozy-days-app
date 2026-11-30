@@ -3,35 +3,42 @@ import { type Page } from '@playwright/test';
 type Outcome = 'installed' | 'rolledBack';
 export type Fixture = {
   web: number; checks: boolean[]; prereleaseChecks: boolean[]; installs: number[];
-  offers: boolean; checkError: boolean; manualError: boolean;
+  stages: number[]; activations: number[];
+  offers: boolean; shellUpgradeAvailable?: boolean; newerShell?: number; truncated?: boolean;
+  checkError: boolean; manualError: boolean;
   readyCalls: { startupToken?: number | null; darkStatusIcons?: boolean; darkNavigationIcons?: boolean }[];
   readyAcknowledged: number; safeAreaRequested: boolean; releaseSafeArea(): void;
   update(stage: string, received?: number, total?: number): void;
+  completeStage(web?: number): void;
   fail(message: string): void;
 };
 
 export async function mockShell(page: Page, options: { offline?: boolean; outcome?: Outcome; current?: boolean; checkDelay?: number; checkError?: boolean;
+  shellUpgradeAvailable?: boolean; newerShell?: number; truncated?: boolean;
   holdSafeArea?: boolean; safeAreaError?: boolean; startupToken?: number | null; omitStartupToken?: boolean; readyError?: boolean } = {}, navigate = true) {
-  await page.addInitScript(({ offline, outcome, current, checkDelay, checkError, holdSafeArea, safeAreaError, startupToken = 0, omitStartupToken, readyError }) => {
+  await page.addInitScript(({ offline, outcome, current, checkDelay, checkError, shellUpgradeAvailable, newerShell, truncated, holdSafeArea, safeAreaError, startupToken = 0, omitStartupToken, readyError }) => {
     if (offline) Object.defineProperty(navigator, 'onLine', { get: () => false });
     let offeredOutcome = outcome;
     let progress: ((value: unknown) => void) | undefined;
     let rejectInstall: ((error: Error) => void) | undefined;
+    let resolveStage: ((value: { web: number; staged: boolean }) => void) | undefined;
     const bytes = 8 * 1024 * 1024;
     let releaseArea: (() => void) | undefined;
     let areaReleased = !holdSafeArea;
     const fixture: Fixture = {
-      web: 2, checks: [], prereleaseChecks: [], installs: [], offers: !current, checkError: !!checkError, manualError: false,
+      web: 2, checks: [], prereleaseChecks: [], installs: [], stages: [], activations: [],
+      offers: !current, shellUpgradeAvailable, newerShell, truncated, checkError: !!checkError, manualError: false,
       readyCalls: [], readyAcknowledged: 0, safeAreaRequested: false,
       releaseSafeArea: () => { areaReleased = true; releaseArea?.(); },
       update: (stage, received = 0, total = bytes) => progress?.({ stage, received, total }),
+      completeStage: (web = 3) => resolveStage?.({ web, staged: true }),
       fail: message => rejectInstall?.(new Error(message)),
     };
     Object.assign(window, {
       fixture, androidBridge: {},
       Capacitor: {
         PluginHeaders: [{ name: 'CozyAndroidShell', methods: [
-          ...['getSafeArea', 'ready', 'updateInfo', 'checkOnlineUpdate', 'installOnlineUpdate', 'importUpdate', 'restoreBundled']
+          ...['getSafeArea', 'ready', 'updateInfo', 'checkOnlineUpdate', 'stageOnlineUpdate', 'activateStagedUpdate', 'installOnlineUpdate', 'importUpdate', 'restoreBundled']
             .map(name => ({ name, rtype: 'promise' })),
           { name: 'addListener', rtype: 'callback' },
         ] }],
@@ -53,7 +60,7 @@ export async function mockShell(page: Page, options: { offline?: boolean; outcom
             return;
           }
           if (method === 'updateInfo') {
-            const result = { shell: 4, web: fixture.web, outcome: offeredOutcome };
+            const result = { shell: 4, web: fixture.web, outcome: offeredOutcome, supportsTwoStage: true };
             offeredOutcome = undefined;
             return result;
           }
@@ -62,7 +69,20 @@ export async function mockShell(page: Page, options: { offline?: boolean; outcom
             if (checkDelay) await new Promise(resolve => setTimeout(resolve, checkDelay));
             fixture.prereleaseChecks.push(args.prerelease);
             if (fixture.checkError) throw new Error('暂时无法连接更新源。');
-            return { configured: true, release: fixture.offers ? { web: 3, bytes } : undefined };
+            return {
+              configured: true,
+              release: fixture.offers ? { web: 3, bytes } : undefined,
+              ...(fixture.shellUpgradeAvailable ? { shellUpgradeAvailable: true, newerShell: fixture.newerShell } : {}),
+              ...(fixture.truncated ? { truncated: true } : {}),
+            };
+          }
+          if (method === 'stageOnlineUpdate') {
+            fixture.stages.push(args.web);
+            return new Promise((resolve, reject) => { resolveStage = resolve; rejectInstall = reject; });
+          }
+          if (method === 'activateStagedUpdate') {
+            fixture.activations.push(args.web);
+            return new Promise((_, reject) => { rejectInstall = reject; });
           }
           if (method === 'installOnlineUpdate') {
             fixture.installs.push(args.web);

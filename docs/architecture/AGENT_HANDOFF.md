@@ -1,6 +1,23 @@
 # 当前开发检查点
 
-## 2026-11-30 UX P2-3 备份恢复自动闭环与大容量解耦评估批次（本地 `main` 已提交，未推送）
+## 2026-11-30 UX P2-4 Android 两阶段静默更新与版本发现修复批次（本地 `main` 已提交，未推送）
+- **远端 `origin/main` 已合并基线**：`dc12699`（PR #40）；本地 `main` 含 P2-1a (`fe0bcd5`)、P2-1b (`9d1d5cc`)、P2-2 (`2269a0e`)、P2-3 (`3daa901`) 及本批 P2-4 提交（P2 全部 5 个子批次已在本地 `main` 独立提交闭环）。
+- **本批实施范围（P2-4 · 有界分页版本发现 + 两阶段静默更新）**：
+  - 有界分页与高壳版本识别（`android/app/src/main/java/com/littledays/app/GitHubWebReleases.java`、`OnlineWebUpdates.java`、`AndroidShellPlugin.java`）：
+    - 修正单页 `?per_page=100` 截断导致误报「当前已是最新版本」的问题：支持最多 `MAX_PAGES = 5`（每页 100 条）有界分页，识别更高外壳发布（`higherShell`）与满页截断（`truncated`），即使找到 `web <= current` 或 `web == failed` 也保留 `truncated` 标志；保留原 `check()` 签名与全部 RSA 签名、SHA-256、体积/路径/URL 重定向校验。
+  - 两阶段静默更新与能力协商（`AndroidShellPlugin.java`、`src/native/shell.ts`、`src/native/webUpdate.ts`、`src/native/AndroidWebUpdate.tsx`）：
+    - 原生层新增 `stageOnlineUpdate`（阶段一：后台非阻塞下载与验签，复用 `DeltaWebUpdates.prepareOrFull` 增量+完整包兜底，成功后保留 `stagedReady` 不重载）与 `activateStagedUpdate`（阶段二：短暂激活切换，完整保留启动令牌与 15 秒启动失败自动回滚）；`updateInfo()` 返回 `supportsTwoStage: true` 与 `stagedWeb`；`ready()` 触发 `prune()` 时跳过有效的 `stagedReady` 目录防止普通重载误删；手动导包/恢复内置时同步清理 `stagedReady`；
+    - 前端仅在 `version.supportsTwoStage` 为真时呈现「后台准备」（旧 APK 零破绽且遇 `UNIMPLEMENTED` 自动降级单步更新）；阶段一后台下载期间不设 `.app-shell` `inert`，用户可继续操作应用；阶段二切换前调用 `persistPageSession()` 落盘当前账号草稿；无 `release` 的激活失败态提供「重新检查」而非无操作按钮；高壳或截断态清晰提示升级新版 APK（保留本机记录）。
+  - Codex（`gpt-6.1-sol` + `high`）独立只读审查加固：静态确认 Java 语法/类型/签名/回滚无漏洞，全部修复 4 项 P2 边界问题（满页截断保留 `truncated`、显式 `supportsTwoStage` 能力协商与 `UNIMPLEMENTED` 降级、`ready()` `prune()` 保护有效 `stagedReady` 目录、无 `release` 失败态改显「重新检查」）。
+- **验证结果**：
+  - `build`、`build:pages`、`build:android`（cloud/local）全部通过；`test:ci:policy` 21/21 全部通过。
+  - `playwright.android.config.ts`：19/19 全部 `ok`（`interaction` 5/5 + `web-update` 14/14，含新增两阶段非阻塞后台准备/切换与高壳 APK 升级引导用例；Windows 沙箱 `webServer` teardown 仍需手动结束进程）。
+  - 注：本机仅安装 JDK 17（`:capacitor-android` 需 JDK 21），完整 Android Gradle 编译与原生 ART 门禁须在推一次性 PR 分支后由 Linux CI `verify` / `native-delta` 门禁执行；未构建 APK，未推送远端。
+- **下一步**：P2（P2-1a / P2-1b / P2-2 / P2-3 / P2-4）5 个提交已在本地 `main` 全部完成，可按既有流程推送一次性远端 PR 分支走 `verify` 与适用原生 ART 门禁验证。
+
+---
+
+## 2026-11-30 UX P2-3 备份恢复自动闭环与大容量解耦评估批次（本地 `main` 已提交 `3daa901`，未推送）
 - **远端 `origin/main` 已合并基线**：`dc12699`（PR #40）；本地 `main` 含 P2-1a (`fe0bcd5`)、P2-1b (`9d1d5cc`)、P2-2 (`2269a0e`) 及本批 P2-3 提交。
 - **本批实施范围（P2-3 · 备份恢复自动闭环 + 大容量解耦架构评估）**：
   - 备份恢复协调器与自动续接（`src/data/storageAccess.ts`、`src/data/backup.ts`、`src/app/todoUndo.ts`、`src/app/pageSession.ts`、`src/app/App.tsx`、`src/features/settings/BackupPage.tsx`）：

@@ -31,7 +31,7 @@
 |---|---|---|---|---|
 | P0-01 | 已合并/已发布/匿名复核通过；实机未验 | P0 | TodoForm初始状态；database.update无基线；TodoForm/useTodos/TodoPage/database.ts | 同事务比较原始基线；旧表单、远端删除、完成/撤销、离线及事务失败；输入保留 |
 | P1-01 | 本地实现及影响集通过；迁移未部署、PR/完整门禁待 | P1 | 001_shared_space.sql validate_record、cloudStore materialize | 递进迁移；农历/公历一致、闰月、旧字段、异常原文隔离、cursor不漏数；线上SQL/备份先核实 |
-| P1-02 | 一次性历史工作流已退役；shell2 保持冻结待实机盘点 | P1 | shell2-web9历史model无农历、当前新字段校验；`WORKFLOW_AND_SHELL2_RETIREMENT.md` | 依赖P1-01；混合旧修订、失败队列保留、升级入口、实际设备确认 |
+| P1-02 | 一次性历史工作流与 shell2 发布入口均已退役（`d10c37f`、`ac87daa`）；待 PR | P1 | shell2-web9历史model无农历、当前新字段校验；`WORKFLOW_AND_SHELL2_RETIREMENT.md` | 用户已确认全设备升至 Shell 3 并备份；历史公开资产与兼容回归测试保留 |
 | P1-03 | 本地实现及影响集通过；PR/完整门禁待 | P1 | database.all视图fallback；cloudStore分类删除无协调 | 乱序/分页/离线新增/分类重建；存储一致且可备份；不错误覆盖待发记录 |
 | P1-04 | 本地实现及影响集通过；待本批PR/发布/实机 | P1 | window.ts两帧ready；MainActivity确认试运行 | 显式本地就绪、坏缓存、欢迎页、离线、中断、原生回滚；保留token/超时 |
 | P1-05 | 已合并/已发布/匿名复核通过；实机未验 | P1 | verify-pr.yml并列任务；线上仅必需verify | 最终verify汇总；规划失败、适用任务失败/取消/意外跳过均阻塞；统一native scope |

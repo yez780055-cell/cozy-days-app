@@ -83,8 +83,8 @@ npm --prefix workers/cloudbase-proxy run probe:live
 
 1. 准备可收信的专用测试邮箱、新账号及已有测试账号，并确认固定 CloudBase 环境内有安全可用的测试空间；若需建空间、邀请码或其他生产数据库操作，先准备具体操作供用户审批。不可占用正式两人席位代测，不重复使用真实用户邮箱。
 2. 在 staging 依次验发送、校验、注册、已有账号登录、Token 刷新、登出、空间 lookup/pull/push，以及双端同步。保留仅状态/断言/请求数的脱敏记录，通过 CloudBase 响应或控制台脱敏请求记录确认上游。验证码、Token、密码、邀请码不进 Git/日志/聊天。
-3. 完成独立 Worker 真实验收后，另做最小前端接入：建议使用 `VITE_CLOUDBASE_API_BASE` 和明确的 Pages 构建 mode/target；默认和 Android 强制原网关。环境变量只在 Pages build step 设置，不能放在全局/Android/签名可复用工作流。当前变量和 target 尚未实施，不能直接配置后声称生效。
-4. 覆盖默认 Web、Pages（有/无地址）、Android 被误注入 Worker 地址、非法地址、开发/预览的目标选择测试，并检查真实构建产物。保留原认证路径/请求体/会话键、Token 锁和刷新逻辑；不得更改 IndexedDB、备份、离线或 Shell 3 更新协议。
+3. **最小前端接入（2026-11-30 已在本地实施并验证）**：已新增 `scripts/cloudbase-gateway.mjs` 与 `src/data/cloudbaseGateway.ts`，`package.json` 的 `build:pages` 显式使用 `--mode pages`，`.github/workflows/deploy-pages.yml` 仅在 Pages build 单步注入 `VITE_CLOUDBASE_API_BASE: ${{ vars.VITE_CLOUDBASE_API_BASE }}`；默认 Web、dev/preview、Android 强制忽略该变量并保持原直连网关；非法地址在 Pages 构建期 fail closed。未配置该 GitHub Actions Variable 时，正式 Pages 继续保持原直连网关，零行为变更。
+4. 已通过 `scripts/cloudbase-gateway.test.mjs`（5/5）覆盖默认 Web、dev/preview、Pages（无地址/合法 HTTPS 地址/非法地址）、Android 误注入 Worker 地址与工作流隔离，并检查 5 组真实 Vite 构建产物字节。原认证路径/请求体/会话键、Token 锁和刷新逻辑、IndexedDB、备份、离线及 Shell 3 更新协议均未改动。
 5. Pages 只需要公开的 HTTPS Worker 地址，放 GitHub Actions Variables 即可，不需要新的前端 Secret 或 CloudBase 管理 Key。生产 Worker 和 Pages 变量启用须获具体授权。新 Worker 的 Git 自动生产部署保持关闭，不能将现有 Cloudflare Pages 项目改为正式入口。
 6. 现有 PR `contents: read` 权限保留，新增步骤仅本地测试/打包，不读 Cloudflare Secrets，不部署。Pages build 的 `contents:read/pages:read`、deploy 的 `pages:write/id-token:write` 不新增权限；Android 发布器仍在原有隔离签名任务使用原 Secrets。
 

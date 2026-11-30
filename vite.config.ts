@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pwaBuild } from './scripts/pwa-build';
+import { resolveCloudbaseApiBase } from './scripts/cloudbase-gateway.mjs';
 
 const REVIEW_SHELL_FILES = ['index.html', 'review.css', 'review.js', 'archive-manifest.json'];
 
@@ -93,9 +94,17 @@ function androidPublicAssets(): Plugin {
   };
 }
 
-export default defineConfig(({ command, mode }) => ({
-  publicDir: command === 'build' ? false : 'public',
-  plugins: [react(), ...(mode === 'android' ? [androidEntry, androidPublicAssets()] : [webPublicAssets(), reviewBuildInfo(), pwaBuild()])],
-  server: { host: '0.0.0.0', watch: process.env.COZY_E2E_NO_WATCH === '1' ? null : undefined },
-}));
+export default defineConfig(({ command, mode }) => {
+  const cloudbaseApiBase = command === 'build'
+    ? resolveCloudbaseApiBase({ mode, rawBase: process.env.VITE_CLOUDBASE_API_BASE })
+    : '';
+  return {
+    publicDir: command === 'build' ? false : 'public',
+    define: {
+      'import.meta.env.VITE_CLOUDBASE_API_BASE': JSON.stringify(cloudbaseApiBase),
+    },
+    plugins: [react(), ...(mode === 'android' ? [androidEntry, androidPublicAssets()] : [webPublicAssets(), reviewBuildInfo(), pwaBuild()])],
+    server: { host: '0.0.0.0', watch: process.env.COZY_E2E_NO_WATCH === '1' ? null : undefined },
+  };
+});
 

@@ -1,8 +1,10 @@
 import { localId } from './localId';
 import type { CloudRecord, CloudScope, PushResponse, SyncAttempt } from './cloudTypes';
+import { resolveCloudbaseGateway } from './cloudbaseGateway';
 
 const envId = 'vicarious-cardinal-d6c5m0ec4d9c0';
-const gateway = 'https://' + envId + '.api.tcloudbasegateway.com';
+const defaultGateway = 'https://' + envId + '.api.tcloudbasegateway.com';
+const gateway = resolveCloudbaseGateway(import.meta.env.MODE, import.meta.env.VITE_CLOUDBASE_API_BASE, defaultGateway);
 const authKey = 'cozy-days:cloud-auth:' + envId;
 const deviceKey = authKey + ':device';
 const publishableKey = import.meta.env.VITE_CLOUDBASE_PUBLISHABLE_KEY?.trim();

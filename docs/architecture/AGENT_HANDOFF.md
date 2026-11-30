@@ -14,7 +14,12 @@
 - **Batch 3（专项 3 · CloudBase staging 代理真实验收记录，本地 `main` 提交待推送）**：
   - 使用独立测试小号经 `https://cozy-days-cloudbase-proxy-staging.yez780055.workers.dev`（`Origin: https://yez780055-cell.github.io`）完成真实公网 **6/6 认证与只读 RPC 全链路验收**（零库改动、不碰正式空间）：`POST /auth/v1/verification`、`POST /auth/v1/verification/verify`、`POST /auth/v1/signin`、`POST /auth/v1/token`（验证 `sameSub` 与 `rotatedAccessToken`）、`POST /v1/rdb/rest/rpc/cozy_days_space`（`{ p_invite: null }` 返回 `null` 未绑定）、`POST /auth/v1/user/signout` 均返回 HTTP 200 且 CORS / `Cache-Control: no-store` 严格符合契约；无写入负向探针 15/15 同日复测通过。临时会话已销毁，脱敏证据留存本机 `artifacts/cloudbase-proxy/live-auth-evidence.json`。
   - 仍未验证项（如实保留）：新账号 `/auth/v1/signup`、绑定空间后的 `pull`/`push` 双人同步、前端 `VITE_CLOUDBASE_API_BASE` 最小接入与实机回归，以及 `003_lunar_validation.sql` 生产迁移（生产 DB 操作须先盘点备份并另行授权）。
-- **下一步**：按需将本地 `main` 上的 Batch 1–3 推送一次性远端 PR 分支走 `verify` 门禁；若确认授权，可另批实施前端 `VITE_CLOUDBASE_API_BASE` 最小接入（Pages 构建目标注入，默认与 Android 强制直连）。
+- **Batch 4（`shell2` 正式退役，本地 `main` 提交 `ac87daa`，未推送）**：
+  - 用户于 2026-11-30 确认两位成员所有已知 Android 设备均已升级至 `v0.2.3-android.3`（Shell 3，`versionCode = 3`）且完成备份；将 `.github/workflows/android-web-release.yml` 收敛为仅 `shell_code: ['3']`，保留全部公开历史资产（`android-web-shell-2-web-8`/`9` 等）与历史兼容测试，更新 `docs/archive/WORKFLOW_AND_SHELL2_RETIREMENT.md`。`test:ci:policy` 21/21 通过。
+- **Batch 5（前端 `VITE_CLOUDBASE_API_BASE` 最小接入，本地 `main` 提交待推送）**：
+  - 新增 `scripts/cloudbase-gateway.mjs`、`src/data/cloudbaseGateway.ts` 与 `scripts/cloudbase-gateway.test.mjs`，最小接入 `src/data/cloudbase.ts`、`vite.config.ts`、`package.json`（`build:pages` 显式 `--mode pages`）与 `.github/workflows/deploy-pages.yml`（仅 Pages build 单步注入 `vars.VITE_CLOUDBASE_API_BASE`）。未配置该变量时正式 Pages 保持原直连网关不变；默认 Web/dev/Android 强制忽略误注入；非法 URL 在 Pages 构建期 fail closed。
+  - 验证：`test:cloudbase:gateway` 5/5（含 5 组真实构建产物字节扫描与 `tsc -b`）、`build`、`build:pages`、`build:android`、Worker 路径契约单测全通过。
+- **下一步**：将本地 `main` 上的 Batch 1–5（5 个提交）推送至一次性远端 PR 分支走 `verify` 门禁并按持续授权合并发布；等待用户用只读 SQL 完成生产库盘点与备份后再定 `003_lunar_validation.sql` 迁移。
 
 ---
 

@@ -137,7 +137,7 @@ export default function AnniversaryPage({initialAdd=false}:{initialAdd?:boolean}
       await refresh('保存');
     }
     catch (reason) { setSaveStatus(''); setError(reason instanceof Error && (reason.message.startsWith('这条纪念日') || reason.message.startsWith('请填写'))
-      ? reason.message : '暂时无法保存纪念日，请重试。'); }
+      ? reason.message : '保存失败，请重试。'); }
     finally { mutationPending.current = false; setBusy(false); }
   }
   async function savePhoto(value:Anniversary) {

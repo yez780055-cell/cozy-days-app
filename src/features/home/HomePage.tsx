@@ -258,7 +258,7 @@ export function HomePage({ onNavigate, onSettings, startup, onInitialReady }: {
     {quickAddError && <p className="error-message" role="alert">{quickAddError}</p>}
 
     {error ? <div className="home-error-box" role="alert">
-      <p className="error-message">暂时无法读取本机记录，请重试。</p>
+      <p className="error-message">数据读取失败，请重试。</p>
       <Button variant="soft" disabled={retrying} onClick={() => reloadRef.current?.()}>{retrying ? '正在读取…' : '重新读取'}</Button>
     </div> : !loaded ? <p className="home-empty" role="status">正在读取…</p> : <>
       <section className="home-todo-card" aria-labelledby="home-today">

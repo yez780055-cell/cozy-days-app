@@ -150,7 +150,7 @@ export async function performTodoUndo(token: number) {
   const record = state.undos.find(item => item.token === token);
   if (!record || Date.now() >= record.expiresAt || state.busy.size) return;
   state.busy.add(token);
-  let broadcasted = false;
+  let shouldBroadcast = false;
   try {
     const operations = state.history.filter(item => item.snapshot.id === record.snapshot.id);
     let target: Todo | null = operations[0].snapshot;
@@ -171,15 +171,16 @@ export async function performTodoUndo(token: number) {
         : expected !== null
           ? await executorEntry.executor.complete(id, target.completed, expected)
           : await executorEntry.executor.restore({ ...record.snapshot, completed: target.completed }, row => { restored = row; });
-      if (!success && activeExecutor !== executorEntry) {
+      shouldBroadcast = activeExecutor !== executorEntry;
+      if (!success && shouldBroadcast) {
         errorMessage = '撤销未完成，请刷新后重试。';
       }
     } else {
       const result = await runFallbackAction(target, expected, record.snapshot, row => { restored = row; });
       success = result.ok;
       errorMessage = result.error ?? '';
+      shouldBroadcast = true;
     }
-    broadcasted = true;
     if (success) {
       if (target === null) state.expected.set(id, null);
       else if (expected !== null) state.expected.set(id, { ...expected, completed: target.completed });
@@ -192,13 +193,13 @@ export async function performTodoUndo(token: number) {
       state.error = errorMessage;
     }
   } catch (reason) {
-    broadcasted = true;
+    shouldBroadcast = true;
     state.error = reason instanceof TodoConflictError ? reason.message : '撤销失败，请重试。';
   } finally {
     state.busy.delete(token);
     pruneScopeHistory(state);
     emit();
-    if (broadcasted) window.dispatchEvent(new Event(todoUndoChangedEvent));
+    if (shouldBroadcast) window.dispatchEvent(new Event(todoUndoChangedEvent));
   }
 }
 

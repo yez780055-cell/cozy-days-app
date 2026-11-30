@@ -74,7 +74,11 @@ async function fixture() {
         const file = resolve('dist-android', '.' + (url.pathname === '/' ? '/index.html' : decodeURIComponent(url.pathname)));
         if (!file.startsWith(resolve('dist-android') + sep)) return route.abort();
         const contentType = ({ '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp' } as Record<string, string>)[extname(file)];
-        await route.fulfill({ body: await readFile(file), contentType });
+        try {
+          await route.fulfill({ body: await readFile(file), contentType });
+        } catch {
+          await route.fulfill({ status: 404 });
+        }
       });
     }
     await context.route(gateway, async route => {
@@ -638,6 +642,7 @@ test('expired auth pauses sync in place, preserves drafts, resumes on same-accou
 
     // Cross-tab same-account reauth automatically unpauses the first tab without reload and uploads pending todo.
     const page2 = await context.newPage();
+    if (test.info().project.metadata.androidShell) await mockShell(page2, { current: true }, false);
     await page2.goto('/');
     await expect(page2.getByRole('button', { name: '打开应用设置' })).toBeVisible();
     await kick(page2);

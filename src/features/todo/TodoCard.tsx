@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Check, Ellipsis, RotateCcw, Star, Trash2 } from 'lucide-react';
-import { createPortal } from 'react-dom';
 import type { Todo } from '../../data/database';
 import { Button } from '../../components/Button';
 import { Modal } from '../../components/Modal';
@@ -26,7 +25,7 @@ export function TodoCard({ todo, category, showDate, onToggle, onEdit, onDelete,
   function paint(x: number, settle = false) {
     offset.current = x;
     if (!surface.current || !shell.current) return;
-    surface.current.style.transition = settle && !reducedMotion() ? 'transform 300ms ease-out' : 'none';
+    surface.current.style.transition = settle && !reducedMotion() ? `transform ${motion.swipe}ms ${motion.easing}` : 'none';
     surface.current.style.transform = `translate3d(${x}px,0,0)`;
     shell.current.dataset.offset = String(x);
     shell.current.dataset.phase = settle ? (x ? 'snapped' : 'idle') : 'dragging';
@@ -53,7 +52,7 @@ export function TodoCard({ todo, category, showDate, onToggle, onEdit, onDelete,
   },[todo.id]);
   async function animate(element: HTMLElement, frames: Keyframe[]) {
     if (reducedMotion()) return true;
-    const animation = element.animate(frames,{duration:motion.swipe,easing:'ease-out',fill:'forwards'});
+    const animation = element.animate(frames,{duration:motion.swipe,easing:motion.easing,fill:'forwards'});
     animations.current.add(animation);
     try { await animation.finished; return true; } catch { return false; }
     finally { animations.current.delete(animation); }
@@ -82,10 +81,16 @@ export function TodoCard({ todo, category, showDate, onToggle, onEdit, onDelete,
     }
     return success;
   }
+  function liveOffset(): number {
+    if (!surface.current) return offset.current;
+    const transform = getComputedStyle(surface.current).transform;
+    if (!transform || transform === 'none') return offset.current;
+    try { return new DOMMatrix(transform).m41; } catch { return offset.current; }
+  }
   function down(event: ReactPointerEvent<HTMLElement>) {
     if (busy.current || event.button!==0 || !event.isPrimary || (event.target as HTMLElement).closest('.card-more, .task-toggle')) return;
     window.dispatchEvent(new CustomEvent(OPEN_EVENT,{detail:todo.id}));
-    gesture.current={id:event.pointerId,x:event.clientX,y:event.clientY,base:offset.current,axis:'pending'};
+    gesture.current={id:event.pointerId,x:event.clientX,y:event.clientY,base:liveOffset(),axis:'pending'};
   }
   function move(event: ReactPointerEvent<HTMLElement>) {
     const drag=gesture.current;
@@ -101,7 +106,9 @@ export function TodoCard({ todo, category, showDate, onToggle, onEdit, onDelete,
     if (event.cancelable) event.preventDefault();
     suppressClickUntil.current=performance.now()+400;
     const width=event.currentTarget.getBoundingClientRect().width;
-    paint(Math.max(-width,Math.min(width,drag.base+dx)));
+    const raw=drag.base+dx;
+    const next=raw < -REVEAL ? Math.max(-width, -REVEAL + (raw + REVEAL) * 0.28) : Math.min(width, raw);
+    paint(next);
   }
   function up(event: ReactPointerEvent<HTMLElement>) {
     const drag=gesture.current;
@@ -124,7 +131,7 @@ export function TodoCard({ todo, category, showDate, onToggle, onEdit, onDelete,
       onPointerDown={down} onPointerMove={move} onPointerUp={up}
       onPointerCancel={()=>{gesture.current=null; if(!busy.current) paint(0,true);}}
       onClickCapture={event=>{if(performance.now()<suppressClickUntil.current){event.preventDefault();event.stopPropagation();}}}>
-      <button type="button" className="task-toggle" aria-label={`${todo.completed?'标记未完成':'标记完成'}：${todo.text}`} onClick={()=>void perform('toggle')}><span aria-hidden="true">{todo.completed && <Check size={16}/>}</span></button>
+      <button type="button" className="task-toggle" aria-label={`${todo.completed?'标记未完成':'标记完成'}：${todo.text}`} onClick={()=>void perform('toggle')}><span aria-hidden="true"><Check size={16}/></span></button>
       <button type="button" className="task-content" aria-label={`编辑：${todo.text}`} onClick={()=>{paint(0,true);onEdit(todo);}}>
         <strong>{todo.text}</strong>
         <small className="task-meta">{showDate && <span>{formatDate(todo.date)} · </span>}{time ? <time dateTime={`${todo.date}T${time}`}>{time}</time> : '全天'} · {category}</small>
@@ -133,7 +140,7 @@ export function TodoCard({ todo, category, showDate, onToggle, onEdit, onDelete,
       <div className="task-actions"><button type="button" className="icon-button card-more" aria-label={`更多操作：${todo.text}`}
         onClick={()=>{window.dispatchEvent(new CustomEvent(OPEN_EVENT,{detail:null}));setMenu(true);}}><Ellipsis size={20}/></button></div>
     </article>
-    {menu && createPortal(<Modal title="这件小事" onClose={()=>setMenu(false)}>
+    {menu && <Modal title="这件小事" onClose={()=>setMenu(false)}>
       <p className="card-menu-copy">{todo.text}</p>
       <div className="card-menu-actions">
         <Button variant="soft" onClick={()=>{setMenu(false);onEdit(todo);}}>编辑待办与收藏</Button>
@@ -144,6 +151,6 @@ export function TodoCard({ todo, category, showDate, onToggle, onEdit, onDelete,
             onRequestDelete(todo, () => perform('delete'));
           }}>删除待办</Button>
       </div>
-    </Modal>,shell.current?.closest('.phone') ?? document.body)}
+    </Modal>}
   </div>;
 }

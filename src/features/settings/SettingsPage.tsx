@@ -13,14 +13,23 @@ export function SettingsPage({ fontId, pendingFontId, failedFontId, onSelect, on
   onSelect: (id: FontId) => void; onBack: () => void;
 }) {
   const [section, setSection] = useState<'appearance' | 'cycle' | 'backup' | 'cloud'>();
+  const [navDir, setNavDir] = useState<'' | 'forward' | 'backward'>('');
   const account = useCloudAccount();
-  const returnToSettings = () => setSection(undefined);
+  const openSection = (next: 'appearance' | 'cycle' | 'backup' | 'cloud') => {
+    setNavDir('forward');
+    setSection(next);
+  };
+  const returnToSettings = () => {
+    setNavDir('backward');
+    setSection(undefined);
+  };
   const selected = getFontOption(fontId);
-  if (section === 'cycle') return <CycleInfoPage onBack={returnToSettings}/>;
-  if (section === 'backup') return <BackupPage onBack={returnToSettings}/>;
-  if (section === 'cloud') return <CloudAccount onBack={returnToSettings}/>;
+  const stageClass = `view-stage${navDir ? ` view-stage--${navDir}` : ''}`;
+  if (section === 'cycle') return <div key="cycle" className={stageClass}><CycleInfoPage onBack={returnToSettings}/></div>;
+  if (section === 'backup') return <div key="backup" className={stageClass}><BackupPage onBack={returnToSettings}/></div>;
+  if (section === 'cloud') return <div key="cloud" className={stageClass}><CloudAccount onBack={returnToSettings}/></div>;
 
-  if (section === 'appearance') return <section className="settings-page" aria-label="外观与字体">
+  if (section === 'appearance') return <div key="appearance" className={stageClass}><section className="settings-page" aria-label="外观与字体">
     <SettingsHeader title="外观与字体" onBack={returnToSettings}/>
     <section className="font-preview-card settings-group" aria-label="当前字体预览">
       <span>实时预览 · {selected.name}</span>
@@ -43,7 +52,7 @@ export function SettingsPage({ fontId, pendingFontId, failedFontId, onSelect, on
       <p>字体加载失败，当前字体选择没有更改。</p>
       <Button variant="soft" onClick={() => onSelect(failedFontId)}>重试加载{getFontOption(failedFontId).name}</Button>
     </div>}
-  </section>;
+  </section></div>;
 
   const cloudStatus = account
     ? account.status.conflicts.length
@@ -59,17 +68,17 @@ export function SettingsPage({ fontId, pendingFontId, failedFontId, onSelect, on
               : { text: '已绑定', tone: 'sage' as const }
     : undefined;
 
-  return <section className="settings-page" aria-label="应用设置">
+  return <div key="root" className={stageClass}><section className="settings-page" aria-label="应用设置">
     <SettingsHeader title="设置" eyebrow="小饱日常" backLabel="返回上一页" onBack={onBack}/>
     <section aria-labelledby="settings-preferences">
       <h2 id="settings-preferences" className="settings-section-title">偏好与记录</h2>
       <div className="settings-group">
-        <button type="button" className="settings-row" onClick={() => setSection('appearance')}>
+        <button type="button" className="settings-row" onClick={() => openSection('appearance')}>
           <Type size={20} aria-hidden="true"/><span>外观与字体</span>
           <small>{selected.name}</small>
           <ChevronRight size={18} aria-hidden="true"/>
         </button>
-        <button type="button" className="settings-row" onClick={() => setSection('cycle')}>
+        <button type="button" className="settings-row" onClick={() => openSection('cycle')}>
           <CalendarDays size={20} aria-hidden="true"/><span>周期信息</span>
           <ChevronRight size={18} aria-hidden="true"/>
         </button>
@@ -78,12 +87,12 @@ export function SettingsPage({ fontId, pendingFontId, failedFontId, onSelect, on
     <section aria-labelledby="settings-space-data">
       <h2 id="settings-space-data" className="settings-section-title">{account ? '双人空间与数据' : '数据'}</h2>
       <div className="settings-group">
-        {account && cloudStatus && <button type="button" className="settings-row" onClick={() => setSection('cloud')}>
+        {account && cloudStatus && <button type="button" className="settings-row" onClick={() => openSection('cloud')}>
           <Cloud size={20} aria-hidden="true"/><span>账号与同步</span>
           <small className={`settings-status-pill settings-status-pill--${cloudStatus.tone}`}>{cloudStatus.text}</small>
           <ChevronRight size={18} aria-hidden="true"/>
         </button>}
-        <button type="button" className="settings-row" onClick={() => setSection('backup')}>
+        <button type="button" className="settings-row" onClick={() => openSection('backup')}>
           <DatabaseBackup size={20} aria-hidden="true"/><span>数据备份与恢复</span>
           <ChevronRight size={18} aria-hidden="true"/>
         </button>
@@ -91,5 +100,5 @@ export function SettingsPage({ fontId, pendingFontId, failedFontId, onSelect, on
     </section>
     {import.meta.env.MODE === 'android' && <AndroidWebUpdate/>}
     <p className="settings-intro">{account ? '断网时可继续记录，联网后自动同步。' : '记录保存在本机。换设备前请导出备份。'}</p>
-  </section>;
+  </section></div>;
 }

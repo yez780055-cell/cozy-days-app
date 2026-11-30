@@ -40,6 +40,7 @@ export function HomePage({ onNavigate, onSettings, startup, onInitialReady }: {
   const [error, setError] = useState(false);
   const [today, setToday] = useState(todayKey);
   const [greetingIdx, setGreetingIdx] = useState(defaultGreetingIndex);
+  const [greetingSwitched, setGreetingSwitched] = useState(false);
   const savedHome = getPageSession('home');
   const [quickAddOpen, setQuickAddOpen] = useState(() => savedHome?.quickAddOpen ?? false);
   const [quickAddText, setQuickAddText] = useState(() => savedHome?.quickAddText ?? '');
@@ -234,8 +235,8 @@ export function HomePage({ onNavigate, onSettings, startup, onInitialReady }: {
           <p>{date.getFullYear()} 年 {date.getMonth() + 1} 月 · {weekday(today)}</p>
           <h1>
             <button type="button" className="home-greeting-btn" title="点击切换问候语"
-              onClick={() => setGreetingIdx(idx => (idx + 1) % GREETINGS.length)}>
-              {GREETINGS[greetingIdx]}
+              onClick={() => { setGreetingSwitched(true); setGreetingIdx(idx => (idx + 1) % GREETINGS.length); }}>
+              <span key={greetingIdx} className={greetingSwitched ? 'home-greeting-text' : undefined}>{GREETINGS[greetingIdx]}</span>
             </button>
           </h1>
         </div>
@@ -285,7 +286,7 @@ export function HomePage({ onNavigate, onSettings, startup, onInitialReady }: {
                 aria-busy={isBusy || undefined}
                 aria-label={`${todo.completed ? '标记未完成' : '标记完成'}：${todo.text}`}
                 onClick={() => void toggleTodo(todo)}>
-                <span className="home-todo-check" aria-hidden="true">{todo.completed && <Check size={13} strokeWidth={2.5} />}</span>
+                <span className="home-todo-check" aria-hidden="true"><Check size={13} strokeWidth={2.5} /></span>
                 <span className="home-todo-text">{todo.text}</span>
                 {todo.favorite && <Star className="home-todo-star" size={13} aria-hidden="true" />}
                 <span className="home-todo-time">{time || '全天'}</span>

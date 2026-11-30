@@ -27,7 +27,7 @@
 .period-overview-right { text-align: right; }
 .period-overview p { margin: 0; font-size: 12px; opacity: 0.88; }
 .period-overview strong { display: block; font-size: 15px; }
-.period-overview b { font: 700 28px/1.1 var(--number-font-family); }
+.period-overview b { font: 700 28px/1.1 var(--number-font-family); font-variant-numeric: tabular-nums; }
 .period-overview-right b { font-size: 21px; }
 .period-overview-foot {
   display: flex;
@@ -81,7 +81,8 @@
   font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
-.period-date > span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; }
+.period-date > span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; transition: background-color var(--motion-micro) var(--ease-standard), color var(--motion-micro) var(--ease-standard), border-color var(--motion-micro) var(--ease-standard), transform var(--motion-press) var(--ease-press); }
+.period-date:active:not(:disabled) { transform: scale(0.92); }
 .period-date[data-diary="true"]::after {
   content: "";
   position: absolute;
@@ -140,7 +141,7 @@
   background: var(--disabled-bg);
   border: 1px solid var(--control);
   border-radius: 20px;
-  transition: background 220ms var(--ease), border-color 220ms var(--ease);
+  transition: background-color var(--motion-check) var(--ease-standard), border-color var(--motion-check) var(--ease-standard);
 }
 .period-switch > span::after {
   content: "";
@@ -149,11 +150,15 @@
   background: var(--surface);
   border: 1px solid var(--control);
   border-radius: 50%;
-  transform: translateX(0);
-  transition: transform 220ms var(--ease), border-color 220ms var(--ease);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--overlay) 18%, transparent);
+  transform: translate3d(0, 0, 0);
+  transition: transform var(--motion-check) var(--ease-spring), border-color var(--motion-check) var(--ease-standard), width var(--motion-press) var(--ease-press);
 }
+.period-switch:active:not(:disabled) { transform: none; }
+.period-switch:active:not(:disabled) > span::after { width: 24px; }
 .period-switch[aria-checked="true"] > span { background: var(--period); border-color: var(--period); }
-.period-switch[aria-checked="true"] > span::after { transform: translateX(20px); border-color: var(--surface); }
+.period-switch[aria-checked="true"] > span::after { transform: translate3d(20px, 0, 0); border-color: var(--surface); }
+.period-switch[aria-checked="true"]:active:not(:disabled) > span::after { transform: translate3d(16px, 0, 0); }
 .period-record-group { padding: 12px 0 4px; border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
 .period-record-group fieldset { margin: 0; min-width: 0; padding: 0; border: 0; }
 .period-record-group legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
@@ -173,8 +178,8 @@
   overflow-wrap: anywhere;
   font-size: 13px;
 }
-.period-error { background: var(--blush); color: var(--danger); }
-.period-warning { background: var(--subtle); color: var(--warning); }
+.period-error { background: var(--blush); color: var(--danger); animation: cozy-error-enter var(--motion-list) var(--ease-standard); }
+.period-warning { background: var(--subtle); color: var(--warning); animation: cozy-reveal-down var(--motion-list) var(--ease-standard); }
 .period-error > p, .period-warning > p { margin: 0 0 8px; }
 .period-recovery-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .period-dialog p { font-size: 13px; overflow-wrap: anywhere; }
@@ -202,15 +207,20 @@
   font-size: 15px;
 }
 .period-settings-row > span { flex: 1; min-width: 0; }
-.period-settings-row svg { flex: none; color: var(--muted); }
+.period-settings-row svg { flex: none; color: var(--muted); transition: transform var(--motion-micro) var(--ease-standard); }
+.period-settings-row:active:not(:disabled) { transform: scale(0.988); }
+@media (hover: hover) {
+  .period-settings-row:hover svg:last-child { transform: translateX(2px); }
+}
 .period-settings-row small { display: block; color: var(--muted); font-size: 13px; }
 .period-averages > :last-child { border-bottom: 0; }
 .period-progress { display: block; width: 100%; height: 4px; margin-top: 8px; accent-color: var(--period); }
+.period-progress::-webkit-progress-value { transition: width var(--motion-view) var(--ease-standard); }
 .period-history-list { list-style: none; padding: 0; margin: 0; }
 .period-history-list li { border-bottom: 1px solid var(--line); }
 .period-history-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; min-height: 59px; padding: 4px 0; gap: 4px; }
 .period-history-row > div { display: flex; margin-left: auto; }
-.period-delete-confirm { padding: 8px; margin: 0 0 8px; border-radius: 8px; background: var(--blush); }
+.period-delete-confirm { padding: 8px; margin: 0 0 8px; border-radius: 8px; background: var(--blush); animation: cozy-reveal-down var(--motion-list) var(--ease-standard); }
 .period-delete-confirm p { color: var(--danger); margin: 0 0 8px; }
 .period-recovery-copy { margin-top: 8px; padding: 12px; }
 .period-recovery-copy h3 { font-size: 16px; margin: 0 0 8px; }

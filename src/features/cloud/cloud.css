@@ -12,6 +12,7 @@
   border: 1px solid var(--control);
   border-radius: var(--control-radius);
   background: var(--surface);
+  transition: border-color var(--motion-micro) var(--ease-standard), box-shadow var(--motion-micro) var(--ease-standard);
 }
 .cloud-invite-field { display: grid; gap: .35rem; }
 .cloud-invite-label { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
@@ -43,6 +44,7 @@
   border: 1px solid var(--control);
   border-radius: var(--control-radius);
   background: var(--surface);
+  transition: border-color var(--motion-micro) var(--ease-standard), box-shadow var(--motion-micro) var(--ease-standard);
 }
 .auth-paused-banner {
   border-color: color-mix(in srgb, var(--brand) 30%, var(--line));

@@ -45,6 +45,8 @@ export function TodoView({ store, initialDialog, initialAll=false }: { store: To
   );
   const [deleting, setDeleting] = useState(false);
   const confirmDelete = useRef<(() => Promise<boolean>) | null>(null);
+  const storeRef = useRef(store);
+  storeRef.current = store;
   const scopedTodos=useMemo(()=>store.todos.filter(todo=>categoryId==='all'||(todo.categoryId??DEFAULT_CATEGORY)===categoryId),[store.todos,categoryId]);
   const dateTodos = useMemo(() => scopedTodos.filter(todo => todo.date === date), [scopedTodos, date]);
   const pending = useMemo(() => scopedTodos
@@ -60,8 +62,12 @@ export function TodoView({ store, initialDialog, initialAll=false }: { store: To
   }, [date, view, categoryId, completedOpen]);
   useEffect(() => {
     if (initialDialog === 'undo') return;
-    return registerTodoUndoExecutor({ complete: store.complete, remove: store.remove, restore: store.restore });
-  }, [initialDialog, store.complete, store.remove, store.restore]);
+    return registerTodoUndoExecutor({
+      complete: (id, completed, baseline) => storeRef.current.complete(id, completed, baseline),
+      remove: (id, baseline) => storeRef.current.remove(id, baseline),
+      restore: (snapshot, onRestored) => storeRef.current.restore(snapshot, onRestored),
+    });
+  }, [initialDialog]);
   useEffect(() => { window.dispatchEvent(new CustomEvent('cozy-card-open',{detail:null})); },[date,view,dialog]);
   useEffect(()=>{window.dispatchEvent(new CustomEvent('cozy-card-open',{detail:null}));if(categoryId!=='all'&&!store.loading&&!store.categories.some(c=>c.id===categoryId))setCategoryId('all');},[categoryId,store.categories,store.loading]);
   async function toggle(todo: Todo) {

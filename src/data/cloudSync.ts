@@ -1,5 +1,5 @@
 import { liveQuery } from 'dexie';
-import { CloudError, pullCloud, pushCloud } from './cloudbase';
+import { CloudError, pullCloud, pushCloud, session, sessionGeneration } from './cloudbase';
 import {
   acceptPush, applyPull, cacheInitialized, finishPull, markInitialized, nextAttempt, readCursor, syncCounts,
 } from './cloudStore';
@@ -33,14 +33,19 @@ export async function initializeCloudCache(scope: CloudScope) {
 }
 
 export type SyncStatus = {
-  phase: 'waiting' | 'offline' | 'syncing' | 'current' | 'error';
+  phase: 'waiting' | 'offline' | 'syncing' | 'current' | 'error' | 'paused';
   pending: number;
   conflicts: SyncConflict[];
 };
 
-export function startCloudSync(scope: CloudScope, report: (status: SyncStatus) => void, onReauth: () => void) {
+export function startCloudSync(
+  scope: CloudScope,
+  report: (status: SyncStatus) => void,
+  onAuthPaused: (error: CloudError, failedGeneration?: string) => void,
+) {
   let current: SyncStatus = { phase: 'waiting', pending: 0, conflicts: [] };
   let stopped = false;
+  let paused = false;
   let running = false;
   let requested = false;
   let timer: number | undefined;
@@ -55,12 +60,12 @@ export function startCloudSync(scope: CloudScope, report: (status: SyncStatus) =
     error: () => update({ phase: 'error' }),
   });
   function schedule(delay: number) {
-    if (stopped) return;
+    if (stopped || paused) return;
     window.clearTimeout(timer);
     timer = window.setTimeout(kick, delay);
   }
   function kick() {
-    if (stopped) return;
+    if (stopped || paused) return;
     window.clearTimeout(timer);
     if (!navigator.onLine) {
       update({ phase: 'offline' });
@@ -74,12 +79,12 @@ export function startCloudSync(scope: CloudScope, report: (status: SyncStatus) =
     update({ phase: 'syncing' });
     try {
       let count = 0;
-      while (!stopped && count < maxPushes) {
+      while (!stopped && !paused && count < maxPushes) {
         const pending = await nextAttempt();
-        if (!pending || stopped) break;
+        if (!pending || stopped || paused) break;
         const { kind, id, attempt } = pending;
         const result = await pushCloud(scope, kind, id, attempt);
-        if (stopped) return;
+        if (stopped || paused) return;
         if (!result || !['applied', 'conflict'].includes(result.status) || !Number.isSafeInteger(result.version)
           || result.version < 0 || (kind !== 'anniversary' && result.value !== null && (!result.value || typeof result.value !== 'object'))) {
           throw new CloudError(502, 'INVALID_SYNC_RESPONSE');
@@ -87,8 +92,9 @@ export function startCloudSync(scope: CloudScope, report: (status: SyncStatus) =
         await acceptPush(kind, id, attempt.operation, result);
         count++;
       }
-      if (stopped) return;
-      await pull(scope, () => !stopped);
+      if (stopped || paused) return;
+      await pull(scope, () => !stopped && !paused);
+      if (stopped || paused) return;
       failures = 0;
       if (count === maxPushes) requested = true;
       update({ phase: navigator.onLine ? 'current' : 'offline' });
@@ -96,7 +102,16 @@ export function startCloudSync(scope: CloudScope, report: (status: SyncStatus) =
     } catch (error) {
       if (stopped) return;
       if (error instanceof CloudError && error.authRequired) {
-        onReauth();
+        const latest = session();
+        const latestGen = sessionGeneration(latest);
+        if (latest?.userId === scope.userId && error.authGeneration && latestGen && latestGen !== error.authGeneration) {
+          schedule(100);
+          return;
+        }
+        paused = true;
+        window.clearTimeout(timer);
+        update({ phase: 'paused' });
+        onAuthPaused(error, error.authGeneration ?? latestGen);
         return;
       }
       update({ phase: !navigator.onLine ? 'offline' : 'error' });
@@ -108,6 +123,7 @@ export function startCloudSync(scope: CloudScope, report: (status: SyncStatus) =
     }
   }
   function queued() {
+    if (stopped || paused) return;
     if (running) requested = true;
     else schedule(200);
   }
@@ -120,6 +136,12 @@ export function startCloudSync(scope: CloudScope, report: (status: SyncStatus) =
   kick();
   return {
     retry: kick,
+    resume() {
+      if (stopped || !paused) return;
+      paused = false;
+      failures = 0;
+      kick();
+    },
     stop() {
       stopped = true;
       window.clearTimeout(timer);

@@ -4,6 +4,8 @@ import { PGlite } from '@electric-sql/pglite';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { openPeriod, recordClosedPeriod } from './period-actions';
 import { chooseDate } from './anniversary-actions';
+import { mergeThreeWay } from '../src/data/conflictMerge';
+import { validRecoveryEntries } from '../src/data/recoveryArchive';
 
 import { mockShell, type Fixture } from '../tests-android/support/shell-fixture';
 
@@ -46,8 +48,23 @@ async function fixture() {
   let dropNext = false;
   let dropped = 0;
   let failSignup = false;
+  let tokenVersion = 1;
+  const expiredTokens = new Set<string>();
+  const issuedTokens = new Map<string, string>();
   const registered = new Set<string>();
-  const requests = { verify: 0, signup: 0, signin: 0, signout: 0 };
+  const passwords = new Map<string, string>();
+  const reauthCodeRequested = new Set<string>();
+  const requests = { verify: 0, signup: 0, signin: 0, signout: 0, reauthenticate: 0, password: 0, rpc: 0 };
+  const resolveTokenUser = (token: string | null) => {
+    if (!token) return null;
+    if (expiredTokens.has(token)) return null;
+    return issuedTokens.get(token) ?? token;
+  };
+  const issueTokens = (sub: string) => {
+    const token = `${sub}:v${tokenVersion++}`;
+    issuedTokens.set(token, sub);
+    return { sub, access_token: token, refresh_token: token, expires_in: 3600 };
+  };
   async function install(context: BrowserContext, shellOptions: Parameters<typeof mockShell>[1] = {}) {
     if (test.info().project.metadata.androidShell) {
       for (const page of context.pages()) await mockShell(page, { current: true, ...shellOptions }, false);
@@ -57,17 +74,23 @@ async function fixture() {
         const file = resolve('dist-android', '.' + (url.pathname === '/' ? '/index.html' : decodeURIComponent(url.pathname)));
         if (!file.startsWith(resolve('dist-android') + sep)) return route.abort();
         const contentType = ({ '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp' } as Record<string, string>)[extname(file)];
-        await route.fulfill({ body: await readFile(file), contentType });
+        try {
+          await route.fulfill({ body: await readFile(file), contentType });
+        } catch {
+          await route.fulfill({ status: 404 });
+        }
       });
     }
     await context.route(gateway, async route => {
       const req = route.request();
-      const headers = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST, OPTIONS',
+      const headers = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST, PATCH, OPTIONS',
         'access-control-allow-headers': 'content-type, authorization, x-device-id, apikey' };
       if (req.method() === 'OPTIONS') return route.fulfill({ status:204, headers });
       const body = req.postDataJSON();
       const path = new URL(req.url()).pathname;
-      const user = req.headers().authorization?.slice(7) || null;
+      const rawToken = req.headers().authorization?.slice(7) || null;
+      const tokenExpired = !!rawToken && expiredTokens.has(rawToken);
+      const user = resolveTokenUser(rawToken);
       let data: unknown;
       try {
         if (path.endsWith('/verification')) {
@@ -89,18 +112,77 @@ async function fixture() {
               return route.fulfill({ status:503, headers, json:{ error:'unavailable' } });
             }
             registered.add(body.email);
+            if (typeof body.password === 'string' && body.password.length >= 8) {
+              passwords.set(body.email, body.password);
+            }
           }
           if (path.endsWith('/signin')) {
             requests.signin++;
-            if (!registered.has(body.verification_token)) return route.fulfill({ status:400, headers,
-              json:{ error:'failed_precondition', error_description:'账号不存在' } });
+            if (typeof body.username === 'string' && typeof body.password === 'string') {
+              if (!registered.has(body.username)) return route.fulfill({ status:400, headers,
+                json:{ error:'failed_precondition', error_description:'账号不存在' } });
+              const stored = passwords.get(body.username);
+              if (!stored) return route.fulfill({ status:400, headers, json:{ error:'password_not_set' } });
+              if (stored !== body.password) return route.fulfill({ status:400, headers, json:{ error:'invalid_username_or_password' } });
+              const sub = users.find((_, i) => email(i) === body.username);
+              if (!sub) return route.fulfill({ status:400, headers, json:{ error:'user_not_found' } });
+              data = issueTokens(sub);
+            } else {
+              if (!registered.has(body.verification_token)) return route.fulfill({ status:400, headers,
+                json:{ error:'failed_precondition', error_description:'账号不存在' } });
+              const sub = users.find((_, i) => email(i) === body.verification_token);
+              if (!sub) return route.fulfill({ status:401, headers, json:{ error:'invalid_grant' } });
+              data = issueTokens(sub);
+            }
+          } else if (path.endsWith('/token')) {
+            if (expiredTokens.has(body.refresh_token)) {
+              return route.fulfill({ status:401, headers, json:{ error:'invalid_grant' } });
+            }
+            const sub = resolveTokenUser(body.refresh_token);
+            if (!sub) return route.fulfill({ status:401, headers, json:{ error:'invalid_grant' } });
+            data = issueTokens(sub);
+          } else {
+            const sub = users.find((_, i) => email(i) === body.verification_token);
+            if (!sub) return route.fulfill({ status:401, headers, json:{ error:'invalid_grant' } });
+            data = issueTokens(sub);
           }
-          const sub = users.find((_, i) => email(i) === body.verification_token) ?? body.refresh_token;
-          data = { sub, access_token:sub, refresh_token:sub, expires_in:3600 };
+        } else if (path.endsWith('/user/reauthenticate')) {
+          requests.reauthenticate++;
+          if (req.method() !== 'POST') return route.fulfill({ status:405, headers, json:{ error:'method_not_allowed' } });
+          if (tokenExpired || !user) return route.fulfill({ status:401, headers, json:{ error:'invalid_token' } });
+          if (body.verify_opt !== 'email_code') return route.fulfill({ status:400, headers, json:{ error:'invalid_argument' } });
+          reauthCodeRequested.add(user);
+          data = { sent: true };
+        } else if (path.endsWith('/user/password')) {
+          requests.password++;
+          if (req.method() !== 'PATCH') return route.fulfill({ status:405, headers, json:{ error:'method_not_allowed' } });
+          if (tokenExpired || !user) return route.fulfill({ status:401, headers, json:{ error:'invalid_token' } });
+          if (!reauthCodeRequested.has(user) || body.verify_code !== '123456') {
+            return route.fulfill({ status:400, headers, json:{ error:'invalid_verification_code' } });
+          }
+          const userEmail = users.map((_, i) => email(i))[users.indexOf(user)];
+          const existing = passwords.get(userEmail);
+          if (existing && body.old_password && body.old_password !== existing) {
+            return route.fulfill({ status:400, headers, json:{ error:'invalid_password' } });
+          }
+          if (typeof body.new_password !== 'string' || body.new_password.length < 8) {
+            return route.fulfill({ status:400, headers, json:{ error:'weak_password' } });
+          }
+          reauthCodeRequested.delete(user);
+          passwords.set(userEmail, body.new_password);
+          data = { updated: true };
         } else if (path.endsWith('/signout')) { requests.signout++; data = {}; }
-        else if (path.endsWith('cozy_days_space')) data = await rpc(user, 'space', [body.p_invite]);
-        else if (path.endsWith('cozy_days_pull')) data = await rpc(user, 'pull', [body.p_user, body.p_space, body.p_after]);
-        else if (path.endsWith('cozy_days_push')) {
+        else if (path.endsWith('cozy_days_space')) {
+          requests.rpc++;
+          if (tokenExpired) return route.fulfill({ status:401, headers, json:{ error:'invalid_token' } });
+          data = await rpc(user, 'space', [body.p_invite]);
+        } else if (path.endsWith('cozy_days_pull')) {
+          requests.rpc++;
+          if (tokenExpired) return route.fulfill({ status:401, headers, json:{ error:'invalid_token' } });
+          data = await rpc(user, 'pull', [body.p_user, body.p_space, body.p_after]);
+        } else if (path.endsWith('cozy_days_push')) {
+          requests.rpc++;
+          if (tokenExpired) return route.fulfill({ status:401, headers, json:{ error:'invalid_token' } });
           data = await rpc(user, 'push', [body.p_user, body.p_space, body.p_kind, body.p_id,
             body.p_operation, body.p_base, body.p_value]);
           if (dropNext) { dropNext = false; dropped++; return route.abort(); }
@@ -110,7 +192,9 @@ async function fixture() {
     });
   }
   return { db, rpc, invitations, install, requests, failNextSignup: () => { failSignup = true; },
-    dropNext: () => { dropNext = true; }, dropped: () => dropped };
+    dropNext: () => { dropNext = true; }, dropped: () => dropped,
+    expireTokens: () => { for (const token of issuedTokens.keys()) expiredTokens.add(token); },
+    registerEmail: (addr: string) => { registered.add(addr); } };
 }
 
 test('PostgreSQL enforces two verified members and isolates private records', async () => {
@@ -210,7 +294,7 @@ test('unregistered email can register and retry OTP, account creation and invita
     await page.getByRole('button', { name:'重试加入空间' }).click();
     await expect(page.getByRole('button', { name:'打开应用设置' })).toBeVisible();
     await expect(f.rpc(users[0], 'space', [null])).resolves.toMatchObject({ members:1 });
-    expect(f.requests).toEqual({ verify:2, signup:2, signin:0, signout:0 });
+    expect(f.requests).toMatchObject({ verify:2, signup:2, signin:0, signout:0 });
     await page.reload();
     await expect(page.getByRole('button', { name:'打开应用设置' })).toBeVisible();
   } finally { await f.db.close(); }
@@ -493,4 +577,337 @@ test('initial synchronization quarantines malformed anniversaries and reads the 
       expect.objectContaining({remoteVersion:6,attempted:'raw scalar'}),
     ]));
   } finally { await f.db.close(); }
+});
+
+test('expired auth pauses sync in place, preserves drafts, resumes on same-account reauth, and guards account switch', async ({ browser }) => {
+  const f = await fixture();
+  const context = await browser.newContext({ viewport: { width: 393, height: 852 } });
+  const page = await context.newPage();
+  try {
+    await f.install(context);
+    f.registerEmail(email(1));
+    f.registerEmail(email(2));
+    await join(page, 0, f.invitations[0].code);
+    await page.evaluate(() => { (window as unknown as { __p21aAlive?: boolean }).__p21aAlive = true; });
+
+    // Start drafting a quick-add todo on HomePage before token expires.
+    await page.getByRole('button', { name: '快速记一条待办' }).click();
+    const quickInput = page.getByLabel('快速待办内容');
+    await quickInput.fill('过期前写到一半的草稿');
+
+    // Expire tokens and trigger sync; page must NOT reload and draft must remain intact.
+    f.expireTokens();
+    await kick(page);
+    const banner = page.locator('.auth-paused-banner');
+    await expect(banner).toBeVisible();
+    await expect(banner).toContainText('登录已过期，同步已暂停');
+    await expect(quickInput).toHaveValue('过期前写到一半的草稿');
+    expect(await page.evaluate(() => (window as unknown as { __p21aAlive?: boolean }).__p21aAlive)).toBe(true);
+    const persisted = await page.evaluate(key => window.localStorage.getItem(key), `cozy-days:page-session:${room}:${users[0]}`);
+    expect(persisted).toContain('过期前写到一半的草稿');
+
+    // Local writes continue working offline/paused while network sync stays frozen.
+    const rpcCountAtPause = f.requests.rpc;
+    await page.getByRole('button', { name: '添加', exact: true }).click();
+    await expect(page.getByText('过期前写到一半的草稿')).toBeVisible();
+    await kick(page);
+    await page.waitForTimeout(300);
+    expect(f.requests.rpc).toBe(rpcCountAtPause);
+
+    // Settings and CloudAccount reflect paused state clearly.
+    await page.getByRole('button', { name: '打开应用设置' }).click();
+    await expect(page.getByRole('button', { name: /账号与同步/ })).toContainText('需重新验证');
+    await page.getByRole('button', { name: /账号与同步/ }).click();
+    await expect(page.getByText(/登录已过期，同步已暂停 · 1 条待同步/)).toBeVisible();
+
+    // Open reauth modal and test different-account guard first.
+    await page.getByRole('button', { name: '重新验证以恢复同步' }).click();
+    const modal = page.getByRole('dialog', { name: '重新验证以恢复同步' });
+    await expect(modal).toBeVisible();
+    await modal.getByLabel('邮箱', { exact: true }).fill(email(1));
+    await modal.getByRole('button', { name: '发送验证码' }).click();
+    await modal.getByLabel('邮箱验证码').fill('123456');
+    await modal.getByRole('button', { name: '验证并恢复同步' }).click();
+    const switchDialog = page.getByRole('dialog', { name: '确认切换账号？' });
+    await expect(switchDialog).toBeVisible();
+    await expect(switchDialog).toContainText(email(1));
+    await switchDialog.getByRole('button', { name: '保留当前账号' }).click();
+    expect(await page.evaluate(() => (window as unknown as { __p21aAlive?: boolean }).__p21aAlive)).toBe(true);
+
+    // Re-submitting the same email right after resetting verification must NOT bypass the 30s cooldown.
+    await modal.getByRole('button', { name: '发送验证码' }).click();
+    await expect(modal.getByRole('alert')).toContainText('请等待');
+    await modal.getByRole('button', { name: '稍后验证' }).click();
+    await expect(modal).toHaveCount(0);
+
+    // Cross-tab same-account reauth automatically unpauses the first tab without reload and uploads pending todo.
+    const page2 = await context.newPage();
+    if (test.info().project.metadata.androidShell) await mockShell(page2, { current: true }, false);
+    await page2.goto('/');
+    await expect(page2.getByRole('button', { name: '打开应用设置' })).toBeVisible();
+    await kick(page2);
+    await expect(page2.locator('.auth-paused-banner')).toBeVisible();
+    await page2.locator('.auth-paused-banner').getByRole('button', { name: '重新验证' }).click();
+    const modal2 = page2.getByRole('dialog', { name: '重新验证以恢复同步' });
+    await modal2.getByRole('button', { name: '发送验证码' }).click();
+    await modal2.getByLabel('邮箱验证码').fill('123456');
+    await modal2.getByRole('button', { name: '验证并恢复同步' }).click();
+    await expect(page2.locator('.auth-paused-banner')).toHaveCount(0);
+    await expect(banner).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { __p21aAlive?: boolean }).__p21aAlive)).toBe(true);
+    await expect.poll(async () => (await f.rpc(users[0], 'pull', [users[0], room, 0]))
+      .find((row: any) => row.kind === 'todo')?.value?.text).toBe('过期前写到一半的草稿');
+    // Confirming account switch (from page2 while page has an open TodoForm draft) preserves user A's isolated draft.
+    await page.getByRole('button', { name: '返回设置', exact: true }).click();
+    await page.getByRole('button', { name: '返回上一页', exact: true }).click();
+    await go(page, '待办');
+    await page.getByRole('button', { name: '新增待办', exact: true }).click();
+    await page.getByLabel('想做些什么？').fill('A 的未提交待办草稿');
+    f.expireTokens();
+    await kick(page);
+    await kick(page2);
+    await expect(page2.locator('.auth-paused-banner')).toBeVisible();
+    await page2.locator('.auth-paused-banner').getByRole('button', { name: '重新验证' }).click();
+    const switchModal = page2.getByRole('dialog', { name: '重新验证以恢复同步' });
+    await switchModal.getByLabel('邮箱', { exact: true }).fill(email(2));
+    await switchModal.getByRole('button', { name: '发送验证码' }).click();
+    await switchModal.getByLabel('邮箱验证码').fill('123456');
+    await switchModal.getByRole('button', { name: '验证并恢复同步' }).click();
+    const confirmSwitch = page2.getByRole('dialog', { name: '确认切换账号？' });
+    await expect(confirmSwitch).toBeVisible();
+    await confirmSwitch.getByRole('button', { name: '切换到此账号' }).click();
+    await expect(page2.getByRole('heading', { name: '加入双人空间' })).toBeVisible();
+    // Cross-tab account switch reloads tab 1 to isolate account B, while A's draft stays isolated in localStorage for A.
+    await expect(page.getByRole('heading', { name: '加入双人空间' })).toBeVisible();
+    await page2.close();
+    const draftForA = await page.evaluate(key => window.localStorage.getItem(key), `cozy-days:page-session:${room}:${users[0]}`);
+    expect(draftForA).toContain('A 的未提交待办草稿');
+    await page.getByRole('button', { name: '退出登录' }).click();
+    await expect(page.getByRole('heading', { name: '欢迎来到双人空间' })).toBeVisible();
+    await join(page, 0);
+    await go(page, '待办');
+    await page.getByRole('button', { name: '新增待办', exact: true }).click();
+    await expect(page.getByLabel('想做些什么？')).toHaveValue('A 的未提交待办草稿');
+  } finally {
+    await context.close();
+    await f.db.close();
+  }
+});
+
+test('email password login, password setup/update, forgot-password OTP fallback, and password reauth work end-to-end', async ({ page, context }) => {
+  const f = await fixture();
+  try {
+    await f.install(context);
+    await join(page, 0, f.invitations[0].code);
+
+    // Set login password from CloudAccount settings (with CloudBase reauthenticate verify_code flow).
+    await page.getByRole('button', { name: '打开应用设置' }).click();
+    await page.getByRole('button', { name: /账号与同步/ }).click();
+    await page.getByRole('button', { name: '设置或修改登录密码' }).click();
+    await page.getByRole('button', { name: '发送邮箱验证码' }).click();
+    await expect(page.getByText(/安全验证码已发送/)).toBeVisible();
+    await page.getByLabel('邮箱安全验证码').fill('123456');
+    await page.getByLabel('新密码（8–64 位）').fill('CozyPass2026');
+    await page.getByLabel('确认新密码').fill('Mismatch2026');
+    await page.getByRole('button', { name: '保存登录密码' }).click();
+    await expect(page.getByRole('alert')).toContainText('两次输入的新密码不一致');
+    await page.getByLabel('确认新密码').fill('CozyPass2026');
+    await page.getByRole('button', { name: '保存登录密码' }).click();
+    await expect(page.getByText(/登录密码已保存/)).toBeVisible();
+    expect(f.requests.reauthenticate).toBe(1);
+    expect(f.requests.password).toBe(1);
+
+    // Sign out and sign back in with password (verifying standard autoComplete attributes & forgot-password fallback).
+    await page.getByRole('button', { name: '退出登录', exact: true }).click();
+    await page.getByRole('button', { name: '确认退出', exact: true }).click();
+    await expect(page.getByRole('heading', { name: '欢迎来到双人空间' })).toBeVisible();
+    await page.getByRole('button', { name: '已有账号，登录' }).click();
+    await page.getByRole('button', { name: '密码登录' }).click();
+    const emailInput = page.getByLabel('邮箱', { exact: true });
+    const passwordInput = page.getByLabel('密码', { exact: true });
+    await expect(emailInput).toHaveAttribute('autocomplete', 'username');
+    await expect(passwordInput).toHaveAttribute('autocomplete', 'current-password');
+    await emailInput.fill(email(0));
+    await passwordInput.fill('WrongPass123');
+    await page.getByRole('button', { name: '密码登录', exact: true }).last().click();
+    await expect(page.getByRole('alert')).toContainText('邮箱或密码有误');
+
+    // Forgot password switches back to email OTP while preserving entered email.
+    await page.getByRole('button', { name: '忘记密码？改用邮箱验证码登录' }).click();
+    await expect(page.getByLabel('邮箱', { exact: true })).toHaveValue(email(0));
+    await expect(page.getByRole('button', { name: '发送验证码' })).toBeVisible();
+
+    // Switch back to password mode and sign in cleanly.
+    await page.getByRole('button', { name: '密码登录' }).click();
+    await page.getByLabel('密码', { exact: true }).fill('CozyPass2026');
+    await page.getByRole('button', { name: '密码登录', exact: true }).last().click();
+    await expect(page.getByRole('button', { name: '打开应用设置' })).toBeVisible();
+
+    // Token expiry -> in-place password reauth resumes without reload or draft loss.
+    await page.evaluate(() => { (window as unknown as { __p21bAlive?: boolean }).__p21bAlive = true; });
+    await page.getByRole('button', { name: '快速记一条待办' }).click();
+    await page.getByLabel('快速待办内容').fill('密码续登期间的草稿');
+    f.expireTokens();
+    await kick(page);
+    await expect(page.locator('.auth-paused-banner')).toBeVisible();
+    await page.locator('.auth-paused-banner').getByRole('button', { name: '重新验证' }).click();
+    const modal = page.getByRole('dialog', { name: '重新验证以恢复同步' });
+    await modal.getByRole('button', { name: '密码验证' }).click();
+    await expect(modal.getByLabel('邮箱', { exact: true })).toHaveAttribute('autocomplete', 'username');
+    await expect(modal.getByLabel('密码', { exact: true })).toHaveAttribute('autocomplete', 'current-password');
+    await modal.getByLabel('密码', { exact: true }).fill('CozyPass2026');
+    await modal.getByRole('button', { name: '验证并恢复同步' }).click();
+    await expect(modal).toHaveCount(0);
+    await expect(page.locator('.auth-paused-banner')).toHaveCount(0);
+    await expect(page.getByLabel('快速待办内容')).toHaveValue('密码续登期间的草稿');
+    expect(await page.evaluate(() => (window as unknown as { __p21bAlive?: boolean }).__p21bAlive)).toBe(true);
+  } finally {
+    await f.db.close();
+  }
+});
+
+test('mergeThreeWay merges disjoint edits, preserves unknown fields, and blocks coupled or destructive conflicts', () => {
+  const baseAnn = {
+    id: 101, name: '相识日', date: '2024-05-20', note: '旧备注', theme: '生活',
+    icon: '♡', color: 'pink', yearly: true, createdAt: 10, updatedAt: 100, unknownLegacy: { keep: 1 },
+  };
+  const localAnn = { ...baseAnn, note: 'A 新备注', updatedAt: 200 };
+  const remoteAnn = { ...baseAnn, theme: '恋爱', updatedAt: 150, futureField: 'v9' };
+  const disjoint = mergeThreeWay('anniversary', baseAnn, localAnn, remoteAnn);
+  expect(disjoint).toMatchObject({
+    merged: true,
+    value: {
+      id: 101, name: '相识日', note: 'A 新备注', theme: '恋爱',
+      updatedAt: 200, unknownLegacy: { keep: 1 }, futureField: 'v9',
+    },
+  });
+
+  // Coupled calendar fields must conflict even when different keys were touched.
+  const coupled = mergeThreeWay(
+    'anniversary',
+    baseAnn,
+    { ...baseAnn, date: '2024-05-21' },
+    { ...baseAnn, yearly: false },
+  );
+  expect(coupled.merged).toBe(false);
+
+  // Deletion vs edit and periods arrays must never auto-merge.
+  expect(mergeThreeWay('todo', { id: 1, text: 'a' }, null, { id: 1, text: 'b' }).merged).toBe(false);
+  expect(mergeThreeWay('periods', [{ id: 'p1', start: '2026-11-01' }], [{ id: 'p1', start: '2026-11-02' }], [{ id: 'p1', start: '2026-11-03' }]).merged).toBe(false);
+
+  // Convergent identical edits merge cleanly.
+  const sameEdit = mergeThreeWay('day', { date: '2026-11-20', flow: 'light' }, { date: '2026-11-20', flow: 'heavy' }, { date: '2026-11-20', flow: 'heavy' });
+  expect(sameEdit).toMatchObject({ merged: true, value: { date: '2026-11-20', flow: 'heavy' } });
+
+  // Own __proto__ unknown JSON property must survive three-way merge and serialization intact.
+  const protoBase = JSON.parse('{"id":7,"text":"base","__proto__":{"keep":true}}');
+  const protoLocal = JSON.parse('{"id":7,"text":"local","__proto__":{"keep":true}}');
+  const protoRemote = JSON.parse('{"id":7,"text":"base","completed":true,"__proto__":{"keep":true}}');
+  const protoMerged = mergeThreeWay('todo', protoBase, protoLocal, protoRemote);
+  expect(protoMerged.merged).toBe(true);
+  if (protoMerged.merged) {
+    expect(Object.prototype.hasOwnProperty.call(protoMerged.value, '__proto__')).toBe(true);
+    expect(JSON.stringify(protoMerged.value)).toContain('"__proto__":{"keep":true}');
+  }
+
+  // Recovery archive validation rejects mismatched inner/outer archive IDs.
+  expect(validRecoveryEntries([{
+    scope: { spaceId: 's', userId: 'u' },
+    cursor: 1,
+    syncRecords: [],
+    syncConflicts: [],
+    categorySnapshots: [],
+    resolvedConflicts: [{
+      id: 'cloud:resolved-conflict:op1:1',
+      value: {
+        id: 'cloud:resolved-conflict:wrong',
+        resolution: 'keep_remote',
+        resolvedAt: 1,
+        conflict: { operation: 'op1', kind: 'todo', recordId: '1', attempted: {}, latest: {}, reason: 'version', at: 1 },
+      },
+    }],
+  }])).toBe(false);
+});
+
+test('disjoint concurrent edits auto-merge while true conflicts archive on resolution and can be restored', async ({ browser }) => {
+  const f = await fixture();
+  const aContext = await browser.newContext({ viewport: { width: 393, height: 852 } });
+  const bContext = await browser.newContext({ viewport: { width: 393, height: 852 } });
+  const a = await aContext.newPage(), b = await bContext.newPage();
+  const remoteAnn = async () => (await f.rpc(users[1], 'pull', [users[1], room, 0]))
+    .find((row: any) => row.kind === 'anniversary')?.value;
+  try {
+    await Promise.all([f.install(aContext), f.install(bContext)]);
+    await join(a, 0, f.invitations[0].code);
+    await join(b, 1, f.invitations[1].code);
+
+    // Create shared anniversary on A and pull on B.
+    await go(a, '纪念日');
+    await anniversary(a, '周年纪念');
+    await expect.poll(async () => (await remoteAnn())?.name).toBe('周年纪念');
+    await go(b, '纪念日');
+    await kick(b);
+    await expect(detail(b, '周年纪念')).toBeVisible();
+
+    // Disjoint edits: A edits note offline; B edits theme online.
+    await aContext.setOffline(true);
+    await detail(a, '周年纪念').click();
+    await a.getByRole('button', { name: '编辑纪念日', exact: true }).click();
+    const formA = a.getByRole('dialog');
+    await formA.getByLabel('备注').fill('A 的新备注');
+    await formA.getByRole('button', { name: '保存纪念日' }).click();
+    await expect(formA).toHaveCount(0);
+    await a.getByRole('button', { name: '返回纪念日列表' }).click();
+
+    await detail(b, '周年纪念').click();
+    await b.getByRole('button', { name: '编辑纪念日', exact: true }).click();
+    const formB = b.getByRole('dialog');
+    await formB.getByRole('group', { name: '主题票根色' }).getByRole('button', { name: '恋爱' }).click();
+    await formB.getByRole('button', { name: '保存纪念日' }).click();
+    await expect(formB).toHaveCount(0);
+    await b.getByRole('button', { name: '返回纪念日列表' }).click();
+    await expect.poll(async () => (await remoteAnn())?.theme).toBe('恋爱');
+
+    // A reconnects -> auto-merges without conflict; cloud receives both note and theme.
+    await aContext.setOffline(false);
+    await kick(a);
+    await expect.poll(async () => {
+      const value = await remoteAnn();
+      return value ? { note: value.note, theme: value.theme } : null;
+    }).toEqual({ note: 'A 的新备注', theme: '恋爱' });
+    await settings(a);
+    await expect(a.getByRole('heading', { name: '同步冲突' })).toHaveCount(0);
+    await a.getByRole('button', { name: '返回设置', exact: true }).click();
+    await a.getByRole('button', { name: '返回上一页', exact: true }).click();
+
+    // True same-field conflict: A and B both rename the anniversary concurrently.
+    await go(b, '纪念日');
+    await kick(b);
+    await aContext.setOffline(true);
+    await go(a, '纪念日');
+    await anniversary(a, 'A 冲突标题', '周年纪念');
+    await anniversary(b, 'B 冲突标题', '周年纪念');
+    await expect.poll(async () => (await remoteAnn())?.name).toBe('B 冲突标题');
+
+    await aContext.setOffline(false);
+    await settings(a);
+    await expect(a.getByRole('heading', { name: '同步冲突' })).toBeVisible();
+    await a.getByRole('button', { name: '保留云端版本' }).click();
+    const confirmDiscard = a.getByRole('dialog', { name: '放弃这份本机修改？' });
+    await expect(confirmDiscard).toContainText('可恢复归档');
+    await confirmDiscard.getByRole('button', { name: '确认放弃修改' }).click();
+    await expect(a.getByRole('heading', { name: '同步冲突' })).toHaveCount(0);
+
+    // Resolved conflict moved into recoverable archive and can be restored back to conflicts.
+    const archiveSummary = a.getByText('已解决冲突归档（1 条）');
+    await expect(archiveSummary).toBeVisible();
+    await archiveSummary.click();
+    await expect(a.getByText(/A 冲突标题/)).toBeVisible();
+    await a.getByRole('button', { name: '恢复到冲突列表' }).click();
+    await expect(a.getByRole('heading', { name: '同步冲突' })).toBeVisible();
+    await expect(a.getByText('已解决冲突归档（1 条）')).toHaveCount(0);
+  } finally {
+    await Promise.all([aContext.close(), bContext.close()]);
+    await f.db.close();
+  }
 });

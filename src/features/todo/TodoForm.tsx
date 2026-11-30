@@ -7,23 +7,37 @@ import { createSeed, decorationIdentity, resolveDecoration, reviseDecoration, ty
 import { canonicalTime, DEFAULT_CATEGORY, defaultCategories, type Category } from '../../data/categories';
 import { isDateKey } from './dates';
 import { CalendarPanel } from './CalendarPicker';
+import { getPageSession, setPageSession } from '../../app/pageSession';
 export function TodoForm({ todo, date, categories=defaultCategories, defaultCategoryId=DEFAULT_CATEGORY, onSave, onClose, saveError }: {
   todo: Todo | null; date: string; categories?:Category[];defaultCategoryId?:string; onSave: (text: string, date: string, id?: number, decoration?: TaskDecoration, favorite?: boolean, categoryId?:string,time?:string,baseline?:Todo) => Promise<boolean>; onClose: () => void; saveError?: string;
 }) {
   const [baseline] = useState(() => todo ? todoBaseline(todo) : undefined);
-  const [text, setText] = useState(todo?.text ?? '');
-  const [formDate, setFormDate] = useState(todo?.date ?? date);
-  const [categoryId,setCategoryId]=useState(()=>categories.some(c=>c.id===(todo?.categoryId??defaultCategoryId)) ? (todo?.categoryId??defaultCategoryId) : (categories.find(c=>c.key==='生活')??categories[0])?.id??DEFAULT_CATEGORY);
-  const [time,setTime]=useState(canonicalTime(todo?.time));
+  const savedDraft = (() => {
+    const candidate = getPageSession('todoDraft');
+    return candidate && candidate.todoId === todo?.id ? candidate : undefined;
+  })();
+  const initialCategoryId = categories.some(c=>c.id===(todo?.categoryId??defaultCategoryId)) ? (todo?.categoryId??defaultCategoryId) : (categories.find(c=>c.key==='生活')??categories[0])?.id??DEFAULT_CATEGORY;
+  const [text, setText] = useState(savedDraft?.text ?? todo?.text ?? '');
+  const [formDate, setFormDate] = useState(savedDraft?.formDate ?? todo?.date ?? date);
+  const [categoryId,setCategoryId]=useState(()=> savedDraft && categories.some(c=>c.id===savedDraft.categoryId) ? savedDraft.categoryId : initialCategoryId);
+  const [time,setTime]=useState(savedDraft ? savedDraft.time : canonicalTime(todo?.time));
   const [panel,setPanel]=useState<'date'|'category'|'time'|null>(null);
   const [hour,setHour]=useState(canonicalTime(todo?.time).slice(0,2)||'09');
   const [minute,setMinute]=useState(canonicalTime(todo?.time).slice(3)||'00');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [saveFailed, setSaveFailed] = useState(false);
-  const [favorite, setFavorite] = useState(todo?.favorite === true);
-  const initial = useRef({text, formDate, categoryId, time, favorite});
+  const [favorite, setFavorite] = useState(savedDraft ? savedDraft.favorite : todo?.favorite === true);
+  const initial = useRef({text: todo?.text ?? '', formDate: todo?.date ?? date, categoryId: initialCategoryId, time: canonicalTime(todo?.time), favorite: todo?.favorite === true});
   const dirty = text !== initial.current.text || formDate !== initial.current.formDate || categoryId !== initial.current.categoryId || time !== initial.current.time || favorite !== initial.current.favorite;
+  useEffect(() => {
+    if (dirty) setPageSession('todoDraft', { todoId: todo?.id, text, formDate, categoryId, time, favorite });
+    else if (getPageSession('todoDraft')?.todoId === todo?.id) setPageSession('todoDraft', undefined);
+  }, [dirty, todo?.id, text, formDate, categoryId, time, favorite]);
+  const closeAndClear = () => {
+    setPageSession('todoDraft', undefined);
+    onClose();
+  };
   const [decoration] = useState(() => resolveDecoration(todo?.text ?? '',
     todo ? todo.decoration : {seed: createSeed()}, todo ? decorationIdentity(todo) : undefined));
   const previousPanel=useRef<typeof panel>(null);
@@ -49,10 +63,10 @@ export function TodoForm({ todo, date, categories=defaultCategories, defaultCate
     setBusy(true);
     const saved = await onSave(text.trim(), formDate, todo?.id, reviseDecoration(text.trim(), decoration), favorite,categoryId,time,baseline);
     setBusy(false);
-    if (saved) onClose();
+    if (saved) closeAndClear();
     else setSaveFailed(true);
   };
-  return <Modal title={todo ? '编辑待办' : '新建待办'} className="todo-editor" onClose={onClose} dirty={dirty} canClose={() => !busy}
+  return <Modal title={todo ? '编辑待办' : '新建待办'} className="todo-editor" onClose={closeAndClear} dirty={dirty} canClose={() => !busy}
     onAndroidBack={() => { if (!panel) return false; setPanel(null); return true; }}
     headerAction={<button className="icon-button favorite-star" type="button" aria-label={favorite?'已收藏这件小事':'收藏这件小事'} aria-pressed={favorite} onClick={()=>setFavorite(value=>!value)}><Star size={20} fill={favorite?'currentColor':'none'}/></button>}>{requestClose => <form onSubmit={submit}>
     <label className="field-label" htmlFor="todo-content">想做些什么？</label>

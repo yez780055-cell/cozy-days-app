@@ -59,8 +59,9 @@ async function downloaded(page: Page, name: string): Promise<string> {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-async function reopen(page: Page) {
-  await page.getByRole('button', { name: '重新打开应用', exact: true }).click();
+async function continueAfterRestore(page: Page) {
+  await page.getByRole('button', { name: '返回继续使用', exact: true }).click();
+  await page.getByRole('button', { name: '返回上一页', exact: true }).click();
   await expect(page.getByRole('navigation').getByRole('button', { name: '首页', exact: true })).toHaveAttribute('aria-current', 'page');
 }
 
@@ -93,6 +94,7 @@ test('downloads all modules, merges without replacing, then restores and downloa
   try {
     const receiver = await target.newPage();
     await seed(receiver, fixture('本机', '03'));
+    await receiver.evaluate(() => { (window as unknown as { __p23Alive?: boolean }).__p23Alive = true; });
     const before = await snapshot(receiver);
     const secondTab = await target.newPage();
     await secondTab.goto('/');
@@ -105,7 +107,8 @@ test('downloads all modules, merges without replacing, then restores and downloa
     expect((await snapshot(receiver)).records).toEqual(before.records);
     await receiver.getByRole('button', { name: '确认合并' }).click();
     await expect(receiver.getByRole('status')).toContainText('已保留 1 项');
-    await reopen(receiver);
+    await continueAfterRestore(receiver);
+    expect(await receiver.evaluate(() => (window as unknown as { __p23Alive?: boolean }).__p23Alive)).toBe(true);
 
     const merged = (await snapshot(receiver)).records;
     expect(merged.todos).toHaveLength(2);
@@ -130,19 +133,21 @@ test('downloads all modules, merges without replacing, then restores and downloa
     await openBackup(receiver);
     await upload(receiver, json);
     await receiver.getByRole('button', { name: '确认合并' }).click();
-    await reopen(receiver);
+    await expect(receiver.getByRole('status')).toContainText('合并完成，数据已自动生效');
+    await continueAfterRestore(receiver);
     expect((await snapshot(receiver)).records).toEqual(merged);
 
     await openBackup(receiver);
     await upload(receiver, json);
     await receiver.getByRole('radio', { name: '替换本机数据' }).check();
     await receiver.getByRole('button', { name: '确认替换' }).click();
-    await expect(receiver.getByRole('status')).toContainText('恢复完成');
-    await reopen(receiver);
-    expect((await snapshot(receiver)).records).toEqual(source.records);
-    await openBackup(receiver);
+    await expect(receiver.getByRole('status')).toContainText('恢复完成，数据已自动生效');
+    // Pre-replacement backup is immediately downloadable without reloading the app.
     const recovery = await downloaded(receiver, '下载最近一次替换前的备份');
     expect(JSON.parse(recovery).records).toEqual(merged);
+    await continueAfterRestore(receiver);
+    expect(await receiver.evaluate(() => (window as unknown as { __p23Alive?: boolean }).__p23Alive)).toBe(true);
+    expect((await snapshot(receiver)).records).toEqual(source.records);
   } finally {
     await target.close();
   }

@@ -9,9 +9,12 @@ import org.json.JSONObject;
 
 final class GitHubWebReleases {
     static final int MAX_RESPONSE = 2 * 1024 * 1024;
+    static final int PER_PAGE = 100;
+    static final int MAX_PAGES = 5;
     private static final String REPOSITORY = "yez780055-cell/cozy-days-app";
     private static final String API = "https://api.github.com/repos/" + REPOSITORY + "/releases";
     private static final String ASSETS = "https://github.com/" + REPOSITORY + "/releases/download/";
+    private static final Pattern ANY_SHELL_TAG = Pattern.compile("android-web-shell-([1-9][0-9]{0,9})-web-([1-9][0-9]{0,9})");
 
     interface Read { String get(URL url, int limit, boolean githubAsset, boolean optional) throws Exception; }
 
@@ -26,30 +29,48 @@ final class GitHubWebReleases {
     }
 
     OnlineWebUpdates.Release check(int current, int failed, Read read) throws Exception {
+        return checkWithStatus(current, failed, read).release;
+    }
+
+    OnlineWebUpdates.CheckResult checkWithStatus(int current, int failed, Read read) throws Exception {
         JSONObject selected = null;
+        int newerShell = 0;
+        boolean truncated = false;
         if (!prerelease) {
             String latest = read.get(new URL(API + "/latest"), MAX_RESPONSE, false, true);
             if (latest != null) {
                 JSONObject release = new JSONObject(latest);
+                newerShell = Math.max(newerShell, higherShell(release));
                 if (revision(release) >= 2) selected = release;
             }
         }
         // A regular APK release, or a release for another shell, may be GitHub's latest.
+        // Paginate with a bounded cap so >100 releases never silently misreport "up to date".
         if (selected == null) {
-            JSONArray releases = new JSONArray(read.get(new URL(API + "?per_page=100"), MAX_RESPONSE, false, false));
             int highest = 1;
-            for (int i = 0; i < releases.length(); i++) {
-                JSONObject release = releases.getJSONObject(i);
-                int web = revision(release);
-                if (web > highest) {
-                    highest = web;
-                    selected = release;
+            for (int page = 1; page <= MAX_PAGES; page++) {
+                String query = page == 1 ? "?per_page=" + PER_PAGE : "?per_page=" + PER_PAGE + "&page=" + page;
+                JSONArray releases = new JSONArray(read.get(new URL(API + query), MAX_RESPONSE, false, false));
+                for (int i = 0; i < releases.length(); i++) {
+                    JSONObject release = releases.getJSONObject(i);
+                    newerShell = Math.max(newerShell, higherShell(release));
+                    int web = revision(release);
+                    if (web > highest) {
+                        highest = web;
+                        selected = release;
+                    }
                 }
+                if (releases.length() < PER_PAGE) break;
+                if (page == MAX_PAGES) truncated = true;
             }
         }
-        if (selected == null) return null;
+        if (selected == null) {
+            return new OnlineWebUpdates.CheckResult(null, newerShell > shell, newerShell, truncated);
+        }
         int web = revision(selected);
-        if (web <= current || web == failed) return null;
+        if (web <= current || web == failed) {
+            return new OnlineWebUpdates.CheckResult(null, newerShell > shell, newerShell, truncated);
+        }
 
         String filename = OnlineWebUpdates.packageName(shell, web);
         String base = ASSETS + selected.getString("tag_name") + "/";
@@ -68,7 +89,15 @@ final class GitHubWebReleases {
                 || (!digest.isEmpty() && !digest.equals("sha256:" + release.sha256))) {
             throw new IOException("GitHub release assets do not match the manifest");
         }
-        return release;
+        return new OnlineWebUpdates.CheckResult(release, newerShell > shell, newerShell, false);
+    }
+
+    private int higherShell(JSONObject release) {
+        if (!Boolean.FALSE.equals(release.opt("draft")) || !Boolean.valueOf(prerelease).equals(release.opt("prerelease"))) return 0;
+        var match = ANY_SHELL_TAG.matcher(release.optString("tag_name"));
+        if (!match.matches()) return 0;
+        long foundShell = Long.parseLong(match.group(1));
+        return foundShell > shell && foundShell <= Integer.MAX_VALUE ? (int) foundShell : 0;
     }
 
     private int revision(JSONObject release) {

@@ -1,7 +1,7 @@
 // Read-only negative probes. Never sends email, creates accounts, joins a space,
 // refreshes a real session, or mutates records. No credentials are accepted.
 import assert from 'node:assert/strict';
-import { ALLOWED_ORIGIN, ALLOWED_PATHS } from '../src/proxy.js';
+import { ALLOWED_ORIGIN, ALLOWED_PATHS, ALLOWED_ROUTE_METHODS } from '../src/proxy.js';
 
 const upstream = 'https://vicarious-cardinal-d6c5m0ec4d9c0.api.tcloudbasegateway.com';
 const input = process.env.COZY_PROXY_TEST_URL;
@@ -18,7 +18,7 @@ async function send(target, options) {
 try {
   for (const path of ALLOWED_PATHS) {
     const response = await send(base + path, { method: 'OPTIONS', headers: {
-      Origin: ALLOWED_ORIGIN, 'Access-Control-Request-Method': 'POST',
+      Origin: ALLOWED_ORIGIN, 'Access-Control-Request-Method': ALLOWED_ROUTE_METHODS[path],
       'Access-Control-Request-Headers': 'Content-Type, Authorization, apikey, x-device-id',
     } });
     assert.equal(response.status, 204, 'Allowed preflight status');

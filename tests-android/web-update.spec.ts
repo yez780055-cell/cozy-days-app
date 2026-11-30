@@ -164,3 +164,32 @@ test('an available offer stays still until consent and later only manual checks 
   await page.getByRole('button', { name: '检查更新' }).click();
   await expect(page.getByRole('button', { name: '立即更新' })).toBeVisible();
 });
+
+test('two-stage update downloads non-blockingly in background and activates cleanly on demand', async ({ page }) => {
+  await mockShell(page);
+  await expect(page.getByRole('button', { name: '后台准备' })).toBeVisible();
+  await page.getByRole('button', { name: '后台准备' }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { fixture: Fixture }).fixture.stages)).toEqual([3]);
+  // App stays interactive (not inert) during background staging.
+  await expect(page.locator('.app-shell')).not.toHaveAttribute('inert');
+  await page.getByRole('navigation').getByRole('button', { name: '待办', exact: true }).click();
+  await expect(page.getByRole('navigation').getByRole('button', { name: '待办', exact: true })).toHaveAttribute('aria-current', 'page');
+
+  await stage(page, 'downloading', 4 * 1024 * 1024);
+  await expect(page.getByText('50%', { exact: true })).toBeVisible();
+  await page.evaluate(() => (window as unknown as { fixture: Fixture }).fixture.completeStage(3));
+  await expect(page.getByRole('heading', { name: '新版本已就绪，随时可切换' })).toBeVisible();
+  await page.getByRole('button', { name: '现在切换' }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { fixture: Fixture }).fixture.activations)).toEqual([3]);
+  await expect(page.getByRole('dialog')).toContainText('马上！正在安装啦！');
+});
+
+test('higher shell or truncated release discovery prompts APK upgrade instead of misreporting up to date', async ({ page }) => {
+  await mockShell(page, { current: true, shellUpgradeAvailable: true, newerShell: 5 });
+  await settings(page);
+  await expect(page.getByText('需升级 APK')).toBeVisible();
+  await expect(page.getByText('当前已是最新版本。')).toHaveCount(0);
+  await page.getByRole('button', { name: '检查更新' }).click();
+  await expect(page.getByRole('heading', { name: '有新版应用外壳，请先升级 APK。' })).toBeVisible();
+  await expect(page.getByText(/检测到外壳 5 的新版本/)).toBeVisible();
+});

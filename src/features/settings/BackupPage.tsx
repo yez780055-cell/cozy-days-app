@@ -27,7 +27,7 @@ export function BackupPage({ onBack }: { onBack: () => void }) {
   const candidate = selection?.backup;
   const [mode, setMode] = useState<RestoreMode>('merge');
   const [previous, setPrevious] = useState(false);
-  const [finished, setFinished] = useState(false);
+  const [restored, setRestored] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -47,7 +47,7 @@ export function BackupPage({ onBack }: { onBack: () => void }) {
   }, []);
 
   async function run(operation: () => Promise<void>) {
-    if (inFlight.current || finished) return;
+    if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
     setError('');
@@ -64,6 +64,7 @@ export function BackupPage({ onBack }: { onBack: () => void }) {
     void run(async () => {
       setSelection(null);
       setEvidence(null);
+      setRestored(false);
       setMode('merge');
       if (file.size > maxBackupBytes) throw new Error('备份文件超过 20 MB。');
       const json = await file.text();
@@ -83,21 +84,24 @@ export function BackupPage({ onBack }: { onBack: () => void }) {
     void run(async () => {
       const result = await restoreBackup(backup, mode);
       setSelection(null);
-      setFinished(true);
+      setRestored(true);
+      const hasPrevious = await exportPreviousBackup().then(item => !!item).catch(() => false);
+      setPrevious(hasPrevious);
       const skipped = result.periodConflicts > 0 ? ` 已保留 ${result.periodConflicts} 项有冲突的本机生理期记录或设置。` : '';
       setMessage(mode === 'replace'
-        ? '恢复完成。替换前的数据已自动保存在本设备，重新打开后可在这里下载。'
-        : '合并完成。' + skipped);
+        ? '恢复完成，数据已自动生效。替换前的数据已自动保存在本设备，可立即下载。'
+        : '合并完成，数据已自动生效。' + skipped);
     });
   }
 
   return <section className="settings-page backup-page" aria-label="数据备份与恢复">
-    <SettingsHeader title="数据备份与恢复" disabled={busy} onBack={finished ? () => location.reload() : onBack}/>
+    <SettingsHeader title="数据备份与恢复" disabled={busy} onBack={onBack}/>
     <p className="settings-intro">备份包含已保存的记录和本机同步恢复材料。JSON 只在本机处理，请妥善保管文件。包含恢复材料的备份需要新版应用读取。</p>
     {busy && <p className="settings-notice" role="status">正在处理本地数据…</p>}
     {message && <p className="settings-notice" role="status">{message}</p>}
+    {restored && !busy && <Button onClick={onBack}>返回继续使用</Button>}
     {error && <p className="error-message" role="alert">{error}</p>}
-    {finished ? <Button onClick={() => location.reload()}>重新打开应用</Button> : <>
+    <>
       <section className="settings-group backup-actions" aria-labelledby="backup-export">
         <h2 id="backup-export">导出备份</h2>
         <Button variant="soft" disabled={busy} onClick={() => void run(async () => {
@@ -157,6 +161,6 @@ export function BackupPage({ onBack }: { onBack: () => void }) {
           </div>
         </div>}
       </section>
-    </>}
+    </>
   </section>;
 }

@@ -33,3 +33,51 @@
 .cloud-panel { display: grid; padding: 1rem; gap: .65rem; margin-bottom: .75rem; overflow-wrap: anywhere; }
 .cloud-panel pre { white-space: pre-wrap; max-height: 15rem; overflow: auto; }
 .cloud-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.cloud-reauth-form { display: grid; gap: .75rem; }
+.cloud-reauth-form p { margin: 0; }
+.cloud-reauth-form label { display: grid; gap: .35rem; }
+.cloud-reauth-form input {
+  width: 100%;
+  min-height: var(--field-height);
+  padding: .5rem .75rem;
+  border: 1px solid var(--control);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+}
+.auth-paused-banner {
+  border-color: color-mix(in srgb, var(--brand) 30%, var(--line));
+}
+.cloud-auth-mode {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .35rem;
+  padding: .25rem;
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  background: var(--surface-soft, var(--surface));
+}
+.cloud-auth-mode button {
+  min-height: 36px;
+  border: 0;
+  border-radius: calc(var(--control-radius) - 2px);
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+.cloud-auth-mode button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--brand);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .06);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

@@ -1,6 +1,84 @@
 # 当前开发检查点
 
-## 2026-11-30 UX P1 公共基础设施与高频体验升级批次（本地 `main` 已提交，待推 PR）
+## 2026-11-30 UX P2-4 Android 两阶段静默更新与版本发现修复批次（本地 `main` 已提交，未推送）
+- **远端 `origin/main` 已合并基线**：`dc12699`（PR #40）；本地 `main` 含 P2-1a (`fe0bcd5`)、P2-1b (`9d1d5cc`)、P2-2 (`2269a0e`)、P2-3 (`3daa901`) 及本批 P2-4 提交（P2 全部 5 个子批次已在本地 `main` 独立提交闭环）。
+- **本批实施范围（P2-4 · 有界分页版本发现 + 两阶段静默更新）**：
+  - 有界分页与高壳版本识别（`android/app/src/main/java/com/littledays/app/GitHubWebReleases.java`、`OnlineWebUpdates.java`、`AndroidShellPlugin.java`）：
+    - 修正单页 `?per_page=100` 截断导致误报「当前已是最新版本」的问题：支持最多 `MAX_PAGES = 5`（每页 100 条）有界分页，识别更高外壳发布（`higherShell`）与满页截断（`truncated`），即使找到 `web <= current` 或 `web == failed` 也保留 `truncated` 标志；保留原 `check()` 签名与全部 RSA 签名、SHA-256、体积/路径/URL 重定向校验。
+  - 两阶段静默更新与能力协商（`AndroidShellPlugin.java`、`src/native/shell.ts`、`src/native/webUpdate.ts`、`src/native/AndroidWebUpdate.tsx`）：
+    - 原生层新增 `stageOnlineUpdate`（阶段一：后台非阻塞下载与验签，复用 `DeltaWebUpdates.prepareOrFull` 增量+完整包兜底，成功后保留 `stagedReady` 不重载）与 `activateStagedUpdate`（阶段二：短暂激活切换，完整保留启动令牌与 15 秒启动失败自动回滚）；`updateInfo()` 返回 `supportsTwoStage: true` 与 `stagedWeb`；`ready()` 触发 `prune()` 时跳过有效的 `stagedReady` 目录防止普通重载误删；手动导包/恢复内置时同步清理 `stagedReady`；
+    - 前端仅在 `version.supportsTwoStage` 为真时呈现「后台准备」（旧 APK 零破绽且遇 `UNIMPLEMENTED` 自动降级单步更新）；阶段一后台下载期间不设 `.app-shell` `inert`，用户可继续操作应用；阶段二切换前调用 `persistPageSession()` 落盘当前账号草稿；无 `release` 的激活失败态提供「重新检查」而非无操作按钮；高壳或截断态清晰提示升级新版 APK（保留本机记录）。
+  - Codex（`gpt-6.1-sol` + `high`）独立只读审查加固：静态确认 Java 语法/类型/签名/回滚无漏洞，全部修复 4 项 P2 边界问题（满页截断保留 `truncated`、显式 `supportsTwoStage` 能力协商与 `UNIMPLEMENTED` 降级、`ready()` `prune()` 保护有效 `stagedReady` 目录、无 `release` 失败态改显「重新检查」）。
+- **验证结果**：
+  - `build`、`build:pages`、`build:android`（cloud/local）全部通过；`test:ci:policy` 21/21 全部通过。
+  - `playwright.android.config.ts`：19/19 全部 `ok`（`interaction` 5/5 + `web-update` 14/14，含新增两阶段非阻塞后台准备/切换与高壳 APK 升级引导用例；Windows 沙箱 `webServer` teardown 仍需手动结束进程）。
+  - 注：本机仅安装 JDK 17（`:capacitor-android` 需 JDK 21），完整 Android Gradle 编译与原生 ART 门禁须在推一次性 PR 分支后由 Linux CI `verify` / `native-delta` 门禁执行；未构建 APK，未推送远端。
+- **下一步**：P2（P2-1a / P2-1b / P2-2 / P2-3 / P2-4）5 个提交已在本地 `main` 全部完成，可按既有流程推送一次性远端 PR 分支走 `verify` 与适用原生 ART 门禁验证。
+
+---
+
+## 2026-11-30 UX P2-3 备份恢复自动闭环与大容量解耦评估批次（本地 `main` 已提交 `3daa901`，未推送）
+- **远端 `origin/main` 已合并基线**：`dc12699`（PR #40）；本地 `main` 含 P2-1a (`fe0bcd5`)、P2-1b (`9d1d5cc`)、P2-2 (`2269a0e`) 及本批 P2-3 提交。
+- **本批实施范围（P2-3 · 备份恢复自动闭环 + 大容量解耦架构评估）**：
+  - 备份恢复协调器与自动续接（`src/data/storageAccess.ts`、`src/data/backup.ts`、`src/app/todoUndo.ts`、`src/app/pageSession.ts`、`src/app/App.tsx`、`src/features/settings/BackupPage.tsx`）：
+    - 恢复事务提交后在 Web Lock 内执行只读重校验（`verifyCommittedRestore()` 确认 `restoreJournal` 已清除且记录计数匹配），随即调用 `commitLoadedRevision(nextRevision)` 同步推进当前标签页版本，同时继续保持对其他旧标签页的并发拦截（`loadedRevision !== current` 仍触发 `dataChangedEvent` 告警防旧态覆写）；
+    - 自动清理当前数据库作用域的 `todoUndo` 撤销栈与 `pageSession` 草稿/筛选态，并派发 `dataRestoredEvent` 触发 `App.tsx` 递增 `restoreEpoch` 重载业务页数据，消除恢复后的强制手动 `location.reload()`；
+    - `BackupPage.tsx` 恢复完成后保持页面可用，立即刷新「下载最近一次替换前的备份」入口并提供「返回继续使用」直达续接。
+  - 逻辑格式解耦与可校验分卷/附件评估（`docs/architecture/BACKUP_FORMAT_AND_CHUNKING.md`）：给出 `logicalSchema` 与物理 IndexedDB 版本解耦方案、v1/v2 → v3 无损只读兼容管线、ZIP Store 4 MiB 分卷 + 内容寻址去重图片附件（最高 200 MiB、逐卷 SHA-256 校验、保留两阶段导入与 `restoreJournal` 中断回滚）以及 Web / Android SAF 流式读写分阶段落地路线。
+- **验证结果**：
+  - `build`、`build:pages`、`build:android` 全部通过。
+  - `tests/data-safety.spec.ts`：6/6 全部 `ok`（含无刷新自动闭环续接 `window.__p23Alive === true`、替换后立即下载替换前备份、`secondTab` 跨标签写入拦截告警与延迟失败双库回滚；Windows 沙箱 `webServer` teardown 仍需手动结束进程）。未构建 APK，未推送远端。
+- **下一步**：继续推进 **P2-4（Android 两阶段静默更新与版本发现修复）**。
+
+---
+
+## 2026-11-30 UX P2-2 并发协调细化与冲突可恢复归档批次（本地 `main` 已提交 `2269a0e`，未推送）
+- **远端 `origin/main` 已合并基线**：`dc12699`（PR #40）；本地 `main` 含 P2-1a (`fe0bcd5`)、P2-1b (`9d1d5cc`) 及本批 P2-2 提交。
+- **本批实施范围（P2-2 · 共同基线三方合并 + 冲突可恢复归档）**：
+  - 共同基线与字段级三方合并（`src/data/conflictMerge.ts`、`src/data/cloudStore.ts`）：在 `acceptPush()` 收到 `reason === 'version'` 冲突时，以 `row.value`（服务器最后确认版本）为共同基线对 `row.desired` 与 `latest.value` 做字段级三方合并；无交集修改与同值收敛自动合并并在同事务内更新 `syncRecords`（推进基线、清除旧 `attempt`、`dirty: 1` 触发幂等重推）与 `materialize()`，保留未知字段（含 `__proto__` 等特殊自有属性）、原始 ID、`updatedAt` 取最大值与分类引用协调；严守删除/创建、`periods` 区间数组、`anniversary` 历法强耦合字段组与 `category` `name/key` 强耦合边界，真实冲突继续保留双方副本与共同基线 `base` 交由用户确认。
+  - 已解决冲突可恢复归档（`src/data/cloudTypes.ts`、`src/data/cloudStore.ts`、`src/data/recoveryArchive.ts`、`src/features/cloud/CloudAccount.tsx`）：`resolveSyncConflict()` 在同事务内将已解决冲突副本原子写入 `database.state`（`cloud:resolved-conflict:<operation>:<id>`）再移除活动冲突，不再直接硬删；支持在「账号与同步」页展开「已解决冲突归档」、查看差异、导出归档副本或「恢复到冲突列表」（若冲突表已存在同 `operation` 的不同记录则拒绝覆盖并保留源归档）；`recoveryArchive.ts` 向后兼容地支持可选 `resolvedConflicts` 字段并严格校验内外 ID 与结构，随版本 2 业务备份导出并在同账号同空间导入时补回。
+  - Codex（`gpt-6.1-sol` + `high`）独立只读审查加固：无高风险，全部修复 2 中 1 低共 3 项边界问题（同 `operation` 碰撞保护源归档不静默删除、`Object.defineProperty` 保留 `__proto__` 等特殊未知自有属性、归档校验严格核对内外 ID 与冲突结构及界面按恢复结果准确提示）。
+- **验证结果**：
+  - `build`、`build:pages`、`build:android` 全部通过。
+  - `playwright.cloudbase.config.ts`：9/9 Web 用例全绿（含新增 `mergeThreeWay` 单元矩阵 + `__proto__` 往返 + 畸形归档校验 + 双设备无交集自动合并/同字段真实冲突归档/恢复回冲突列表端到端用例，3 项 Android 专用预期跳过；Windows 沙箱 `webServer` teardown 仍需手动结束进程）。未构建 APK，未推送远端。
+- **下一步**：继续推进 **P2-3（备份恢复自动闭环与大容量解耦）**，随后推进 **P2-4（Android 两阶段静默更新与版本发现修复）**。
+
+---
+
+## 2026-11-30 UX P2-1b 账号密码登录、设密契约与重装免登安全评估批次（本地 `main` 已提交 `9d1d5cc`，未推送）
+- **远端 `origin/main` 已合并基线**：`dc12699`（PR #40）；本地 `main` 含 P2-1a 提交 `fe0bcd5` 及本批 P2-1b 提交。
+- **本批实施范围（P2-1b · 密码登录与设密 + 代理契约 + 重装免登评估）**：
+  - CloudBase 密码认证与二次验证设密（`src/data/cloudbase.ts`）：新增 `authenticateWithPassword()`（`POST /auth/v1/signin` `{ username, password }`）、`reauthenticateWithPassword()`（同代际锁校验 + 换号防护）、`sendPasswordVerifyCode()`（`POST /auth/v1/user/reauthenticate` `{ verify_opt: 'email_code' }`）与 `updatePassword()`（`PATCH /auth/v1/user/password` `{ new_password, confirm_password, verify_code, old_password? }`，严格禁止跨会话代际重试）；`authenticate()` 支持注册时可选附带 `password`；补齐密码错误/弱密码/未开启密码登录错误映射。
+  - 前端密码交互与系统密码库自动填充（`src/features/cloud/CloudGate.tsx`、`src/features/cloud/CloudAccount.tsx`、`src/features/cloud/cloud.css`）：登录页与原位重新验证弹窗支持「邮箱验证码 / 密码登录」切换，使用标准 `autoComplete="username"` / `"current-password"` / `"new-password"` 适配系统密码管理器一键填充，忘记密码一键回退邮箱验证码（保留已填邮箱）；注册页提供可选设密字段；账号页提供「设置或修改登录密码」面板（先发邮箱安全验证码再保存，含同步防重入锁、30 秒冷却与暂停态保护）；所有模式切换、关闭弹窗及密码失败路径统一清理内存密码态与明文显隐状态，绝不写入 `localStorage`/`sessionStorage`。
+  - Worker 代理按路径最小方法白名单（`workers/cloudbase-proxy/src/proxy.js`、`test/proxy.test.mjs`、`scripts/probe-live.mjs`、`docs/cloudbase-proxy.md`）：从 9 条扩展至 11 条精确路由（10 条 `POST` + 仅 `/auth/v1/user/password` 允许 `PATCH`），预检 CORS 与 405 `Allow` 头按路径精确匹配；**尚未重新部署线上 staging Worker**，也不改动 CloudBase 控制台配置。
+  - 重装快速免登安全评估（`docs/architecture/REINSTALL_FAST_LOGIN.md`）：严守禁止裸设备码直签会话红线，确立「阶段一：邮箱+密码+系统密码库自动填充（已落地）」与「阶段二：Android Credential Manager + Passkey（含 `assetlinks.json`、`android:apk-key-hash` 原生 Origin 校验、受控云函数验签与 `POST /auth/v1/signin/custom`）」的分层路线。
+  - Codex（`gpt-6.1-sol` + `high`）独立只读安全审查加固：无高风险，全部修复 3 中 2 低共 5 项问题（补齐官方 `reauthenticate` + `verify_code` 改密流、改密同代际防跨会话重试、验证码证明与规范化邮箱强绑定、统一清理密码敏感状态与显隐态、修正 Passkey 文档自定义登录端点为 `/auth/v1/signin/custom` 并补齐 Android 原生 Origin 校验）。
+- **验证结果**：
+  - `workers/cloudbase-proxy/test/proxy.test.mjs`：63/63 全部通过（含 11 条路由源码严格对齐与 `PATCH` 路径隔离）。
+  - `npm run test:cloudbase:gateway`：5/5 全部通过。
+  - `build`、`build:pages`、`build:android` 全部通过。
+  - `playwright.cloudbase.config.ts`：7/7 Web 用例全部 `ok`（含新增 P2-1b 密码设密/错误校验/密码登录/忘记密码回退/密码原位续登端到端用例，3 项 Android 专用预期跳过；Windows 沙箱 `webServer` teardown 仍需手动结束进程）。未构建 APK，未部署 Worker，未推送远端。
+- **待用户确认的外部步骤**：1）核实 CloudBase 控制台已开启“用户名密码登录”；2）如需同步更新 staging Worker，经确认后再执行 `wrangler deploy` 与 `probe:live`。
+- **下一步**：继续推进 **P2-2（并发协调细化与冲突归档）**，或先将 P2-1（P2-1a + P2-1b）推一次性 PR 分支验证合并。
+
+---
+
+## 2026-11-30 UX P2-1a 认证暂停替代被动强退批次（本地 `main` 已提交 `fe0bcd5`，未推送）
+- **远端 `origin/main` 已合并基线**：`dc12699`（PR #40 UX P0+P1 已以 merge commit 合并，且 `Deploy GitHub Pages` Run `46403202320` 已成功完成；本地 `main` 已 `ff-only` 同步至 `dc12699` 后开始本批提交）。
+- **本批实施范围（P2-1a · 认证暂停与原位续接）**：
+  - 会话代际与锁校验（`src/data/cloudbase.ts`）：为 `Session` 引入 `generation` 代际标识与 `withAuthLock` 跨标签互斥；新增 `reauthenticate()`（按 `expectedUserId` 与代际校验，同账号保留 `scope` 原位更新，不同账号暂存候选不覆写当前会话）与 `commitSession()`（锁内校验代际后再写入并仅对确认匹配的旧会话发 `signout`）；`CloudError` 携带失败请求所属 `authGeneration`。
+  - 同步引擎暂停冻结与恢复（`src/data/cloudSync.ts`）：新增 `phase: 'paused'` 与 `resume()`；收到 `authRequired` 时若检测到另一标签页已更新同账号代际则直接重试不误入暂停，否则冻结网络同步并通知上层，保留 `liveQuery(syncCounts)` 实时反映本机离线/暂停期写入。
+  - 按账号隔离的草稿落盘（`src/app/pageSession.ts`、`src/features/todo/TodoForm.tsx`、`src/features/anniversary/AnniversaryPage.tsx`）：以 `cozy-days:page-session:<spaceId>:<userId>` 持久化至 `localStorage`，覆盖首页快速待办、待办新建/编辑表单与纪念日新建/编辑表单；主动退出或换号前先落盘不删除原账号隔离副本，确保切回原账号可恢复且跨账号零泄露。
+  - 温和重新验证与跨标签协同（`src/features/cloud/CloudGate.tsx`、`src/features/cloud/CloudAccount.tsx`、`src/features/settings/SettingsPage.tsx`、`src/app/App.tsx`、`src/features/cloud/cloud.css`）：Token 过期不再调用 `forgetSession()` 或后台 `location.reload()`；在页面展示非阻塞 `.auth-paused-banner` 提示条并在设置/账号页呈现「需重新验证 / 登录已过期，同步已暂停」；按需打开 `Modal` 原位验证，同账号续登自动恢复同步，不同账号弹「确认切换账号？」保护现场；多标签同账号续登自动解除暂停，主动退出/换号继续严格隔离并刷新；成员数更新不再重建同步引擎；首次发送与重发共用按规范化邮箱的 30 秒冷却。
+  - Codex（`gpt-6.1-sol` + `high`）独立只读审查加固：全部修复 1 高 4 中 1 低共 6 项问题（换号保护原账号草稿、续登/换号代际锁校验、晚到 401 防永久卡死、晚到成员查询不重建同步引擎、待办/纪念日编辑器草稿落盘、更换邮箱不绕过 30 秒冷却）。
+- **验证结果**：
+  - `build`（cloud 与 `VITE_CLOUDBASE_ENABLED=false` local 双模式）、`build:pages`、`build:android` 全部通过。
+  - Playwright 影响集：`playwright.cloudbase.config.ts` 6/6 Web 用例通过（含新增 P2-1a 认证暂停/草稿落盘/冻结同步/换号确认/冷却拦截/跨标签自动续登/跨标签换号切回恢复草稿用例，3 项 Android 专用预期跳过）；本地模式 `anniversary` (3) + `home-ux` (4) + `todo` (9) 共 16/16 全获 `ok`（注：Windows 沙箱 `webServer` teardown 仍需手动结束进程）。未构建 APK，未推送远端。
+- **下一步**：继续推进 **P2-1b（账号密码登录 + CloudBase 能力与 Worker 白名单核实 + 重装免登安全评估）**，随后按序推进 P2-2、P2-3、P2-4。
+
+---
+
+## 2026-11-30 UX P1 公共基础设施与高频体验升级批次（已于 PR #40 `dc12699` 合并）
 - **远端 `origin/main` 已合并基线**：`61bcf62`（PR #39 已合并）；本地 `main` 含 P0 提交 `b1ffd4d` 及本批 P1 提交。
 - **本批实施范围（P1 · 保留全部数据/并发/账号隔离边界）**：
   - 统一文件导出适配（`src/data/fileExport.ts`）：抽离 Android `BackupFile` 插件与 Web Blob 下载及统一保存状态反馈，接入 `BackupPage.tsx`、`CloudAccount.tsx`（冲突副本导出）与 `PeriodRecovery.tsx`（生理期恢复备份导出）。

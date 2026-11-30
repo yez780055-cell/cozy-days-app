@@ -1,7 +1,6 @@
 import { Lunar, LunarYear, Solar } from 'lunar-typescript';
 export const themes = ['生活', '恋爱', '生日', '宠物', '成长'] as const;
 export const colors = ['pink', 'yellow', 'lavender', 'mint'] as const;
-export const icons = ['♡', '🎂', '🐱', '🎓', '🌷', '⭐'] as const;
 export const timingModes = ['countdown', 'cumulative'] as const;
 export interface Anniversary {
   id?: number;

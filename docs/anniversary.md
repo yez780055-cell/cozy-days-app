@@ -13,7 +13,7 @@
 
 ## 素材替换
 
-`src/features/anniversary/artwork.ts` 集中管理顶部双猫、空状态双猫和闪光的语义别名，当前复用已有审核素材。卡片图标暂用字符/emoji，不是从参考图新裁剪的正式插画。素材 PR 合并后替换映射即可。`Asset` 自带离线 SVG 回退，素材缺失仍可使用全部功能。
+纪念日素材现通过 `src/features/anniversary/AnniversaryArt.tsx` 与 `src/assets/manifest.ts` 统一接入；历史上的 `artwork.ts` 语义别名映射已于后续视觉重构后移除。`Asset` 自带离线 SVG 回退，素材缺失仍可使用全部功能。
 
 ## 验证与限制
 

@@ -27,7 +27,7 @@ async function checkHomeScene(page: Page) {
     expect(image!.x + image!.width).toBeLessThanOrEqual(bounds!.x + bounds!.width);
     expect(image!.y + image!.height).toBeLessThanOrEqual(bounds!.y + bounds!.height);
   }
-  await page.getByRole('button', {name:'添加待办',exact:true}).click({trial:true});
+  await page.getByRole('button', {name:'快速记一条待办',exact:true}).click({trial:true});
 }
 
 for(const [width,height] of [[360,740],[393,852],[430,932]]) {

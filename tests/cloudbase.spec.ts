@@ -349,8 +349,8 @@ test('browser syncs after reconnect, retries a committed write and preserves a c
     await kick(a);
     await expect(a.locator('.period-calendar').first().locator('button.actual').first()).toBeVisible();
 
-    await go(a, '首页');
-    await a.getByRole('button', { name:'添加待办', exact:true }).click();
+    await go(a, '待办');
+    await a.getByRole('button', { name:'新增待办', exact:true }).click();
     const form = a.getByRole('dialog');
     await form.getByRole('textbox').first().fill('A 的私密待办');
     await form.getByRole('button', { name:'保存', exact:true }).click();

@@ -1,5 +1,15 @@
 # 当前开发检查点
 
+## 2026-11-30 Cozy Days 2.0 UI 重构第 2 批（首页与待办页重构）
+- **实施范围**：
+  - 首页重构（`HomePage.tsx`、`home.css`）：顶部增加快速记一条待办 `+` 按钮与内联输入条；Hero 场景改为局部径向柔光遮罩以露出星星灯串与台灯，支持点击切换早/午/晚问候语；今日待办卡支持直接勾选完成/取消、展示进度胶囊与进度条；移除与底部 Tab 重复的 3 颗快捷按钮，补齐「生理期轻摘要卡」（周期天数、状态、预测倒计时与细进度条），并将纪念日卡升级为日历票根样式。
+  - 待办页重构（`TodoPage.tsx`、`TodoWeek.tsx`、`TodoCard.tsx`、`todo.css`）：顶部精简并在非今日时条件显示「回今天」（保留 `aria-label="今天"`）；周历收进纸面卡片并在每日数字下方增加未完成/全完成圆点指示，保证 360px 屏下 44px 触控宽度；分段控件统一视图切换、分类胶囊化；进度胶囊上移至列表标题旁；待办列表采用纸面卡片容器、收藏任务左侧暖金细边与双猫空状态插画。
+  - 测试适配（`tests/home-ux.spec.ts`、`tests/cloudbase.spec.ts`、`tests/original-illustrations.spec.ts`）：同步移除首页重复快捷按钮后的入口路径，并补充首页快速添加/直接勾选、生理期摘要卡、待办周历圆点与空状态断言。
+- **验证结果**：
+  - `npm run build`、`npm run build:pages`、`npm run build:android`（`tsc -b && vite build`）全部通过。
+  - Playwright 影响集 `home-ux` (4)、`apricot-foundation` (5)、`todo` (11)、`swipe` (7)、`categories-time` (10)、`startup-readiness` (13) 经 `COZY_E2E_PORT=5180` 运行共 50/50 项 `ok`（注：Windows 沙箱中 `webServer` teardown 阶段仍需手动结束任务；`original-illustrations.spec.ts` 未包含在该 50 项内，另行保持仅入口适配）。未构建 APK，未推送远端或创建 PR。
+- **下一步**：第 3 批（生理期与纪念日页重构）。
+
 ## 2026-11-30 Cozy Days 2.0 UI 重构第 1 批（视觉基座 + 更新 UI + 设置页）
 - **实施范围**：
   - 暖纸轻手账视觉基座（`tokens.css`、`global.css`）：收敛暖纸底色 `#faf4e8`、细点阵纹理、杏棕主色 `#7d4b2d`、鼠尾草绿成功态与语义色板；`fontRegistry.ts` 修复系统默认字体保留宋体大标题（`DEFAULT_HEADING_FONT_STACK`）。

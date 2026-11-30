@@ -9,6 +9,7 @@ import { dateKey, defaultSpecialDays, lunarLabel, nextImportantDate, resolvedTim
 import { PhotoEditor } from './PhotoEditor';
 import { AnniversaryArt } from './AnniversaryArt';
 import { useAndroidBack } from '../../native/back';
+import { getPageSession, setPageSession } from '../../app/pageSession';
 import './anniversary.css';
 const filters = ['全部', '即将到来', '累计中', '已过去'] as const;
 const themes = ['恋爱', '生日', '生活', '成长'] as const;
@@ -78,11 +79,12 @@ function AnniversaryForm({ value, onSave, busy, onDirty }: { value: Anniversary;
 }
 
 export default function AnniversaryPage({initialAdd=false}:{initialAdd?:boolean}) {
+  const savedSession = getPageSession('anniversary');
   const [rows, setRows] = useState<Anniversary[]>([]);
   const [today, setToday] = useState(dateKey());
-  const [filter, setFilter] = useState<typeof filters[number]>('全部');
-  const [query, setQuery] = useState('');
-  const [grid, setGrid] = useState(false);
+  const [filter, setFilter] = useState<typeof filters[number]>(() => savedSession?.filter ?? '全部');
+  const [query, setQuery] = useState(() => savedSession?.query ?? '');
+  const [grid, setGrid] = useState(() => savedSession?.grid ?? false);
   const pageScroll = useRef<HTMLElement>(null);
   const libraryScroll = useRef(0);
   const [editor, setEditor] = useState<Anniversary | null>(() => initialAdd ? newAnniversary(dateKey()) : null);
@@ -97,6 +99,9 @@ export default function AnniversaryPage({initialAdd=false}:{initialAdd?:boolean}
   const [error, setError] = useState('');
   const [saveStatus, setSaveStatus] = useState('');
   useAndroidBack('page', detailId !== undefined, () => setDetailId(undefined));
+  useEffect(() => {
+    setPageSession('anniversary', { filter, query, grid });
+  }, [filter, query, grid]);
   useLayoutEffect(() => {
     if (pageScroll.current) pageScroll.current.scrollTop = detailId === undefined ? libraryScroll.current : 0;
   }, [detailId]);

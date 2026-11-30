@@ -5,6 +5,8 @@ import { Button } from '../../components/Button';
 import { DEFAULT_CATEGORY, canonicalTime } from '../../data/categories';
 import { anniversaryRepository, TodoConflictError, todoBaseline, todoRepository, type Todo } from '../../data/database';
 import { cloudChanged } from '../../data/cloudTypes';
+import { getPageSession, setPageSession } from '../../app/pageSession';
+import { recordTodoUndo, todoUndoChangedEvent } from '../../app/todoUndo';
 import { useWebUpdate } from '../../native/webUpdate';
 import { getUpdateState, subscribeToUpdate } from '../../pwa';
 import { nextImportantDate, type Anniversary } from '../anniversary/model';
@@ -38,8 +40,9 @@ export function HomePage({ onNavigate, onSettings, startup, onInitialReady }: {
   const [error, setError] = useState(false);
   const [today, setToday] = useState(todayKey);
   const [greetingIdx, setGreetingIdx] = useState(defaultGreetingIndex);
-  const [quickAddOpen, setQuickAddOpen] = useState(false);
-  const [quickAddText, setQuickAddText] = useState('');
+  const savedHome = getPageSession('home');
+  const [quickAddOpen, setQuickAddOpen] = useState(() => savedHome?.quickAddOpen ?? false);
+  const [quickAddText, setQuickAddText] = useState(() => savedHome?.quickAddText ?? '');
   const [quickAddError, setQuickAddError] = useState('');
   const [quickAddBusy, setQuickAddBusy] = useState(false);
   const [todoActionError, setTodoActionError] = useState('');
@@ -91,13 +94,19 @@ export function HomePage({ onNavigate, onSettings, startup, onInitialReady }: {
     window.addEventListener('focus', refresh);
     const changed = () => read();
     window.addEventListener(cloudChanged, changed);
+    window.addEventListener(todoUndoChangedEvent, changed);
     return () => {
       alive = false;
       clearInterval(timer);
       window.removeEventListener('focus', refresh);
       window.removeEventListener(cloudChanged, changed);
+      window.removeEventListener(todoUndoChangedEvent, changed);
     };
   }, [startup]);
+
+  useEffect(() => {
+    setPageSession('home', { quickAddOpen, quickAddText });
+  }, [quickAddOpen, quickAddText]);
 
   useLayoutEffect(() => {
     if (!loaded || error || !onInitialReady) return;
@@ -152,15 +161,17 @@ export function HomePage({ onNavigate, onSettings, startup, onInitialReady }: {
     if (todo.id === undefined || busyTodoIds.includes(todo.id)) return;
     const id = todo.id;
     const nextCompleted = !todo.completed;
+    const snapshot = todoBaseline(todo);
     setBusyTodoIds(prev => [...prev, id]);
     setTodoActionError('');
     try {
-      await todoRepository.update(id, { completed: nextCompleted }, todoBaseline(todo));
+      await todoRepository.update(id, { completed: nextCompleted }, snapshot);
     } catch (reason) {
       setTodoActionError(reason instanceof TodoConflictError ? reason.message : '操作没有保存成功，请重试。');
       setBusyTodoIds(prev => prev.filter(item => item !== id));
       return;
     }
+    recordTodoUndo(snapshot, { ...snapshot, completed: nextCompleted }, todo.completed ? '已恢复待办' : '已完成待办', 'toggle');
     setTodos(current => current.map(item => item.id === id ? { ...item, completed: nextCompleted } : item));
     try {
       const updated = await todoRepository.all();

@@ -7,7 +7,11 @@
 .swipe-rail--delete { background: var(--danger); opacity: var(--delete-reveal,0); justify-content: flex-end; }
 .swipe-action { pointer-events: auto; width: 80px; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border: 0; color: inherit; background: transparent; font-size: 11px; touch-action: manipulation; padding: 8px; }
 .swipe-action:disabled { opacity: 1; pointer-events: none; }
-.undo-toast { display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 14px;min-height:var(--touch);background:var(--brand);border-radius:var(--control-radius);color:var(--on-primary);font-size:13px;overflow:hidden;animation:toast-enter 300ms ease-out; }
+.undo-stack { z-index:var(--layer-notice);flex:none;display:flex;flex-direction:column;gap:4px;max-height:min(28%, 164px);padding:4px 16px 8px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin; }
+.undo-stack:empty { display:none; }
+.undo-toast { position:relative;flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 14px;min-height:var(--touch);background:var(--brand);border-radius:var(--control-radius);color:var(--on-primary);font-size:13px;overflow:hidden;animation:toast-enter 300ms ease-out; }
+.undo-toast > span { min-width:0; }
+.undo-toast small { display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
 .undo-toast button { border:0;background:transparent;min-height:var(--touch);min-width:var(--touch);padding:0 4px;color:inherit;text-decoration:underline; }
 .undo-toast button:focus-visible { outline-color:var(--on-primary);outline-offset:-4px; }
 .undo-toast--leaving { animation: toast-exit 300ms ease-out forwards; pointer-events: none; }

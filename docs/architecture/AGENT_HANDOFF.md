@@ -1,5 +1,20 @@
 # 当前开发检查点
 
+## 2026-11-30 UX P1 公共基础设施与高频体验升级批次（本地 `main` 已提交，待推 PR）
+- **远端 `origin/main` 已合并基线**：`61bcf62`（PR #39 已合并）；本地 `main` 含 P0 提交 `b1ffd4d` 及本批 P1 提交。
+- **本批实施范围（P1 · 保留全部数据/并发/账号隔离边界）**：
+  - 统一文件导出适配（`src/data/fileExport.ts`）：抽离 Android `BackupFile` 插件与 Web Blob 下载及统一保存状态反馈，接入 `BackupPage.tsx`、`CloudAccount.tsx`（冲突副本导出）与 `PeriodRecovery.tsx`（生理期恢复备份导出）。
+  - 应用级按账号隔离的跨页 Undo（`src/app/todoUndo.ts`、`App.tsx`、`TodoPage.tsx`、`HomePage.tsx`、`useTodos.ts`、`swipe.css`）：以 `database` 实例做 `WeakMap` 隔离，保留原有快照/期望值/分类迁移重放与并发冲突校验；在待办页删除/完成切到首页后 10 秒撤销仍可用，在首页勾选待办同样获得跨页撤销能力。
+  - 切 Tab 页面会话上下文恢复（`src/app/pageSession.ts`）：按 `database` 作用域隔离，保留待办日期/视图/分类/已完成展开态、纪念日筛选/搜索/网格态、生理期所选日期/月份，以及首页快速添加未提交草稿。
+  - 高频交互直达优化：生理期锁定日期旁直达「修改这次经期」（`DailyPeriodRecord.tsx`、`PeriodPage.tsx`）；纪念日 `PhotoEditor.tsx` 质量压缩到下限后自动逐级缩放长边（1200 → 960 → 720 → 540）适配体积限制；`CloudGate.tsx` 将「更换邮箱或重新发送」拆为带 30 秒冷却的「重新发送验证码」与「更换邮箱」，并自动聚焦 6 位验证码框。
+  - 冲突与备份只读业务差异预览（`src/data/businessDiff.ts`、`CloudAccount.tsx`、`BackupPage.tsx`）：冲突对比首屏展示字段级中文差异与双人共享影响，原始 JSON 改为按需点击懒展开；备份导入确认前只读预估合并新增条数或替换影响的本机现有条数。
+- **验证结果**：
+  - `tsc -b` + `build`、`build:pages`、`build:android`（含云端与本地双模式）全部通过。
+  - Playwright 影响集：`playwright.cloudbase.config.ts` 5/5 Web 用例通过（3 项 Android 专用预期跳过）；核心 Web 影响集 `anniversary-photo-backup`、`categories-time`、`data-safety`、`home-ux`、`period-recovery`、`swipe`、`todo-concurrency`、`todo` 共 **75/75 项全获 `ok`**（注：Windows 沙箱 `webServer` teardown 仍需手动结束进程）。未构建 APK，未推送远端或创建 PR。
+- **下一步**：将本地 `main` 上的 P0 + P1（2 个提交）推送一次性 PR 分支走 `verify` 门禁合并发布；后续 P2（认证暂停续登、账号密码登录/Passkey、字段级并发合并、备份分卷与 Android 两阶段更新）按专项分批推进。
+
+---
+
 ## 2026-11-30 UX P0 体验收口批次（本地 `main` 已提交，待推 PR）
 - **远端 `origin/main` 已合并基线**：`61bcf62`（PR #39 已合并）。
 - **本批实施范围（P0 · 不动数据/同步协议）**：

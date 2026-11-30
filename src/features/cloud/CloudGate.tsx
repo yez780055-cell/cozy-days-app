@@ -60,12 +60,14 @@ export function CloudGate({ children }: { children: ReactNode }) {
   const [errorCode, setErrorCode] = useState('');
   const [emailVerified, setEmailVerified] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
   const [scope, setScope] = useState<CloudScope>();
   const [status, setStatus] = useState<SyncStatus>({ phase: 'waiting', pending: 0, conflicts: [] });
   const engine = useRef<ReturnType<typeof startCloudSync>>();
   const openingAccount = useRef<Promise<void>>();
   const exiting = useRef(false);
   const submitting = useRef(false);
+  const codeInputRef = useRef<HTMLInputElement>(null);
   const proof = useRef<{ verification: string; code: string; token: string }>();
 
   const signOut = useCallback(() => {
@@ -132,9 +134,41 @@ export function CloudGate({ children }: { children: ReactNode }) {
   function resetVerification() {
     setVerification('');
     setCode('');
+    setResendCooldown(0);
     proof.current = undefined;
     setError('');
     setErrorCode('');
+  }
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setTimeout(() => setResendCooldown(prev => Math.max(0, prev - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [resendCooldown]);
+
+  useEffect(() => {
+    if (verification && !emailVerified) codeInputRef.current?.focus();
+  }, [verification, emailVerified]);
+
+  async function resendCode() {
+    if (submitting.current || resendCooldown > 0 || !email.trim()) return;
+    submitting.current = true;
+    setBusy(true);
+    setError('');
+    setErrorCode('');
+    try {
+      const nextId = await sendEmailCode(email.trim(), page === 'signup');
+      setVerification(nextId);
+      setCode('');
+      proof.current = undefined;
+      setResendCooldown(30);
+    } catch (reason) {
+      setError(message(reason));
+      setErrorCode(reason instanceof CloudError ? reason.code : '');
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
   }
 
   function choose(next: 'signin' | 'signup' | 'welcome') {
@@ -172,6 +206,7 @@ export function CloudGate({ children }: { children: ReactNode }) {
         await openAccount();
       } else if (!verification) {
         setVerification(await sendEmailCode(email.trim(), page === 'signup'));
+        setResendCooldown(30);
       } else {
         const enteredCode = code.trim();
         if (proof.current?.verification !== verification || proof.current.code !== enteredCode) {
@@ -240,11 +275,16 @@ export function CloudGate({ children }: { children: ReactNode }) {
           onChange={event => setEmail(event.currentTarget.value)}/></label>
         {registering && inviteField}
         {verification && !signedUp && <p role="status">验证码已发送，请查收邮件。</p>}
-        {verification && <label>邮箱验证码<input inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6}"
+        {verification && <label>邮箱验证码<input ref={codeInputRef} inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6}"
           maxLength={6} value={code} readOnly={signedUp} disabled={busy} onChange={event => setCode(event.currentTarget.value)}/></label>}
         <Button type="submit" disabled={busy}>{busy ? '请稍候…' : signedUp ? '重试加入空间' :
           verification ? (registering ? '注册并加入空间' : '验证并登录') : '发送验证码'}</Button>
-        {!signedUp && verification && <Button variant="ghost" disabled={busy} onClick={resetVerification}>更换邮箱或重新发送</Button>}
+        {!signedUp && verification && <div className="cloud-actions">
+          <Button type="button" variant="soft" disabled={busy || resendCooldown > 0} onClick={() => void resendCode()}>
+            {resendCooldown > 0 ? `重新发送 (${resendCooldown}s)` : '重新发送验证码'}
+          </Button>
+          <Button type="button" variant="ghost" disabled={busy} onClick={resetVerification}>更换邮箱</Button>
+        </div>}
         {!signedUp && <Button variant="soft" disabled={busy} onClick={() => choose(registering ? 'signin' : 'signup')}>
           {registering ? '已有账号，返回登录' : errorCode === 'ACCOUNT_NOT_FOUND' ? '用此邮箱注册' : '首次使用，注册账号'}
         </Button>}

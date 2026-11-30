@@ -3,6 +3,7 @@ import { categoryRepository, todoRepository, TodoConflictError, type Todo } from
 import { CategoryError, canonicalTime, DEFAULT_CATEGORY, type Category } from '../../data/categories';
 import type { TaskDecoration } from './decorations';
 import { cloudChanged } from '../../data/cloudTypes';
+import { todoUndoChangedEvent } from '../../app/todoUndo';
 export function useTodos() {
   const [todos, setTodos] = useState<Todo[]>([]);
   const [categories,setCategories]=useState<Category[]>([]);
@@ -23,7 +24,8 @@ export function useTodos() {
     void refresh();
     const read = () => { void refresh(); };
     window.addEventListener(cloudChanged, read);
-    return () => { alive.current = false; window.removeEventListener(cloudChanged, read); };
+    window.addEventListener(todoUndoChangedEvent, read);
+    return () => { alive.current = false; window.removeEventListener(cloudChanged, read); window.removeEventListener(todoUndoChangedEvent, read); };
   }, [refresh]);
   const mutate = useCallback((action: () => Promise<unknown>) => {
     const result = queue.current.then(async () => {

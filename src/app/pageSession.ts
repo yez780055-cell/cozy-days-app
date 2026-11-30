@@ -97,6 +97,17 @@ export function persistPageSession() {
   writePersistedStore(key, currentStore());
 }
 
+export function clearPageSession() {
+  sessions.delete(database);
+  const key = scopeStorageKey();
+  if (!key) return;
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Ignore storage access failures.
+  }
+}
+
 export function getPageSession<K extends keyof PageSessionStore>(key: K): PageSessionStore[K] {
   return currentStore()[key];
 }

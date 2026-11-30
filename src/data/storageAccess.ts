@@ -13,9 +13,14 @@ export const restoreJournal = 'backup:undo-v1';
 export const restoreRevision = 'backup:revision-v1';
 export const previousBackup = 'backup:previous-v1';
 export const dataChangedEvent = 'cozy-days:restore-reload';
+export const dataRestoredEvent = 'cozy-days:restore-completed';
 const lockName = 'cozy-days:local-records';
 let loadedRevision: string | null | undefined;
 let localQueue = Promise.resolve();
+
+export function commitLoadedRevision(revision: string | null) {
+  loadedRevision = revision;
+}
 
 export function canRestore(): boolean {
   return typeof navigator.locks?.request === 'function';

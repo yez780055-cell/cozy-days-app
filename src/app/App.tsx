@@ -9,7 +9,7 @@ import TodoPage from '../features/todo/TodoPage';
 import PeriodPage from '../features/period/PeriodPage';
 import AnniversaryPage from '../features/anniversary/AnniversaryPage';
 import { motion } from '../styles/motion';
-import { dataChangedEvent } from '../data/storageAccess';
+import { dataChangedEvent, dataRestoredEvent } from '../data/storageAccess';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { applyFontStack, DEFAULT_FONT_ID, FONT_PREFERENCE_KEY, getStoredFontId, loadFont, type FontId } from '../styles/fontRegistry';
 import { backFromAndroidHome, resetAndroidExit, useAndroidBack } from '../native/back';
@@ -36,6 +36,7 @@ export default function App() {
   const preview = import.meta.env.DEV && new URLSearchParams(location.search).has('preview');
   const [page, setPage] = useState<'home' | 'todo' | 'period' | 'anniversary' | 'settings'>('home');
   const [reloadRequired, setReloadRequired] = useState(false);
+  const [restoreEpoch, setRestoreEpoch] = useState(0);
   const [startup] = useState<HomeStartup>(() => preview ? Promise.resolve([[], []]) : readStartupData());
   const [startupLoaded, setStartupLoaded] = useState(false);
   const [homeReady, setHomeReady] = useState(false);
@@ -66,8 +67,16 @@ export default function App() {
   });
   useEffect(() => {
     const requireReload = () => setReloadRequired(true);
+    const onRestored = () => {
+      initialHome.current = false;
+      setRestoreEpoch(epoch => epoch + 1);
+    };
     window.addEventListener(dataChangedEvent, requireReload);
-    return () => window.removeEventListener(dataChangedEvent, requireReload);
+    window.addEventListener(dataRestoredEvent, onRestored);
+    return () => {
+      window.removeEventListener(dataChangedEvent, requireReload);
+      window.removeEventListener(dataRestoredEvent, onRestored);
+    };
   }, []);
   useEffect(() => {
     let active = true;
@@ -131,7 +140,7 @@ export default function App() {
     {import.meta.env.DEV && <aside className="preview-toolbar"><div className="preview-brand"><Smartphone size={18}/><strong>小日子</strong><span>设备预览</span></div><div className="device-options">{devices.map(item => <button key={item.width} aria-pressed={previewDevice?.width === item.width} onClick={() => setDevice(item)}>{item.name}<small>{item.width} × {item.height}</small></button>)}</div><a href={preview ? './' : './?preview=1'}>{preview ? '返回应用' : '组件与状态 ↗'}</a><p>仅开发环境可见</p></aside>}
     <div ref={phone} className={`phone${page === 'settings' ? ' phone--no-nav' : ''}`} style={previewDevice && { '--device-width': `${previewDevice.width}px`, '--device-height': `${previewDevice.height}px` } as React.CSSProperties}>
       <main className="app-content">
-      {preview && PreviewStates ? <Suspense fallback={<p>载入预览…</p>}><PreviewStates/></Suspense> : page === 'home' ? <HomePage startup={initialHome.current ? startup : undefined} onInitialReady={setHomeReady} onSettings={openSettings} onNavigate={(next,add,all) => {setQuickAdd(!!add);setShowAllTodos(!!all);setPage(next);}}/> : page === 'todo' ? <TodoPage initialDialog={quickAdd?'add':undefined} initialAll={showAllTodos}/> : page === 'period' ? <PeriodPage/> : page === 'anniversary' ? <AnniversaryPage initialAdd={quickAdd}/> : <SettingsPage fontId={fontId} pendingFontId={pendingFontId} failedFontId={failedFontId} onSelect={id => void selectFont(id)} onBack={() => setPage(returnPage)}/>}
+      {preview && PreviewStates ? <Suspense fallback={<p>载入预览…</p>}><PreviewStates/></Suspense> : page === 'home' ? <HomePage key={`home-${restoreEpoch}`} startup={initialHome.current ? startup : undefined} onInitialReady={setHomeReady} onSettings={openSettings} onNavigate={(next,add,all) => {setQuickAdd(!!add);setShowAllTodos(!!all);setPage(next);}}/> : page === 'todo' ? <TodoPage key={`todo-${restoreEpoch}`} initialDialog={quickAdd?'add':undefined} initialAll={showAllTodos}/> : page === 'period' ? <PeriodPage key={`period-${restoreEpoch}`}/> : page === 'anniversary' ? <AnniversaryPage key={`anniversary-${restoreEpoch}`} initialAdd={quickAdd}/> : <SettingsPage fontId={fontId} pendingFontId={pendingFontId} failedFontId={failedFontId} onSelect={id => void selectFont(id)} onBack={() => setPage(returnPage)}/>}
       </main>
       {reloadRequired && <div className="restore-reload" role="alert">本机数据已恢复。<Button variant="soft" onClick={() => location.reload()}>重新打开以继续</Button></div>}
       {!preview && !reloadRequired && cloudAccount?.authPaused && <div className="restore-reload auth-paused-banner" role="status" aria-live="polite">

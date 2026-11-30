@@ -1,6 +1,21 @@
 # 当前开发检查点
 
-## 2026-11-30 UX P2-2 并发协调细化与冲突可恢复归档批次（本地 `main` 已提交，未推送）
+## 2026-11-30 UX P2-3 备份恢复自动闭环与大容量解耦评估批次（本地 `main` 已提交，未推送）
+- **远端 `origin/main` 已合并基线**：`dc12699`（PR #40）；本地 `main` 含 P2-1a (`fe0bcd5`)、P2-1b (`9d1d5cc`)、P2-2 (`2269a0e`) 及本批 P2-3 提交。
+- **本批实施范围（P2-3 · 备份恢复自动闭环 + 大容量解耦架构评估）**：
+  - 备份恢复协调器与自动续接（`src/data/storageAccess.ts`、`src/data/backup.ts`、`src/app/todoUndo.ts`、`src/app/pageSession.ts`、`src/app/App.tsx`、`src/features/settings/BackupPage.tsx`）：
+    - 恢复事务提交后在 Web Lock 内执行只读重校验（`verifyCommittedRestore()` 确认 `restoreJournal` 已清除且记录计数匹配），随即调用 `commitLoadedRevision(nextRevision)` 同步推进当前标签页版本，同时继续保持对其他旧标签页的并发拦截（`loadedRevision !== current` 仍触发 `dataChangedEvent` 告警防旧态覆写）；
+    - 自动清理当前数据库作用域的 `todoUndo` 撤销栈与 `pageSession` 草稿/筛选态，并派发 `dataRestoredEvent` 触发 `App.tsx` 递增 `restoreEpoch` 重载业务页数据，消除恢复后的强制手动 `location.reload()`；
+    - `BackupPage.tsx` 恢复完成后保持页面可用，立即刷新「下载最近一次替换前的备份」入口并提供「返回继续使用」直达续接。
+  - 逻辑格式解耦与可校验分卷/附件评估（`docs/architecture/BACKUP_FORMAT_AND_CHUNKING.md`）：给出 `logicalSchema` 与物理 IndexedDB 版本解耦方案、v1/v2 → v3 无损只读兼容管线、ZIP Store 4 MiB 分卷 + 内容寻址去重图片附件（最高 200 MiB、逐卷 SHA-256 校验、保留两阶段导入与 `restoreJournal` 中断回滚）以及 Web / Android SAF 流式读写分阶段落地路线。
+- **验证结果**：
+  - `build`、`build:pages`、`build:android` 全部通过。
+  - `tests/data-safety.spec.ts`：6/6 全部 `ok`（含无刷新自动闭环续接 `window.__p23Alive === true`、替换后立即下载替换前备份、`secondTab` 跨标签写入拦截告警与延迟失败双库回滚；Windows 沙箱 `webServer` teardown 仍需手动结束进程）。未构建 APK，未推送远端。
+- **下一步**：继续推进 **P2-4（Android 两阶段静默更新与版本发现修复）**。
+
+---
+
+## 2026-11-30 UX P2-2 并发协调细化与冲突可恢复归档批次（本地 `main` 已提交 `2269a0e`，未推送）
 - **远端 `origin/main` 已合并基线**：`dc12699`（PR #40）；本地 `main` 含 P2-1a (`fe0bcd5`)、P2-1b (`9d1d5cc`) 及本批 P2-2 提交。
 - **本批实施范围（P2-2 · 共同基线三方合并 + 冲突可恢复归档）**：
   - 共同基线与字段级三方合并（`src/data/conflictMerge.ts`、`src/data/cloudStore.ts`）：在 `acceptPush()` 收到 `reason === 'version'` 冲突时，以 `row.value`（服务器最后确认版本）为共同基线对 `row.desired` 与 `latest.value` 做字段级三方合并；无交集修改与同值收敛自动合并并在同事务内更新 `syncRecords`（推进基线、清除旧 `attempt`、`dirty: 1` 触发幂等重推）与 `materialize()`，保留未知字段（含 `__proto__` 等特殊自有属性）、原始 ID、`updatedAt` 取最大值与分类引用协调；严守删除/创建、`periods` 区间数组、`anniversary` 历法强耦合字段组与 `category` `name/key` 强耦合边界，真实冲突继续保留双方副本与共同基线 `base` 交由用户确认。

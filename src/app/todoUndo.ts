@@ -120,6 +120,15 @@ export function clearTodoUndoError() {
   emit();
 }
 
+export function clearTodoUndo() {
+  const state = getScope();
+  state.undos = [];
+  state.history = [];
+  state.expected.clear();
+  state.error = '';
+  emit();
+}
+
 async function runFallbackAction(
   target: Todo | null,
   expected: Todo | null,

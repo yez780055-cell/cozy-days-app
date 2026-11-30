@@ -5,9 +5,11 @@ import { emptyData, sortedPeriods, type CycleSettings, type DailyEntry, type Per
 import { colors, themes, timingModes, validCalendarFields, validDate, type Anniversary } from '../features/anniversary/model';
 import { categoryKey, type Category } from './categories';
 import {
-  cloudChanged, cloudKinds, cloudQueued, equalValue, recordKey,
-  type CloudKind, type CloudRecord, type CloudValue, type PushResponse, type SyncRecord,
+  cloudChanged, cloudKinds, cloudQueued, equalValue, recordKey, resolvedConflictPrefix,
+  type CloudKind, type CloudRecord, type CloudValue, type PushResponse,
+  type ResolvedConflictArchive, type SyncRecord,
 } from './cloudTypes';
+import { mergeThreeWay } from './conflictMerge';
 
 const cursorKey = 'cloud:cursor';
 const initializedKey = 'cloud:initialized';
@@ -192,9 +194,26 @@ export async function acceptPush(kind: CloudKind, id: string, operation: string,
       return true;
     }
     if (response.status === 'conflict') {
+      if (response.reason === 'version') {
+        const autoMerged = mergeThreeWay(kind, row.value, row.desired, latest.value);
+        if (autoMerged.merged && !invalidCalendar({ kind, id, version: latest.version, value: autoMerged.value })) {
+          const stillDirty = !equalValue(latest.value, autoMerged.value);
+          await database.syncRecords.put({
+            ...latest,
+            key,
+            desired: autoMerged.value,
+            dirty: stillDirty ? 1 : 0,
+          });
+          if (!equalValue(row.desired, autoMerged.value)) {
+            await materialize({ ...latest, value: autoMerged.value });
+          }
+          if (kind === 'category' || kind === 'todo') await reconcileCategoryReferences();
+          return true;
+        }
+      }
       await database.syncConflicts.put({
-        operation, kind, recordId: id, attempted: row.desired, latest: latest.value, reason: response.reason, at: Date.now(),
-        inFlight: row.attempt,
+        operation, kind, recordId: id, base: row.value, attempted: row.desired, latest: latest.value,
+        reason: response.reason, at: Date.now(), inFlight: row.attempt,
       });
     }
     const hasSuccessor = response.status === 'applied' && !equalValue(row.desired, row.attempt.value);
@@ -279,8 +298,54 @@ export async function resolveSyncConflict(operation: string, reapply: boolean) {
       await materialize({ ...row, value: conflict.attempted });
       if (conflict.kind === 'category' || conflict.kind === 'todo') await reconcileCategoryReferences();
     }
+    const archiveId = `${resolvedConflictPrefix}${operation}:${localId()}`;
+    const archived: ResolvedConflictArchive = {
+      id: archiveId,
+      resolution: reapply ? 'reapply_local' : 'keep_remote',
+      resolvedAt: Date.now(),
+      conflict: structuredClone(conflict),
+    };
+    await database.state.put({ id: archiveId, value: archived });
     await database.syncConflicts.delete(operation);
   });
   window.dispatchEvent(new Event(cloudChanged));
   notifyCache(cloudQueued);
+}
+
+export async function readResolvedConflictArchives(): Promise<ResolvedConflictArchive[]> {
+  if (!cloudScope) return [];
+  const rows = await database.state.toArray();
+  return rows
+    .filter(row => row.id.startsWith(resolvedConflictPrefix) && row.value && typeof row.value === 'object')
+    .map(row => ({ key: row.id, item: row.value as ResolvedConflictArchive }))
+    .filter(({ key, item }) => item.id === key && item.conflict && typeof item.conflict.operation === 'string'
+      && typeof item.resolvedAt === 'number' && (item.resolution === 'keep_remote' || item.resolution === 'reapply_local'))
+    .map(({ item }) => item)
+    .sort((a, b) => b.resolvedAt - a.resolvedAt);
+}
+
+export async function restoreArchivedConflict(archiveId: string): Promise<'restored' | 'deduplicated' | 'missing'> {
+  const outcome = await database.transaction('rw', [database.state, database.syncConflicts], async () => {
+    const row = await database.state.get(archiveId);
+    if (!row || !row.value || typeof row.value !== 'object') return 'missing' as const;
+    const archived = row.value as ResolvedConflictArchive;
+    const conflict = archived.conflict;
+    if (archived.id !== archiveId || !conflict || typeof conflict.operation !== 'string') return 'missing' as const;
+    const existing = await database.syncConflicts.get(conflict.operation);
+    if (existing) {
+      if (!equalValue(existing, conflict)) {
+        throw new Error('同步冲突列表中已存在同编号的不同冲突记录，未覆盖原记录，归档副本仍安全保留。');
+      }
+      await database.state.delete(archiveId);
+      return 'deduplicated' as const;
+    }
+    await database.syncConflicts.put(structuredClone(conflict));
+    await database.state.delete(archiveId);
+    return 'restored' as const;
+  });
+  if (outcome !== 'missing') {
+    window.dispatchEvent(new Event(cloudChanged));
+    notifyCache(cloudQueued);
+  }
+  return outcome;
 }

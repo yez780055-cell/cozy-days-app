@@ -1,6 +1,6 @@
 import { cloudScope, database } from './localDatabase';
 import { periodDatabase } from './periodDatabase';
-import { cloudKinds, type SyncConflict } from './cloudTypes';
+import { cloudKinds, resolvedConflictPrefix, type SyncConflict } from './cloudTypes';
 
 // Passive recovery evidence is never replayed as an active cloud operation.
 // Keeping it separate avoids overwriting the destination's outbox or cursor.
@@ -10,6 +10,7 @@ export type RecoveryEntry = {
   syncRecords: unknown[];
   syncConflicts: unknown[];
   categorySnapshots: { id: string; value: unknown }[];
+  resolvedConflicts?: { id: string; value: unknown }[];
 };
 export const recoveryArchiveKey = 'backup:recovery-archives-v1';
 const snapshotPrefix = 'cloud:category-reconciliation:';
@@ -23,6 +24,24 @@ function jsonSafe(value: unknown, depth = 0): boolean {
   return Object.values(value).every(item => jsonSafe(item, depth + 1));
 }
 
+function validResolvedConflictItem(item: unknown): boolean {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
+  const envelope = item as Record<string, unknown>;
+  if (typeof envelope.id !== 'string' || !envelope.id.startsWith(resolvedConflictPrefix)) return false;
+  const val = envelope.value as Record<string, unknown> | undefined;
+  if (!val || typeof val !== 'object' || Array.isArray(val)) return false;
+  if (val.id !== envelope.id || !Number.isFinite(val.resolvedAt)
+    || (val.resolution !== 'keep_remote' && val.resolution !== 'reapply_local')) return false;
+  const conflict = val.conflict as Record<string, unknown> | undefined;
+  if (!conflict || typeof conflict !== 'object' || Array.isArray(conflict)) return false;
+  return typeof conflict.operation === 'string' && conflict.operation.length > 0
+    && cloudKinds.includes(conflict.kind as typeof cloudKinds[number])
+    && typeof conflict.recordId === 'string' && typeof conflict.reason === 'string'
+    && Number.isFinite(conflict.at)
+    && Object.prototype.hasOwnProperty.call(conflict, 'attempted')
+    && Object.prototype.hasOwnProperty.call(conflict, 'latest');
+}
+
 export function validRecoveryEntries(value: unknown): value is RecoveryEntry[] {
   if (!Array.isArray(value) || !jsonSafe(value)) return false;
   return value.every(item => {
@@ -31,9 +50,12 @@ export function validRecoveryEntries(value: unknown): value is RecoveryEntry[] {
     const scope = row.scope as Record<string, unknown> | null;
     if (scope !== null && (!scope || typeof scope !== 'object' || Array.isArray(scope)
       || typeof scope.spaceId !== 'string' || !scope.spaceId || typeof scope.userId !== 'string' || !scope.userId)) return false;
+    const validResolved = row.resolvedConflicts === undefined || (Array.isArray(row.resolvedConflicts)
+      && row.resolvedConflicts.every(validResolvedConflictItem));
     return Array.isArray(row.syncRecords) && Array.isArray(row.syncConflicts) && Array.isArray(row.categorySnapshots)
       && row.categorySnapshots.every(snapshot => snapshot && typeof snapshot === 'object' && !Array.isArray(snapshot)
         && typeof snapshot.id === 'string' && snapshot.id.startsWith(snapshotPrefix) && 'value' in snapshot)
+      && validResolved
       && 'cursor' in row;
   });
 }
@@ -74,14 +96,16 @@ export async function readRecoveryEntries(): Promise<RecoveryEntry[]> {
     database.syncRecords.toArray(), database.syncConflicts.toArray(), database.state.toArray(),
   ]);
   const cursor = state.find(row => row.id === 'cloud:cursor');
+  const resolvedConflicts = state.filter(row => row.id.startsWith(resolvedConflictPrefix));
   const live: RecoveryEntry = {
     scope: { spaceId: cloudScope.spaceId, userId: cloudScope.userId },
     cursor: cursor ? cursor.value : null,
     syncRecords, syncConflicts,
     categorySnapshots: state.filter(row => row.id.startsWith(snapshotPrefix)),
+    ...(resolvedConflicts.length ? { resolvedConflicts } : {}),
   };
   if (!validRecoveryEntries([live])) throw new Error('恢复材料含无法无损导出的内容，未生成备份。');
-  if (!live.syncRecords.length && !live.syncConflicts.length && !live.categorySnapshots.length) return saved;
+  if (!live.syncRecords.length && !live.syncConflicts.length && !live.categorySnapshots.length && !resolvedConflicts.length) return saved;
   return mergeUnique(saved, [live]);
 }
 
@@ -101,6 +125,9 @@ export async function saveRecoveryEntries(incoming: RecoveryEntry[]) {
     if (entry.scope?.spaceId !== cloudScope.spaceId || entry.scope.userId !== cloudScope.userId) continue;
     for (const snapshot of entry.categorySnapshots) {
       if (!await database.state.get(snapshot.id)) await database.state.put(snapshot);
+    }
+    for (const archived of entry.resolvedConflicts ?? []) {
+      if (!await database.state.get(archived.id)) await database.state.put(archived);
     }
     for (const candidate of entry.syncConflicts) {
       if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) continue;

@@ -4,6 +4,8 @@ import { PGlite } from '@electric-sql/pglite';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { openPeriod, recordClosedPeriod } from './period-actions';
 import { chooseDate } from './anniversary-actions';
+import { mergeThreeWay } from '../src/data/conflictMerge';
+import { validRecoveryEntries } from '../src/data/recoveryArchive';
 
 import { mockShell, type Fixture } from '../tests-android/support/shell-fixture';
 
@@ -755,6 +757,152 @@ test('email password login, password setup/update, forgot-password OTP fallback,
     await expect(page.getByLabel('快速待办内容')).toHaveValue('密码续登期间的草稿');
     expect(await page.evaluate(() => (window as unknown as { __p21bAlive?: boolean }).__p21bAlive)).toBe(true);
   } finally {
+    await f.db.close();
+  }
+});
+
+test('mergeThreeWay merges disjoint edits, preserves unknown fields, and blocks coupled or destructive conflicts', () => {
+  const baseAnn = {
+    id: 101, name: '相识日', date: '2024-05-20', note: '旧备注', theme: '生活',
+    icon: '♡', color: 'pink', yearly: true, createdAt: 10, updatedAt: 100, unknownLegacy: { keep: 1 },
+  };
+  const localAnn = { ...baseAnn, note: 'A 新备注', updatedAt: 200 };
+  const remoteAnn = { ...baseAnn, theme: '恋爱', updatedAt: 150, futureField: 'v9' };
+  const disjoint = mergeThreeWay('anniversary', baseAnn, localAnn, remoteAnn);
+  expect(disjoint).toMatchObject({
+    merged: true,
+    value: {
+      id: 101, name: '相识日', note: 'A 新备注', theme: '恋爱',
+      updatedAt: 200, unknownLegacy: { keep: 1 }, futureField: 'v9',
+    },
+  });
+
+  // Coupled calendar fields must conflict even when different keys were touched.
+  const coupled = mergeThreeWay(
+    'anniversary',
+    baseAnn,
+    { ...baseAnn, date: '2024-05-21' },
+    { ...baseAnn, yearly: false },
+  );
+  expect(coupled.merged).toBe(false);
+
+  // Deletion vs edit and periods arrays must never auto-merge.
+  expect(mergeThreeWay('todo', { id: 1, text: 'a' }, null, { id: 1, text: 'b' }).merged).toBe(false);
+  expect(mergeThreeWay('periods', [{ id: 'p1', start: '2026-11-01' }], [{ id: 'p1', start: '2026-11-02' }], [{ id: 'p1', start: '2026-11-03' }]).merged).toBe(false);
+
+  // Convergent identical edits merge cleanly.
+  const sameEdit = mergeThreeWay('day', { date: '2026-11-20', flow: 'light' }, { date: '2026-11-20', flow: 'heavy' }, { date: '2026-11-20', flow: 'heavy' });
+  expect(sameEdit).toMatchObject({ merged: true, value: { date: '2026-11-20', flow: 'heavy' } });
+
+  // Own __proto__ unknown JSON property must survive three-way merge and serialization intact.
+  const protoBase = JSON.parse('{"id":7,"text":"base","__proto__":{"keep":true}}');
+  const protoLocal = JSON.parse('{"id":7,"text":"local","__proto__":{"keep":true}}');
+  const protoRemote = JSON.parse('{"id":7,"text":"base","completed":true,"__proto__":{"keep":true}}');
+  const protoMerged = mergeThreeWay('todo', protoBase, protoLocal, protoRemote);
+  expect(protoMerged.merged).toBe(true);
+  if (protoMerged.merged) {
+    expect(Object.prototype.hasOwnProperty.call(protoMerged.value, '__proto__')).toBe(true);
+    expect(JSON.stringify(protoMerged.value)).toContain('"__proto__":{"keep":true}');
+  }
+
+  // Recovery archive validation rejects mismatched inner/outer archive IDs.
+  expect(validRecoveryEntries([{
+    scope: { spaceId: 's', userId: 'u' },
+    cursor: 1,
+    syncRecords: [],
+    syncConflicts: [],
+    categorySnapshots: [],
+    resolvedConflicts: [{
+      id: 'cloud:resolved-conflict:op1:1',
+      value: {
+        id: 'cloud:resolved-conflict:wrong',
+        resolution: 'keep_remote',
+        resolvedAt: 1,
+        conflict: { operation: 'op1', kind: 'todo', recordId: '1', attempted: {}, latest: {}, reason: 'version', at: 1 },
+      },
+    }],
+  }])).toBe(false);
+});
+
+test('disjoint concurrent edits auto-merge while true conflicts archive on resolution and can be restored', async ({ browser }) => {
+  const f = await fixture();
+  const aContext = await browser.newContext({ viewport: { width: 393, height: 852 } });
+  const bContext = await browser.newContext({ viewport: { width: 393, height: 852 } });
+  const a = await aContext.newPage(), b = await bContext.newPage();
+  const remoteAnn = async () => (await f.rpc(users[1], 'pull', [users[1], room, 0]))
+    .find((row: any) => row.kind === 'anniversary')?.value;
+  try {
+    await Promise.all([f.install(aContext), f.install(bContext)]);
+    await join(a, 0, f.invitations[0].code);
+    await join(b, 1, f.invitations[1].code);
+
+    // Create shared anniversary on A and pull on B.
+    await go(a, '纪念日');
+    await anniversary(a, '周年纪念');
+    await expect.poll(async () => (await remoteAnn())?.name).toBe('周年纪念');
+    await go(b, '纪念日');
+    await kick(b);
+    await expect(detail(b, '周年纪念')).toBeVisible();
+
+    // Disjoint edits: A edits note offline; B edits theme online.
+    await aContext.setOffline(true);
+    await detail(a, '周年纪念').click();
+    await a.getByRole('button', { name: '编辑纪念日', exact: true }).click();
+    const formA = a.getByRole('dialog');
+    await formA.getByLabel('备注').fill('A 的新备注');
+    await formA.getByRole('button', { name: '保存纪念日' }).click();
+    await expect(formA).toHaveCount(0);
+    await a.getByRole('button', { name: '返回纪念日列表' }).click();
+
+    await detail(b, '周年纪念').click();
+    await b.getByRole('button', { name: '编辑纪念日', exact: true }).click();
+    const formB = b.getByRole('dialog');
+    await formB.getByRole('group', { name: '主题票根色' }).getByRole('button', { name: '恋爱' }).click();
+    await formB.getByRole('button', { name: '保存纪念日' }).click();
+    await expect(formB).toHaveCount(0);
+    await b.getByRole('button', { name: '返回纪念日列表' }).click();
+    await expect.poll(async () => (await remoteAnn())?.theme).toBe('恋爱');
+
+    // A reconnects -> auto-merges without conflict; cloud receives both note and theme.
+    await aContext.setOffline(false);
+    await kick(a);
+    await expect.poll(async () => {
+      const value = await remoteAnn();
+      return value ? { note: value.note, theme: value.theme } : null;
+    }).toEqual({ note: 'A 的新备注', theme: '恋爱' });
+    await settings(a);
+    await expect(a.getByRole('heading', { name: '同步冲突' })).toHaveCount(0);
+    await a.getByRole('button', { name: '返回设置', exact: true }).click();
+    await a.getByRole('button', { name: '返回上一页', exact: true }).click();
+
+    // True same-field conflict: A and B both rename the anniversary concurrently.
+    await go(b, '纪念日');
+    await kick(b);
+    await aContext.setOffline(true);
+    await go(a, '纪念日');
+    await anniversary(a, 'A 冲突标题', '周年纪念');
+    await anniversary(b, 'B 冲突标题', '周年纪念');
+    await expect.poll(async () => (await remoteAnn())?.name).toBe('B 冲突标题');
+
+    await aContext.setOffline(false);
+    await settings(a);
+    await expect(a.getByRole('heading', { name: '同步冲突' })).toBeVisible();
+    await a.getByRole('button', { name: '保留云端版本' }).click();
+    const confirmDiscard = a.getByRole('dialog', { name: '放弃这份本机修改？' });
+    await expect(confirmDiscard).toContainText('可恢复归档');
+    await confirmDiscard.getByRole('button', { name: '确认放弃修改' }).click();
+    await expect(a.getByRole('heading', { name: '同步冲突' })).toHaveCount(0);
+
+    // Resolved conflict moved into recoverable archive and can be restored back to conflicts.
+    const archiveSummary = a.getByText('已解决冲突归档（1 条）');
+    await expect(archiveSummary).toBeVisible();
+    await archiveSummary.click();
+    await expect(a.getByText(/A 冲突标题/)).toBeVisible();
+    await a.getByRole('button', { name: '恢复到冲突列表' }).click();
+    await expect(a.getByRole('heading', { name: '同步冲突' })).toBeVisible();
+    await expect(a.getByText('已解决冲突归档（1 条）')).toHaveCount(0);
+  } finally {
+    await Promise.all([aContext.close(), bContext.close()]);
     await f.db.close();
   }
 });

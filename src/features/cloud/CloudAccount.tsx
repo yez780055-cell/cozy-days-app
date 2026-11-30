@@ -3,9 +3,9 @@ import { Button } from '../../components/Button';
 import { Modal } from '../../components/Modal';
 import { describeConflictDiff } from '../../data/businessDiff';
 import { CloudError, sendPasswordVerifyCode, updatePassword } from '../../data/cloudbase';
-import { resolveSyncConflict } from '../../data/cloudStore';
+import { readResolvedConflictArchives, resolveSyncConflict, restoreArchivedConflict } from '../../data/cloudStore';
 import type { SyncStatus } from '../../data/cloudSync';
-import type { CloudScope, SyncConflict } from '../../data/cloudTypes';
+import { cloudChanged, type CloudScope, type ResolvedConflictArchive, type SyncConflict } from '../../data/cloudTypes';
 import { saveJsonFile } from '../../data/fileExport';
 import { SettingsHeader } from '../settings/SettingsHeader';
 
@@ -42,6 +42,7 @@ export function CloudAccount({ onBack }: { onBack: () => void }) {
   const [confirmExit, setConfirmExit] = useState(false);
   const [confirmAction, setConfirmAction] = useState<{ conflict: SyncConflict; reapply: boolean } | null>(null);
   const [rawOpen, setRawOpen] = useState<Record<string, boolean>>({});
+  const [archives, setArchives] = useState<ResolvedConflictArchive[]>([]);
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -61,6 +62,20 @@ export function CloudAccount({ onBack }: { onBack: () => void }) {
     }, 1000);
     return () => clearTimeout(timer);
   }, [codeCooldown]);
+  useEffect(() => {
+    let active = true;
+    const refreshArchives = () => {
+      void readResolvedConflictArchives().then(rows => {
+        if (active) setArchives(rows);
+      }).catch(() => {});
+    };
+    refreshArchives();
+    window.addEventListener(cloudChanged, refreshArchives);
+    return () => {
+      active = false;
+      window.removeEventListener(cloudChanged, refreshArchives);
+    };
+  }, [account?.scope.spaceId, account?.scope.userId]);
   if (!account) return null;
   const { status, email, scope, authPaused, authPauseReason, openReauth, signOut, retry } = account;
 
@@ -166,12 +181,43 @@ export function CloudAccount({ onBack }: { onBack: () => void }) {
     }
   }
   async function executeResolve(conflict: SyncConflict, reapply: boolean) {
-    setBusy(conflict.operation); setError('');
+    setBusy(conflict.operation); setError(''); setNotice('');
     try {
       await resolveSyncConflict(conflict.operation, reapply);
       setConfirmAction(null);
+      setNotice(reapply
+        ? '已重新应用本机修改，原冲突副本已转入可恢复归档。'
+        : '已保留云端版本，本机修改副本已转入可恢复归档，可在下方查看或导出。');
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : '暂时无法处理冲突，请重试。');
+    } finally {
+      setBusy('');
+    }
+  }
+  async function exportArchived(item: ResolvedConflictArchive) {
+    setError('');
+    setNotice('');
+    try {
+      const filename = `cozy-days-resolved-conflict-${item.conflict.operation}.json`;
+      const result = await saveJsonFile(filename, JSON.stringify(item, null, 2), {
+        saved: '已保存归档冲突副本。',
+        cancelled: '已取消保存。',
+        requested: '已请求下载归档冲突副本，请在设备中确认文件已保存。',
+      });
+      setNotice(result.message);
+    } catch {
+      setError('暂时无法导出归档副本，请重试。');
+    }
+  }
+  async function executeRestoreArchive(archiveId: string) {
+    setBusy(archiveId); setError(''); setNotice('');
+    try {
+      const outcome = await restoreArchivedConflict(archiveId);
+      if (outcome === 'missing') setError('未找到该归档副本，可能已被移除。');
+      else if (outcome === 'deduplicated') setNotice('冲突列表中已有相同副本，已清理重复归档。');
+      else setNotice('已将该副本恢复到同步冲突列表，可重新对比处理。');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : '暂时无法恢复归档副本，请重试。');
     } finally {
       setBusy('');
     }
@@ -251,6 +297,24 @@ export function CloudAccount({ onBack }: { onBack: () => void }) {
       </div>;
       })}
     </section>}
+    {archives.length > 0 && <section className="settings-group cloud-panel">
+      <details>
+        <summary>已解决冲突归档（{archives.length} 条）</summary>
+        <p className="settings-intro">已处理的冲突副本不会直接删除，会随版本 2 业务备份一并保留，可随时导出或恢复到冲突列表重新决定。</p>
+        {archives.map(item => {
+          const diff = describeConflictDiff(item.conflict);
+          return <div key={item.id} className="cloud-panel">
+            <strong>{recordLabels[item.conflict.kind]} · {item.resolution === 'reapply_local' ? '已重新应用本机修改' : '已保留云端版本'}</strong>
+            <p className="settings-intro">处理时间：{new Date(item.resolvedAt).toLocaleString()}</p>
+            <ul>{diff.lines.map((line, index) => <li key={index}>{line}</li>)}</ul>
+            <div className="cloud-actions">
+              <Button type="button" variant="soft" disabled={!!busy} onClick={() => void exportArchived(item)}>导出归档副本</Button>
+              <Button type="button" variant="ghost" disabled={!!busy} onClick={() => void executeRestoreArchive(item.id)}>恢复到冲突列表</Button>
+            </div>
+          </div>;
+        })}
+      </details>
+    </section>}
     {notice && <p className="settings-notice" role="status">{notice}</p>}
     {confirmAction && <Modal
       title={confirmAction.reapply ? '重新应用我的修改？' : '放弃这份本机修改？'}
@@ -259,8 +323,8 @@ export function CloudAccount({ onBack }: { onBack: () => void }) {
       onClose={() => setConfirmAction(null)}
     >
       <p>{confirmAction.reapply
-        ? '将把这条本机修改副本作为新的更改保存并同步到云端。'
-        : '将保留云端当前版本，并移除这条未同步的本机修改副本。如需留档，可先取消并导出冲突副本。'}</p>
+        ? '将把这条本机修改副本作为新的更改保存并同步到云端，原冲突记录会转入可恢复归档。'
+        : '将保留云端当前版本，并把这份本机修改副本转入可恢复归档（不会永久删除，后续仍可查看、导出或恢复）。'}</p>
       {error && <p className="error-message" role="alert">{error}</p>}
       <div className="confirm-actions">
         <Button variant="soft" data-autofocus disabled={!!busy} onClick={() => setConfirmAction(null)}>取消</Button>

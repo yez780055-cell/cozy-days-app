@@ -16,6 +16,7 @@ export type SyncConflict = {
   operation: string;
   kind: CloudKind;
   recordId: string;
+  base?: CloudValue;
   attempted: CloudValue;
   latest: CloudValue;
   reason: string;
@@ -24,6 +25,13 @@ export type SyncConflict = {
   rawRecord?: Partial<CloudRecord>;
   inFlight?: SyncAttempt;
 };
+export type ResolvedConflictArchive = {
+  id: string;
+  resolution: 'keep_remote' | 'reapply_local';
+  resolvedAt: number;
+  conflict: SyncConflict;
+};
+export const resolvedConflictPrefix = 'cloud:resolved-conflict:';
 export type PushResponse = Pick<CloudRecord, 'version' | 'value'> & (
   { status: 'applied' } | { status: 'conflict'; reason: string }
 );

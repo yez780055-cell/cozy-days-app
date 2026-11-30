@@ -1,6 +1,19 @@
 # 当前开发检查点
 
-## 2026-11-30 UX P2-1b 账号密码登录、设密契约与重装免登安全评估批次（本地 `main` 已提交，未推送）
+## 2026-11-30 UX P2-2 并发协调细化与冲突可恢复归档批次（本地 `main` 已提交，未推送）
+- **远端 `origin/main` 已合并基线**：`dc12699`（PR #40）；本地 `main` 含 P2-1a (`fe0bcd5`)、P2-1b (`9d1d5cc`) 及本批 P2-2 提交。
+- **本批实施范围（P2-2 · 共同基线三方合并 + 冲突可恢复归档）**：
+  - 共同基线与字段级三方合并（`src/data/conflictMerge.ts`、`src/data/cloudStore.ts`）：在 `acceptPush()` 收到 `reason === 'version'` 冲突时，以 `row.value`（服务器最后确认版本）为共同基线对 `row.desired` 与 `latest.value` 做字段级三方合并；无交集修改与同值收敛自动合并并在同事务内更新 `syncRecords`（推进基线、清除旧 `attempt`、`dirty: 1` 触发幂等重推）与 `materialize()`，保留未知字段（含 `__proto__` 等特殊自有属性）、原始 ID、`updatedAt` 取最大值与分类引用协调；严守删除/创建、`periods` 区间数组、`anniversary` 历法强耦合字段组与 `category` `name/key` 强耦合边界，真实冲突继续保留双方副本与共同基线 `base` 交由用户确认。
+  - 已解决冲突可恢复归档（`src/data/cloudTypes.ts`、`src/data/cloudStore.ts`、`src/data/recoveryArchive.ts`、`src/features/cloud/CloudAccount.tsx`）：`resolveSyncConflict()` 在同事务内将已解决冲突副本原子写入 `database.state`（`cloud:resolved-conflict:<operation>:<id>`）再移除活动冲突，不再直接硬删；支持在「账号与同步」页展开「已解决冲突归档」、查看差异、导出归档副本或「恢复到冲突列表」（若冲突表已存在同 `operation` 的不同记录则拒绝覆盖并保留源归档）；`recoveryArchive.ts` 向后兼容地支持可选 `resolvedConflicts` 字段并严格校验内外 ID 与结构，随版本 2 业务备份导出并在同账号同空间导入时补回。
+  - Codex（`gpt-6.1-sol` + `high`）独立只读审查加固：无高风险，全部修复 2 中 1 低共 3 项边界问题（同 `operation` 碰撞保护源归档不静默删除、`Object.defineProperty` 保留 `__proto__` 等特殊未知自有属性、归档校验严格核对内外 ID 与冲突结构及界面按恢复结果准确提示）。
+- **验证结果**：
+  - `build`、`build:pages`、`build:android` 全部通过。
+  - `playwright.cloudbase.config.ts`：9/9 Web 用例全绿（含新增 `mergeThreeWay` 单元矩阵 + `__proto__` 往返 + 畸形归档校验 + 双设备无交集自动合并/同字段真实冲突归档/恢复回冲突列表端到端用例，3 项 Android 专用预期跳过；Windows 沙箱 `webServer` teardown 仍需手动结束进程）。未构建 APK，未推送远端。
+- **下一步**：继续推进 **P2-3（备份恢复自动闭环与大容量解耦）**，随后推进 **P2-4（Android 两阶段静默更新与版本发现修复）**。
+
+---
+
+## 2026-11-30 UX P2-1b 账号密码登录、设密契约与重装免登安全评估批次（本地 `main` 已提交 `9d1d5cc`，未推送）
 - **远端 `origin/main` 已合并基线**：`dc12699`（PR #40）；本地 `main` 含 P2-1a 提交 `fe0bcd5` 及本批 P2-1b 提交。
 - **本批实施范围（P2-1b · 密码登录与设密 + 代理契约 + 重装免登评估）**：
   - CloudBase 密码认证与二次验证设密（`src/data/cloudbase.ts`）：新增 `authenticateWithPassword()`（`POST /auth/v1/signin` `{ username, password }`）、`reauthenticateWithPassword()`（同代际锁校验 + 换号防护）、`sendPasswordVerifyCode()`（`POST /auth/v1/user/reauthenticate` `{ verify_opt: 'email_code' }`）与 `updatePassword()`（`PATCH /auth/v1/user/password` `{ new_password, confirm_password, verify_code, old_password? }`，严格禁止跨会话代际重试）；`authenticate()` 支持注册时可选附带 `password`；补齐密码错误/弱密码/未开启密码登录错误映射。

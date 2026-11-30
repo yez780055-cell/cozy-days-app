@@ -80,7 +80,7 @@ for (const [width, height] of sizes) {
     const emptyContext=await browser.newContext({viewport:{width,height},deviceScaleFactor:1});
     const emptyPage=await emptyContext.newPage();await emptyPage.goto('/');
     await openTodos(emptyPage);
-    await expect(emptyPage.getByRole('region',{name:'待办列表'})).toContainText('这一天的清单是空的');
+    await expect(emptyPage.getByRole('region',{name:'待办列表'})).toContainText('这一天还没有未完成的小事，慢慢休息吧');
     await expect(emptyPage.getByRole('button',{name:'新增待办',exact:true})).toBeVisible();
     await emptyPage.screenshot({path:resolve(screenshotDir,'empty-'+width+'x'+height+'.png')});
     await emptyContext.close();

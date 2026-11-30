@@ -14,7 +14,7 @@ for (const [width, height] of [[360, 740], [393, 852], [430, 932]]) {
     const todoNav = page.getByRole('navigation').getByRole('button', { name: '待办', exact: true });
     await page.goto('./');
     await todoNav.click();
-    await expect(page.getByText('这一天的清单是空的。')).toBeVisible();
+    await expect(page.getByText('这一天还没有未完成的小事，慢慢休息吧')).toBeVisible();
     await expect(page.locator('.preview-toolbar')).toHaveCount(0);
     for (const asset of catalog) {
       const response = await request.get(new URL(`assets/cozy_days/${asset.file}`, baseURL!).href);

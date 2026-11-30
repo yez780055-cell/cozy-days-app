@@ -56,37 +56,42 @@ for (const [width, height] of [[360, 740], [393, 852], [430, 932]]) {
   });
 }
 
-test('Pages static review route serves evidence, video controls, and build metadata', async ({ page, request, baseURL }) => {
+test('Pages static review route serves slim index, archive manifest, and build metadata', async ({ page, request, baseURL }) => {
   const reviewURL = new URL('review/', baseURL!).href;
+  const pageErrors: string[] = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
   const response = await page.goto(reviewURL);
   expect(response?.ok()).toBe(true);
   await expect(page.getByRole('heading', { name: '小饱日常 在线验收' })).toBeVisible();
   await expect(page.getByRole('link', { name: /打开当前开发版本/ })).toHaveAttribute('href', '../');
   const resources = [
-    ['review.css', /^text\/css/], ['review.js', /javascript/],
+    ['review.css', /^text\/css/],
+    ['review.js', /javascript/],
     ['build-info.json', /application\/json/],
-    ['evidence/screenshots/360x740.png', /^image\/png/],
-    ['evidence/screenshots/393x852.png', /^image\/png/],
-    ['evidence/screenshots/430x932.png', /^image\/png/],
-    ['evidence/reference/original-design.png', /^image\/png/],
-    ['evidence/videos/360x740.webm', /^video\/webm/],
-    ['evidence/videos/393x852.webm', /^video\/webm/],
-    ['evidence/videos/430x932.webm', /^video\/webm/],
+    ['archive-manifest.json', /application\/json/],
   ] as const;
   for (const [path, type] of resources) {
     const asset = await request.get(new URL(path, reviewURL).href);
     expect(asset.ok(), path).toBe(true);
     expect(asset.headers()['content-type'], path).toMatch(type);
   }
-  await expect(page.locator('#screens img')).toHaveCount(3);
-  await expect(page.locator('#controls img')).toHaveCount(18);
-  const source=await request.get(new URL('evidence/source.json',reviewURL).href);expect(source.ok()).toBe(true);expect((await source.json()).sourceCommit).toMatch(/^[a-f0-9]{40}$/);
-  for(const size of ['360x740','393x852','430x932'])for(const type of ['date','category','time','undo','completed','empty'])expect((await request.get(new URL('evidence/screenshots/'+type+'-'+size+'.png',reviewURL).href)).ok()).toBe(true);
-  await expect(page.locator('#videos video[controls]')).toHaveCount(3);
-  await expect(page.locator('#illustration-states img')).toHaveCount(12);
-  for(const size of ['360x740','393x852','430x932']) {
-    for(const state of ['','empty-','scrolled-','undo-','safe-area-']) {
-      expect((await request.get(new URL(`evidence/screenshots/illustrations-${state}${size}.png`,reviewURL).href)).ok()).toBe(true);
+  const archive = await (await request.get(new URL('archive-manifest.json', reviewURL).href)).json();
+  expect(archive.sourceCommit).toMatch(/^[a-f0-9]{40}$/);
+  expect(archive.fileCount).toBe(187);
+  expect(archive.archive.sha256).toMatch(/^[a-f0-9]{64}$/);
+  expect(archive.archive.url).toMatch(/^https:\/\/github\.com\/yez780055-cell\/cozy-days-app\/releases\/download\//);
+  expect(archive.checksums.url).toMatch(/^https:\/\/github\.com\/yez780055-cell\/cozy-days-app\/releases\/download\//);
+  await expect(page.locator('#archive-tar-sha')).toHaveText(archive.archive.sha256);
+  await expect(page.locator('#archive-dirs li')).toHaveCount(9);
+  // Default Pages builds must exclude bulky historical review media (P2-06).
+  for (const excluded of ['evidence/videos/393x852.webm', 'evidence/screenshots/393x852.png', 'v021/index.html']) {
+    if (!process.env.PAGES_URL) {
+      expect(fs.existsSync(`dist-pages/review/${excluded}`), `dist-pages/review/${excluded}`).toBe(false);
+    }
+    const omitted = await request.get(new URL(excluded, reviewURL).href);
+    if (omitted.ok()) {
+      expect(omitted.headers()['content-type'] ?? '', excluded).not.toMatch(/^(?:video|image)\//);
     }
   }
+  expect(pageErrors).toEqual([]);
 });

@@ -4,13 +4,13 @@
 
 当前单模型按批次直接推进。状态分别记录实施、验证、合并、发布、匿名复核和真实设备验收；已完成实现不重复实施，未完成验收单独保留。授权边界见下文。
 
-- 2026-11-30 合并状态核对：PR #35（`e69c779`）、PR #36（`87b3d2c`，staging Worker 代理）与 PR #37（`1d81f55`，Cozy Days 2.0 UI 重构）均已合并进 `origin/main`；但生产 SQL 迁移、CloudBase 代理接入客户端与真实账号验收、实机验收均仍待完成，不得将代码合并混同为生产启用。
+- 2026-11-30 合并状态核对：PR #35（`e69c779`）、PR #36（`87b3d2c`，staging Worker 代理）、PR #37（`1d81f55`，Cozy Days 2.0 UI 重构）与 PR #38（`fbf9be4`，清理与归档，发布 `android-web-shell-3-web-9`）均已合并进 `origin/main`；但生产 SQL 迁移、CloudBase 代理接入客户端与真实账号验收、实机验收均仍待完成，不得将代码合并混同为生产启用。
 
 ## 2026-11-26 CloudBase 代理专项（独立于原22项）
 - 接管与真实远端核对：main `e69c7797779f8dc615ff8477014fe37e0feaae84`（Web 6 / PR #35），工作区干净。单模型，无子代理或并行目录，未改既有业务模块。
 - 实现固定主机、9 个精确 POST API、单一 Pages Origin、合法 OPTIONS 204、受限头部/体积/超时、无 Secret/敏感日志的独立 Worker，并将离线测试和 dry-run 纳入现有只读 PR gate。CloudBase 鉴权照原请求转发，无管理身份、数据库迁移或安全设置变更。
 - staging 已部署，地址及最终 version 见交接；Worker 无绑定、Secrets 为空。独立 Node/workerd 合成测试63、dry-run、本地生产构建、手机/桌面smoke2、策略21、发布器13、匿名HTTP6通过。真实公网9个预检、拒绝非授权/无Origin，以及真实CloudBase无效登录400/匿名RPC401业务码一致通过；没有将合成结果或拒绝响应当作真实登录/同步成功。
-- 用户确认专用测试邮箱和隔离空间“暂未准备”。真实发送/校验/注册/登录/刷新/登出、已认证RPC及真机离线/同步验收待完成；因此前端网关选择、Pages变量注入、Android误注入构建测试均尚未实施。现有App源码、APK及Pages保持Web6原链路；不合并/发布，按草稿PR交付。
+- 2026-11-30 staging 代理真实公网认证与只读 RPC 验收通过（零库改动）：使用未绑定空间的独立测试小号经 staging Worker 完成 `/auth/v1/verification`、`/auth/v1/verification/verify`、`/auth/v1/signin`、`/auth/v1/token`（Token 轮换）、已认证 `/v1/rdb/rest/rpc/cozy_days_space({ p_invite: null })`（返回 `null` 未绑定）与 `/auth/v1/user/signout` 共 6 步真实公网请求，全部 HTTP 200 且 CORS / `Cache-Control: no-store` 校验通过，无写入负向探针 15/15 同日复测通过；脱敏记录见本机 `artifacts/cloudbase-proxy/live-auth-evidence.json`（临时会话已销毁）。新账号 `signup`、双人空间 `pull`/`push` 同步、前端 `VITE_CLOUDBASE_API_BASE` 最小接入及生产启用仍待后续授权与验收。
 - 真实Pages仍200且build-info=e69c779；Web6公开资产存在。本批无生产数据库操作、真实验证码发送或APK构建。具体生产启用与任何测试空间生产操作仍须单独明确授权；回退不清库、不降Android网页修订、不覆盖历史资产。详见 [代理专项文档](../cloudbase-proxy.md)。
 
 ## 路线与依赖
@@ -31,7 +31,7 @@
 |---|---|---|---|---|
 | P0-01 | 已合并/已发布/匿名复核通过；实机未验 | P0 | TodoForm初始状态；database.update无基线；TodoForm/useTodos/TodoPage/database.ts | 同事务比较原始基线；旧表单、远端删除、完成/撤销、离线及事务失败；输入保留 |
 | P1-01 | 本地实现及影响集通过；迁移未部署、PR/完整门禁待 | P1 | 001_shared_space.sql validate_record、cloudStore materialize | 递进迁移；农历/公历一致、闰月、旧字段、异常原文隔离、cursor不漏数；线上SQL/备份先核实 |
-| P1-02 | 待实施 | P1 | shell2-web9历史model无农历、当前新字段校验 | 依赖P1-01；混合旧修订、失败队列保留、升级入口、实际设备确认 |
+| P1-02 | 一次性历史工作流与 shell2 发布入口均已退役（`d10c37f`、`ac87daa`）；待 PR | P1 | shell2-web9历史model无农历、当前新字段校验；`WORKFLOW_AND_SHELL2_RETIREMENT.md` | 用户已确认全设备升至 Shell 3 并备份；历史公开资产与兼容回归测试保留 |
 | P1-03 | 本地实现及影响集通过；PR/完整门禁待 | P1 | database.all视图fallback；cloudStore分类删除无协调 | 乱序/分页/离线新增/分类重建；存储一致且可备份；不错误覆盖待发记录 |
 | P1-04 | 本地实现及影响集通过；待本批PR/发布/实机 | P1 | window.ts两帧ready；MainActivity确认试运行 | 显式本地就绪、坏缓存、欢迎页、离线、中断、原生回滚；保留token/超时 |
 | P1-05 | 已合并/已发布/匿名复核通过；实机未验 | P1 | verify-pr.yml并列任务；线上仅必需verify | 最终verify汇总；规划失败、适用任务失败/取消/意外跳过均阻塞；统一native scope |
@@ -46,11 +46,11 @@
 | P2-03 | 待实施 | P2 | period/recovery槽与冲突累计 | 空槽安全回收；冲突先导出/确认；多标签/账户/配额降级；不TTL删草稿 |
 | P2-04 | 已合并/已发布/匿名复核通过；实机未验 | P2 | anniversary/period专用webServer丢env | 共用服务器环境；local/cloud明确；默认专用命令可用 |
 | P2-05 | 本地实现及影响集通过；待本批PR/发布/实机 | P2 | collectPlan默认shell2 tag | 按目标公开基线；草稿不算；无基线fail closed/全量；formal不缩小 |
-| P2-06 | 待实施 | P2 | public/review187文件约50.8MB、Vite复制 | 先SHA/哈希/稳定链接归档，再减少制品；保留静态相对索引 |
-| P2-07 | 本地已完成清理与卸载（`a6b0aed`）；待 PR/实机键盘验收 | P2 | 不可达Doodle/artwork、Java模板、App键盘分支 | 引用/资源核查；真实测试不删；Keyboard单独平台验收 |
+| P2-06 | 本地已完成独立归档验证与构建瘦身（`0d46195`）；待 PR | P2 | public/review 187文件48.41MB独立归档至 `review-evidence-archive-20261130`，默认Web/Pages瘦身至23.21KB | 先SHA/哈希/稳定链接归档并匿名校验187/187，再减少制品；保留静态相对索引 |
+| P2-07 | 已合并/已发布（PR #38 `fbf9be4`）；待实机键盘验收 | P2 | 不可达Doodle/artwork、Java模板、App键盘分支 | 引用/资源核查；真实测试不删；Keyboard单独平台验收 |
 | P2-08 | 待实施 | P2 | lock CLI→rimraf→glob→minimatch历史公告 | 重查权威公告；兼容上游升级；安装/Capacitor/原生工具验证；不force fix |
 | P3-01 | 待实施 | P3 | package0.2.1、APK0.2.3/3、网页/外壳UI | Android0.2.3(构建3)·内容修订N；来源可查；协议/标签/历史字段不改 |
-| P3-02 | 本地已完成文档统一与归档；待 PR | P3 | README无账号/旧dist、period纯本地说明 | 当前运行准确；历史标适用SHA/版本；一份当前操作入口 |
+| P3-02 | 已合并/已发布（PR #38 `fbf9be4`） | P3 | README无账号/旧dist、period纯本地说明 | 当前运行准确；历史标适用SHA/版本；一份当前操作入口 |
 
 ## 验证、回退与授权
 - 只验证本次影响范围；核心按涉及风险覆盖多标签/双设备、权限、离线、幂等、冲突、未知字段和原子性。迁移/重大架构及 APK 按 AGENTS 和现有测试策略执行，不默认全量回归。

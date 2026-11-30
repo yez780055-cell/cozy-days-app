@@ -4,23 +4,39 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#fbf5ed">
-  <meta name="description" content="小饱日常的 PR 在线验收：真实设备尺寸截图、交互录屏、测试和构建状态。">
+  <meta name="description" content="小饱日常的 PR 在线验收：当前构建元数据与历史里程碑独立归档索引。">
   <title>小饱日常 · 在线验收</title>
   <link rel="stylesheet" href="./review.css">
   <script defer src="./review.js"></script>
 </head>
 <body>
-  <header class="hero"><p class="eyebrow">COZY DAYS · REVIEW</p><h1>小饱日常 <span>在线验收</span></h1><p>本页展示当前构建元数据与历史里程碑静态归档入口（v0.2.1 / v0.2.0 等历史证据均按来源 SHA 保留）。</p><div class="meta"><span id="commit">Commit：读取中</span><span id="branch">分支：读取中</span><span id="preview">Preview：当前站点</span></div><a class="primary" href="../">打开当前开发版本 <span aria-hidden="true">↗</span></a></header>
-  <main><section><h2>历史归档 · v0.2.1 设计还原验收</h2><p><a href="./v021/">查看两页三尺寸真实截图、原始参考、回归结果与来源 →</a></p></section><section><h2>历史归档 · v0.2.0 M5 全量整合审查</h2><p><a href="./m5/">查看0.2.0审查结果、真实三尺寸截图、待办逐像素基线比较和来源 →</a></p></section><section><h2>历史归档 · v0.2.0 纪念日模块验收</h2><p><a href="./anniversary/">查看纪念日功能、真实截图和验证记录 →</a></p></section>
-    <section><div class="section-title"><div><p class="eyebrow">REAL DEVICES</p><h2>手机视口截图</h2></div><p>360 × 740 · 393 × 852 · 430 × 932</p></div><div class="screens" id="screens"></div></section>
-    <section><div class="section-title"><div><p class="eyebrow">ORIGINAL ILLUSTRATIONS</p><h2>原创插画真实状态验收</h2></div></div><p>四张独立透明 PNG 保留原稿贴边造型。盆栽位于头图左缘，书本与黑猫复用既有底部留白；加号横向避让黑猫，任务卡片与日期筛选布局保持。以下均为 Playwright 真实页面截图，安全区图为 34px CSS 模拟，Android 原生安全区仍需实机验收。</p><div class="screens" id="illustration-states"></div><p><a href="./evidence/illustrations/before-after.png">查看素材边缘修改前后对照</a> · <a href="./evidence/illustrations/asset-audit.json">来源、尺寸与哈希记录</a> · <a href="./evidence/illustrations/verification.json">本轮检查记录</a></p></section>
-    <section><div class="section-title"><div><p class="eyebrow">INTERACTION</p><h2>真实交互录屏</h2></div><p>支持播放、暂停和全屏</p></div><div class="videos" id="videos"></div></section>
-    <section><div class="section-title"><h2>本轮选择器细节</h2><p id="evidence-source">真实浏览器证据</p></div><div class="screens" id="controls"></div></section>
-    <section class="compare"><div class="section-title"><div><p class="eyebrow">DESIGN CHECK</p><h2>原始设计与页面</h2></div></div><div class="compare-grid"><figure><img src="./evidence/reference/original-design.png" alt="用户提供的原始界面设计参考"><figcaption>原始设计稿（用户提供）</figcaption></figure><figure><img src="./evidence/screenshots/393x852.png" alt="393 × 852 实际页面截图"><figcaption>当前页面实际截图 · 393 × 852</figcaption></figure></div></section>
+  <header class="hero"><p class="eyebrow">COZY DAYS · REVIEW</p><h1>小饱日常 <span>在线验收</span></h1><p>本页展示当前构建元数据与历史里程碑静态归档索引（v0.2.1 / v0.2.0 等大体积媒体已做 SHA-256 独立归档，默认 Web/Pages 制品仅保留轻量静态入口）。</p><div class="meta"><span id="commit">Commit：读取中</span><span id="branch">分支：读取中</span><span id="preview">Preview：当前站点</span></div><a class="primary" href="../">打开当前开发版本 <span aria-hidden="true">↗</span></a></header>
+  <main>
+    <section id="archive-section">
+      <div class="section-title"><div><p class="eyebrow">EVIDENCE ARCHIVE</p><h2>历史评审证据独立归档</h2></div><a id="archive-release-link" target="_blank" rel="noreferrer">查看归档 Release ↗</a></div>
+      <p id="archive-summary" class="muted">正在读取历史归档清单…</p>
+      <div class="facts">
+        <p><b>来源提交</b><span id="archive-source">读取中</span></p>
+        <p><b>归档规模</b><span id="archive-scale">读取中</span></p>
+        <p><b>完整压缩包</b><a id="archive-tar-link" target="_blank" rel="noreferrer">读取中</a></p>
+        <p><b>压缩包 SHA-256</b><code id="archive-tar-sha">读取中</code></p>
+        <p><b>逐文件校验清单</b><a id="archive-sums-link" target="_blank" rel="noreferrer">读取中</a></p>
+      </div>
+      <ul class="change-list" id="archive-dirs"></ul>
+    </section>
+    <section id="local-archive-links" hidden>
+      <h2>本地完整历史归档入口</h2>
+      <p><a href="./v021/">v0.2.1 设计还原验收 →</a> · <a href="./m5/">v0.2.0 M5 全量整合审查 →</a> · <a href="./anniversary/">纪念日模块验收 →</a> · <a href="./period/">生理期模块验收 →</a></p>
+    </section>
+    <section id="screens-section" hidden><div class="section-title"><div><p class="eyebrow">REAL DEVICES</p><h2>手机视口截图</h2></div><p>360 × 740 · 393 × 852 · 430 × 932</p></div><div class="screens" id="screens"></div></section>
+    <section id="illustrations-section" hidden><div class="section-title"><div><p class="eyebrow">ORIGINAL ILLUSTRATIONS</p><h2>原创插画真实状态验收</h2></div></div><div class="screens" id="illustration-states"></div><p><a href="./evidence/illustrations/before-after.png">查看素材边缘修改前后对照</a> · <a href="./evidence/illustrations/asset-audit.json">来源、尺寸与哈希记录</a> · <a href="./evidence/illustrations/verification.json">本轮检查记录</a></p></section>
+    <section id="videos-section" hidden><div class="section-title"><div><p class="eyebrow">INTERACTION</p><h2>真实交互录屏</h2></div><p>支持播放、暂停和全屏</p></div><div class="videos" id="videos"></div></section>
+    <section id="controls-section" hidden><div class="section-title"><h2>本轮选择器细节</h2><p id="evidence-source">真实浏览器证据</p></div><div class="screens" id="controls"></div></section>
+    <section id="compare-section" class="compare" hidden><div class="section-title"><div><p class="eyebrow">DESIGN CHECK</p><h2>原始设计与页面</h2></div></div><div class="compare-grid" id="compare-grid"></div></section>
     <section><div class="section-title"><div><p class="eyebrow">AUTOMATION</p><h2>自动化验收</h2></div><a id="actions" target="_blank" rel="noreferrer">查看 GitHub Actions ↗</a></div><p id="test-status" class="status">检测 PR 检查状态…</p><p class="muted">PR 自动检查按改动范围分层运行，并汇入最终 verify（含适用 ART 门禁）；完整回归由手动 Full regression 或正式发布门禁触发。各次通过结果只对应记录的源码 SHA；失败的检查不能作为通过版本合并。</p></section>
-    <section><div class="section-title"><div><p class="eyebrow">BUILD & DEPLOY</p><h2>构建与部署</h2></div></div><div class="facts"><p><b>构建版本</b><span id="build-status">读取中</span></p><p><b>Preview 地址</b><a id="deploy-url">读取中</a></p><p><b>Pull Request</b><a id="pr-link">读取中</a></p><p><b>验收素材来源</b><span>Playwright 浏览器真实截图与录屏；构建完成时记录当前 Commit SHA。</span></p></div></section>
+    <section><div class="section-title"><div><p class="eyebrow">BUILD & DEPLOY</p><h2>构建与部署</h2></div></div><div class="facts"><p><b>构建版本</b><span id="build-status">读取中</span></p><p><b>Preview 地址</b><a id="deploy-url">读取中</a></p><p><b>Pull Request</b><a id="pr-link">读取中</a></p><p><b>验收素材来源</b><span>Playwright 浏览器真实截图与录屏；构建完成时记录当前 Commit SHA，大体积历史媒体见上方独立归档。</span></p></div></section>
     <section><div class="section-title"><div><p class="eyebrow">THIS CHANGE</p><h2>本轮修改清单</h2></div></div><p id="change-title" class="change-title">读取本轮 PR 摘要…</p><p id="change-description" class="muted"></p><p id="change-files-label" class="muted">变更文件</p><ul class="change-list" id="change-files"></ul></section>
-    <section class="limits"><div class="section-title"><div><p class="eyebrow">KNOWN LIMITATIONS</p><h2>已知问题与未实现项</h2></div></div><ul><li id="preview-limit">当前未关联独立 Preview。</li><li>上方 v0.2.1 / v0.2.0 入口为历史阶段归档；当前架构进度与实机验收状态请以仓库内 <code>docs/architecture/AGENT_HANDOFF.md</code> 与 <code>ISSUE_LEDGER.md</code> 为准。</li><li>插画和纸张纹理以当前正式资源为准。</li><li>浏览器测试覆盖软键盘布局与安全区的 CSS 适配；Android 原生键盘行为仍需在实机上验收。</li></ul></section>
+    <section class="limits"><div class="section-title"><div><p class="eyebrow">KNOWN LIMITATIONS</p><h2>已知问题与未实现项</h2></div></div><ul><li id="preview-limit">当前未关联独立 Preview。</li><li>历史阶段截图与录屏已独立归档至 GitHub Release 并附 SHA-256 校验；当前架构进度与实机验收状态请以仓库内 <code>docs/architecture/AGENT_HANDOFF.md</code> 与 <code>ISSUE_LEDGER.md</code> 为准。</li><li>插画和纸张纹理以当前正式资源为准。</li><li>浏览器测试覆盖软键盘布局与安全区的 CSS 适配；Android 原生键盘行为仍需在实机上验收。</li></ul></section>
   </main>
   <footer>小饱日常 · local first <span id="built-at"></span></footer>
 </body>

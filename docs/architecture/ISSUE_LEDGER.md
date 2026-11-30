@@ -10,7 +10,7 @@
 - 接管与真实远端核对：main `e69c7797779f8dc615ff8477014fe37e0feaae84`（Web 6 / PR #35），工作区干净。单模型，无子代理或并行目录，未改既有业务模块。
 - 实现固定主机、9 个精确 POST API、单一 Pages Origin、合法 OPTIONS 204、受限头部/体积/超时、无 Secret/敏感日志的独立 Worker，并将离线测试和 dry-run 纳入现有只读 PR gate。CloudBase 鉴权照原请求转发，无管理身份、数据库迁移或安全设置变更。
 - staging 已部署，地址及最终 version 见交接；Worker 无绑定、Secrets 为空。独立 Node/workerd 合成测试63、dry-run、本地生产构建、手机/桌面smoke2、策略21、发布器13、匿名HTTP6通过。真实公网9个预检、拒绝非授权/无Origin，以及真实CloudBase无效登录400/匿名RPC401业务码一致通过；没有将合成结果或拒绝响应当作真实登录/同步成功。
-- 用户确认专用测试邮箱和隔离空间“暂未准备”。真实发送/校验/注册/登录/刷新/登出、已认证RPC及真机离线/同步验收待完成；因此前端网关选择、Pages变量注入、Android误注入构建测试均尚未实施。现有App源码、APK及Pages保持Web6原链路；不合并/发布，按草稿PR交付。
+- 2026-11-30 staging 代理真实公网认证与只读 RPC 验收通过（零库改动）：使用未绑定空间的独立测试小号经 staging Worker 完成 `/auth/v1/verification`、`/auth/v1/verification/verify`、`/auth/v1/signin`、`/auth/v1/token`（Token 轮换）、已认证 `/v1/rdb/rest/rpc/cozy_days_space({ p_invite: null })`（返回 `null` 未绑定）与 `/auth/v1/user/signout` 共 6 步真实公网请求，全部 HTTP 200 且 CORS / `Cache-Control: no-store` 校验通过，无写入负向探针 15/15 同日复测通过；脱敏记录见本机 `artifacts/cloudbase-proxy/live-auth-evidence.json`（临时会话已销毁）。新账号 `signup`、双人空间 `pull`/`push` 同步、前端 `VITE_CLOUDBASE_API_BASE` 最小接入及生产启用仍待后续授权与验收。
 - 真实Pages仍200且build-info=e69c779；Web6公开资产存在。本批无生产数据库操作、真实验证码发送或APK构建。具体生产启用与任何测试空间生产操作仍须单独明确授权；回退不清库、不降Android网页修订、不覆盖历史资产。详见 [代理专项文档](../cloudbase-proxy.md)。
 
 ## 路线与依赖

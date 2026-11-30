@@ -11,10 +11,10 @@
   - 安全退役两个一次性历史工作流：`.github/workflows/android-draft-archive.yml`（Run `40104811391`，制品已留存 Draft Release `v0.2.1-android.1`）与 `.github/workflows/android-device-test.yml`（Run `44932335116`，硬编码旧基线）。保留全部 8 个现役工作流。
   - 按 2026-11-22 授权条款 6 保持 `shell2` 冻结态（不删除紧急维护支持与公开历史资产），在 `.github/workflows/android-web-release.yml` 明确标注 `shell_code: 2` 为冻结态紧急维护专用，并新增 `docs/archive/WORKFLOW_AND_SHELL2_RETIREMENT.md` 记录退役依据、恢复办法与 `shell2` 退役前设备盘点清单。
   - 验证：`test:ci:policy` 21/21 通过；`lunar-validation.test.mjs` 1/1 通过（`test:android:auto` 11/13 通过，其余 2 项为 Windows 沙箱 CRLF / Git Bash 环境限制，Linux CI 正常）。
-- **专项 3（待用户确认前提后推进）**：
-  - **CloudBase 代理真实验收**：需用户提供/确认专用测试邮箱与隔离测试空间（不占用正式两人席位）。
-  - **`003_lunar_validation.sql` 生产迁移**：离线 PGlite 测试已通过；涉及生产数据库操作须暂停，待用户完成线上只读盘点与可验证备份并就具体 SQL 操作明确授权后执行。
-- **下一步**：按需将本地 `main` 上的 Batch 1 + Batch 2 推送一次性远端 PR 分支走 `verify` 门禁；同时等待用户确认专项 3 前置资源/授权及 `shell2` 实机盘点。
+- **Batch 3（专项 3 · CloudBase staging 代理真实验收记录，本地 `main` 提交待推送）**：
+  - 使用独立测试小号经 `https://cozy-days-cloudbase-proxy-staging.yez780055.workers.dev`（`Origin: https://yez780055-cell.github.io`）完成真实公网 **6/6 认证与只读 RPC 全链路验收**（零库改动、不碰正式空间）：`POST /auth/v1/verification`、`POST /auth/v1/verification/verify`、`POST /auth/v1/signin`、`POST /auth/v1/token`（验证 `sameSub` 与 `rotatedAccessToken`）、`POST /v1/rdb/rest/rpc/cozy_days_space`（`{ p_invite: null }` 返回 `null` 未绑定）、`POST /auth/v1/user/signout` 均返回 HTTP 200 且 CORS / `Cache-Control: no-store` 严格符合契约；无写入负向探针 15/15 同日复测通过。临时会话已销毁，脱敏证据留存本机 `artifacts/cloudbase-proxy/live-auth-evidence.json`。
+  - 仍未验证项（如实保留）：新账号 `/auth/v1/signup`、绑定空间后的 `pull`/`push` 双人同步、前端 `VITE_CLOUDBASE_API_BASE` 最小接入与实机回归，以及 `003_lunar_validation.sql` 生产迁移（生产 DB 操作须先盘点备份并另行授权）。
+- **下一步**：按需将本地 `main` 上的 Batch 1–3 推送一次性远端 PR 分支走 `verify` 门禁；若确认授权，可另批实施前端 `VITE_CLOUDBASE_API_BASE` 最小接入（Pages 构建目标注入，默认与 Android 强制直连）。
 
 ---
 

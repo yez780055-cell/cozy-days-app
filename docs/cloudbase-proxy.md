@@ -49,8 +49,9 @@
 | staging 非授权/无 Origin | 真实 HTTPS POST/OPTIONS 均为 403，均无 CORS 授权 |
 | 真实 CloudBase 登录拒绝 | 空请求 `/auth/v1/signin` 经 Worker 返回 400，业务错误码与服务端直连一致 |
 | 真实 CloudBase RPC 拒绝 | 匿名 `cozy_days_space` 经 Worker 返回 401，业务错误码与直连一致；未绑定或写记录 |
-| 真正发送/接收验证码、校验、账号登录成功、刷新、登出 | **待专用测试账号**；不得将上述拒绝探针记作成功登录 |
-| 已认证双人空间同步、实际 Shell 3 登录及离线功能 | **待隔离空间/真机**；应用未改动不等于已做真机验收 |
+| 真正发送/接收验证码、校验、已有账号登录、刷新、登出 | **2026-11-30 staging 真实公网通过**（6/6 均 HTTP 200、`Access-Control-Allow-Origin` 与 `Cache-Control: no-store` 通过、`refresh_token` 轮换成功；仅脱敏状态记入本机 `artifacts/cloudbase-proxy/live-auth-evidence.json`，零库写入）；新账号 `/auth/v1/signup` 因测试小号已存在暂未单独覆写 |
+| 已认证 RPC 转发（`cozy_days_space(null)`） | **2026-11-30 staging 真实公网通过**（HTTP 200，返回 `null` 未绑定，零库写入，不占用正式两人席位） |
+| 已认证双人空间同步（`pull`/`push`）、实际 Shell 3 登录及离线功能 | **待隔离空间/真机**；应用未改动不等于已做真机验收 |
 
 首轮公网拒绝探针时间为北京时间 2026-11-26 14:46。脱敏命令证据保存在本机忽略目录 `artifacts/cloudbase-proxy/`；部署最终版本和 PR/CI 结果以本批交接记录为准。
 

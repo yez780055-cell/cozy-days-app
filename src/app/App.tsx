@@ -1,6 +1,4 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
-import { Keyboard } from '@capacitor/keyboard';
 import { BookImage, Droplet, House, ListTodo, Smartphone } from 'lucide-react';
 import { Button } from '../components/Button';
 import { HomePage, type HomeStartup } from '../features/home/HomePage';
@@ -107,14 +105,9 @@ export default function App() {
     update();
     window.visualViewport?.addEventListener('resize', update);
     window.visualViewport?.addEventListener('scroll', update);
-    // Android normally resizes the WebView; this also covers overlay keyboards.
-    const listeners = Capacitor.isNativePlatform()
-      ? [Keyboard.addListener('keyboardDidShow', update), Keyboard.addListener('keyboardDidHide', update)]
-      : [];
     return () => {
       window.visualViewport?.removeEventListener('resize', update);
       window.visualViewport?.removeEventListener('scroll', update);
-      listeners.forEach(listener => { void listener.then(handle => handle.remove()); });
     };
   }, []);
   useEffect(() => {

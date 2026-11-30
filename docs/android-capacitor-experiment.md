@@ -1,3 +1,5 @@
+> **历史实验记录（已由正式壳取代）**：本文记录 2026-11-19 基于 `e7f488d` 的独立实验外壳（`com.littledays.capacitorexperiment` / shell5）探索过程。正式 Android 应用已回归原包名 `com.littledays.app` 与正式证书，当前操作请以 [Android 发布说明](android-release.md) 与 [统一 Android 网页发布](android-web-update-release.md) 为准。
+
 # 小饱日常 Android 原生外壳实验
 
 实验基于远端 `main` 的 `e7f488d2c70c344ac9b64035ffe80e4d02bba50a`。应用名为「小饱日常 · 原生测试」，独立包名为 `com.littledays.capacitorexperiment`。实验、TWA 和正式 PWA 各自使用自己的存储。

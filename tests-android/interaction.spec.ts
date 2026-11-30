@@ -67,7 +67,8 @@ async function fullyVisible(control: Locator, limit = 420) {
 }
 
 test('todo fields scroll within the sheet while Save and Cancel stay above the keyboard', async ({ page }) => {
-  await page.getByRole('button', { name: '添加待办', exact: true }).click();
+  await nav(page, '待办').click();
+  await page.getByRole('button', { name: '新增待办', exact: true }).click();
   const editor = page.getByRole('dialog', { name: '新建待办' });
   const text = editor.getByRole('textbox', { name: '想做些什么？' });
   await text.fill('键盘测试草稿');
@@ -134,7 +135,8 @@ test('search, anniversary remarks, category names and numeric fields remain reac
 });
 
 test('Back dismisses only the active picker, warning, editor or page at a time', async ({ page }) => {
-  await page.getByRole('button', { name: '添加待办', exact: true }).click();
+  await nav(page, '待办').click();
+  await page.getByRole('button', { name: '新增待办', exact: true }).click();
   const editor = page.getByRole('dialog', { name: '新建待办' });
   await editor.getByRole('textbox', { name: '想做些什么？' }).fill('仍在编辑');
   await editor.getByRole('button', { name: '选择归属日期' }).click();

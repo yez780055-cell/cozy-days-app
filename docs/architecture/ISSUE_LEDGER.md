@@ -4,6 +4,8 @@
 
 当前单模型按批次直接推进。状态分别记录实施、验证、合并、发布、匿名复核和真实设备验收；已完成实现不重复实施，未完成验收单独保留。授权边界见下文。
 
+- 2026-11-30 合并状态核对：PR #35（`e69c779`）、PR #36（`87b3d2c`，staging Worker 代理）与 PR #37（`1d81f55`，Cozy Days 2.0 UI 重构）均已合并进 `origin/main`；但生产 SQL 迁移、CloudBase 代理接入客户端与真实账号验收、实机验收均仍待完成，不得将代码合并混同为生产启用。
+
 ## 2026-11-26 CloudBase 代理专项（独立于原22项）
 - 接管与真实远端核对：main `e69c7797779f8dc615ff8477014fe37e0feaae84`（Web 6 / PR #35），工作区干净。单模型，无子代理或并行目录，未改既有业务模块。
 - 实现固定主机、9 个精确 POST API、单一 Pages Origin、合法 OPTIONS 204、受限头部/体积/超时、无 Secret/敏感日志的独立 Worker，并将离线测试和 dry-run 纳入现有只读 PR gate。CloudBase 鉴权照原请求转发，无管理身份、数据库迁移或安全设置变更。
@@ -45,10 +47,10 @@
 | P2-04 | 已合并/已发布/匿名复核通过；实机未验 | P2 | anniversary/period专用webServer丢env | 共用服务器环境；local/cloud明确；默认专用命令可用 |
 | P2-05 | 本地实现及影响集通过；待本批PR/发布/实机 | P2 | collectPlan默认shell2 tag | 按目标公开基线；草稿不算；无基线fail closed/全量；formal不缩小 |
 | P2-06 | 待实施 | P2 | public/review187文件约50.8MB、Vite复制 | 先SHA/哈希/稳定链接归档，再减少制品；保留静态相对索引 |
-| P2-07 | 待实施 | P2 | 不可达Doodle/artwork、Java模板、App键盘分支 | 引用/资源核查；真实测试不删；Keyboard单独平台验收 |
+| P2-07 | 本地已完成清理与卸载（`a6b0aed`）；待 PR/实机键盘验收 | P2 | 不可达Doodle/artwork、Java模板、App键盘分支 | 引用/资源核查；真实测试不删；Keyboard单独平台验收 |
 | P2-08 | 待实施 | P2 | lock CLI→rimraf→glob→minimatch历史公告 | 重查权威公告；兼容上游升级；安装/Capacitor/原生工具验证；不force fix |
 | P3-01 | 待实施 | P3 | package0.2.1、APK0.2.3/3、网页/外壳UI | Android0.2.3(构建3)·内容修订N；来源可查；协议/标签/历史字段不改 |
-| P3-02 | 待实施 | P3 | README无账号/旧dist、period纯本地说明 | 当前运行准确；历史标适用SHA/版本；一份当前操作入口 |
+| P3-02 | 本地已完成文档统一与归档；待 PR | P3 | README无账号/旧dist、period纯本地说明 | 当前运行准确；历史标适用SHA/版本；一份当前操作入口 |
 
 ## 验证、回退与授权
 - 只验证本次影响范围；核心按涉及风险覆盖多标签/双设备、权限、离线、幂等、冲突、未知字段和原子性。迁移/重大架构及 APK 按 AGENTS 和现有测试策略执行，不默认全量回归。

@@ -1,6 +1,20 @@
 # 当前开发检查点
 
-## 2026-11-30 Cozy Days 2.0 UI 重构第 3 批（生理期与纪念日页重构）
+## 2026-11-30 历史包袱清理（Batch A + Batch B）与基线核对
+- **远端 `origin/main` 已合并基线**：`1d81f55`（已含 PR #35 `e69c779`、PR #36 `87b3d2c`、PR #37 `1d81f55`）。注：代码已合并进 `main`，**不代表**生产 SQL 迁移已执行、CloudBase 代理已接入客户端或完成真实账号验收，也不代表实机验收已完成（当前 `src/data/cloudbase.ts` 仍直连 CloudBase 网关）。
+- **Batch A（本地 `main` 提交 `a6b0aed`，未推送）**：
+  - 删除 `src/features/anniversary/AnniversaryDoodle.tsx`、`artwork.ts`、`src/assets/placeholders/*`、`ExampleUnitTest.java`、`ExampleInstrumentedTest.java`；移除 `cloudbase.ts` 未使用导出 `cloudEnabled`、`anniversary/model.ts` 未使用常量 `icons`（保留 `Anniversary.icon` 字段）及 `App.tsx` 不可达的 `@capacitor/keyboard` 分支；卸载 `@capacitor/keyboard` 并执行 `cap sync android`；同步更新 `docs/anniversary.md`。
+  - 修复 `src/native/keyboard.ts` 弹窗高度收缩晚一帧落位时 `revealFocusedField()` 不再触发的时序竞态（增加 `ResizeObserver`，键盘收起时解绑），并修复 `tests-android/interaction.spec.ts` 两处仍点击已移除首页快捷按钮的旧入口。
+  - 验证：`npm run build`、`build:pages`、`build:android`、`android:sync` 全通过；`test:ci:policy` 21/21 通过；`smoke` 2/2、`anniversary` + `anniversary-assets` 7/7、`tests-android/web-update.spec.ts` 12/12、`tests-android/interaction.spec.ts --repeat-each=3` 连续 3 轮均 `ok`（Windows 沙箱 `webServer` teardown 仍需手动结束）。未构建 APK，未推送远端或创建 PR。
+- **Batch B（本批文档与根目录归档，本地 `main` 提交待推送）**：
+  - 将根目录 `AGENT_ROUTING.md`、`GOAL.md`、`GOAL-V021.md` 归档至 `docs/archive/` 并加历史标注；为 `docs/android-capacitor-experiment.md` 补齐历史实验提示；统一 `README.md`、`src/features/period/README.md`、`docs/development-workflow.md`、`public/review/index.html`、本交接及 `ISSUE_LEDGER.md` 中的状态漂移。
+- **下一步**：按需将本地 `main` 上的 Batch A + Batch B 推送一次性 PR 分支走 `verify` 门禁；后续专项（P2-06 `public/review/` 归档瘦身、shell2/历史工作流退役、生产 SQL 与代理真实验收）另批推进。
+
+---
+
+以下保留此前批次的历史检查点供追溯；当前状态以上方 2026-11-30 记录及 Git 为准。
+
+## 2026-11-30 Cozy Days 2.0 UI 重构第 3 批（生理期与纪念日页重构，已于 PR #37 `1d81f55` 合并）
 - **实施范围**：
   - 生理期页重构（`CycleSummary.tsx`、`PeriodCalendar.tsx`、`PeriodArt.tsx`、`period.css`）：`CycleOverview` 补齐下次预测倒计时、周期进度条与开始/预计日期；`PeriodCalendar` 收进纸面卡片，实现连续经期/易孕期胶囊区间与 `data-diary` 伪元素日记圆点（保持格内仅 `<span>` 与 `32px` 触控标注）；`PeriodArt` 将 9 种心情统一为柔和线条 SVG 图标；`period.css` 为经期开关加入 `translateX` 丝滑过渡动画，保持选择按钮 `44px` 最小触控高度。
   - 纪念日页重构（`AnniversaryPage.tsx`、`anniversary.css`）：移除三道杠折叠菜单，将「全部 / 即将到来 / 累计中 / 已过去」筛选胶囊直接外露至搜索栏下方；新建/编辑表单补齐「主题票根色」（恋爱/生日/生活/成长）选择，列表与票根同步呈现主题色标；精选卡升级为暖桃藕粉渐变双线边框票券风格。

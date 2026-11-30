@@ -1,3 +1,5 @@
+> **历史归档（已结束）**：本文件为 2026-10 v0.2.0 整合阶段目标（对应 PR #12 `6a36762`），不再作为当前开发约束。当前开发规则见 [AGENTS.md](../../AGENTS.md)，进度见 [AGENT_HANDOFF.md](../architecture/AGENT_HANDOFF.md)。
+
 # GOAL｜Cozy Days 下一整合版本自主交付
 
 ## 最终目标（不可擅自扩张）

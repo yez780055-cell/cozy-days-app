@@ -5,19 +5,21 @@
 .swipe-rail { position: absolute; inset: 0; display: flex; align-items: stretch; color: var(--on-primary); pointer-events: none; }
 .swipe-rail--complete { background: var(--success); opacity: var(--complete-reveal,0); justify-content: flex-start; }
 .swipe-rail--delete { background: var(--danger); opacity: var(--delete-reveal,0); justify-content: flex-end; }
+.swipe-rail--complete .swipe-action svg { transform: scale(calc(0.84 + var(--complete-reveal, 0) * 0.16)); }
+.swipe-rail--delete .swipe-action svg { transform: scale(calc(0.84 + var(--delete-reveal, 0) * 0.16)); }
 .swipe-action { pointer-events: auto; width: 80px; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border: 0; color: inherit; background: transparent; font-size: 11px; touch-action: manipulation; padding: 8px; }
 .swipe-action:disabled { opacity: 1; pointer-events: none; }
 .undo-stack { z-index:var(--layer-notice);flex:none;display:flex;flex-direction:column;gap:4px;max-height:min(28%, 164px);padding:4px 16px 8px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin; }
 .undo-stack:empty { display:none; }
-.undo-toast { position:relative;flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 14px;min-height:var(--touch);background:var(--brand);border-radius:var(--control-radius);color:var(--on-primary);font-size:13px;overflow:hidden;animation:toast-enter 300ms ease-out; }
+.undo-toast { position:relative;flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 14px;min-height:var(--touch);background:var(--brand);border-radius:var(--control-radius);color:var(--on-primary);font-size:13px;overflow:hidden;animation:toast-enter var(--motion-view) var(--ease-standard); }
 .undo-toast > span { min-width:0; }
 .undo-toast small { display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
 .undo-toast button { border:0;background:transparent;min-height:var(--touch);min-width:var(--touch);padding:0 4px;color:inherit;text-decoration:underline; }
 .undo-toast button:focus-visible { outline-color:var(--on-primary);outline-offset:-4px; }
-.undo-toast--leaving { animation: toast-exit 300ms ease-out forwards; pointer-events: none; }
+.undo-toast--leaving { animation: toast-exit var(--motion-modal-exit) var(--ease-exit) forwards; pointer-events: none; }
 .undo-progress { position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--brand-pressed); }
 .undo-progress i { display:block;height:100%;background:var(--accent);transform-origin:left;animation:undo-countdown 10s linear forwards; }
 @keyframes undo-countdown { from {transform: scaleX(1);} to {transform: scaleX(0);} }
-@keyframes toast-enter { from {transform: translateY(14px);opacity: 0;} to {transform: translateY(0);opacity: 1;} }
-@keyframes toast-exit { from {transform: translateY(0);opacity: 1;} to {transform: translateY(14px);opacity: 0;} }
+@keyframes toast-enter { from {transform: translate3d(0,12px,0) scale(.97);opacity: 0;} to {transform: translate3d(0,0,0) scale(1);opacity: 1;} }
+@keyframes toast-exit { from {transform: translate3d(0,0,0) scale(1);opacity: 1;} to {transform: translate3d(0,10px,0) scale(.97);opacity: 0;} }
 @media (prefers-reduced-motion: reduce) { .undo-progress i { animation: none; } }

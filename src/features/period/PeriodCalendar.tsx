@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '../../components/Button';
 import { shiftDate } from '../todo/dates';
@@ -20,18 +21,23 @@ export function PeriodCalendar({ month, selected, today, data, onMonth, onSelect
   minDate?: string; maxDate?: string; month: string; selected: string; today: string;
   data: PeriodData; onMonth: (value: string) => void; onSelect: (value: string) => void;
 }) {
+  const [monthDir, setMonthDir] = useState<'' | 'tab-left' | 'tab-right'>('');
   const unavailable = (date: string) => (!!minDate && date < minDate) || (!!maxDate && date > maxDate);
+  const stepMonth = (delta: number) => {
+    setMonthDir(delta > 0 ? 'tab-right' : 'tab-left');
+    onMonth(shiftMonth(month, delta));
+  };
   return <section className="period-calendar" aria-label="生理期日历">
     <header className="period-section-heading">
       <h2>{Number(month.slice(0, 4))} 年 {Number(month.slice(5))} 月</h2>
       <div>
-        <button type="button" className="icon-button" aria-label="上个月" onClick={() => onMonth(shiftMonth(month, -1))}><ChevronLeft size={20} /></button>
-        <button type="button" className="icon-button" aria-label="下个月" onClick={() => onMonth(shiftMonth(month, 1))}><ChevronRight size={20} /></button>
-        <Button variant="ghost" className="period-today" disabled={unavailable(today)} onClick={() => onSelect(today)}>今天</Button>
+        <button type="button" className="icon-button" aria-label="上个月" onClick={() => stepMonth(-1)}><ChevronLeft size={20} /></button>
+        <button type="button" className="icon-button" aria-label="下个月" onClick={() => stepMonth(1)}><ChevronRight size={20} /></button>
+        <Button variant="ghost" className="period-today" disabled={unavailable(today)} onClick={() => { setMonthDir(''); onSelect(today); }}>今天</Button>
       </div>
     </header>
     <div className="period-weekdays" aria-hidden="true">{'日一二三四五六'.split('').map(d => <span key={d}>{d}</span>)}</div>
-    <div className="period-grid">{monthGrid(month).map(date => {
+    <div key={month} className={`period-grid${monthDir ? ` view-stage--${monthDir}` : ''}`}>{monthGrid(month).map(date => {
       const status = dateStatus(date, data, today);
       const daily = data.days[date];
       const hasLog = Boolean(daily && (daily.flow || daily.mood || daily.symptoms.length > 0));

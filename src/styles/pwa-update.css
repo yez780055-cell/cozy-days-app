@@ -11,6 +11,7 @@
   padding: 16px;
   background: var(--backdrop);
   backdrop-filter: blur(2px);
+  animation: cozy-view-fade var(--motion-modal) var(--ease-standard);
 }
 .pwa-update {
   width: min(90%, 360px);
@@ -23,6 +24,7 @@
   background: var(--surface);
   box-shadow: var(--shadow);
   text-align: center;
+  animation: cozy-pop-in var(--motion-modal) var(--ease-standard);
 }
 .pwa-update .pwa-update-cat {
   width: 78px;

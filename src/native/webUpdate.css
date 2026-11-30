@@ -16,6 +16,7 @@
   background: var(--backdrop);
   backdrop-filter: blur(2px);
   pointer-events: auto;
+  animation: cozy-view-fade var(--motion-modal) var(--ease-standard);
 }
 .android-update-prompt {
   width: min(100%, 360px);
@@ -28,6 +29,7 @@
   background: var(--surface);
   box-shadow: var(--shadow);
   pointer-events: auto;
+  animation: cozy-pop-in var(--motion-modal) var(--ease-standard);
 }
 .android-update-prompt--available { border-color: #dfcfb6; }
 .android-update-prompt--installed { border-color: #cfe0d1; }
@@ -150,7 +152,7 @@
   overflow: hidden;
 }
 .android-update-download progress::-webkit-progress-bar { background: var(--subtle); }
-.android-update-download progress::-webkit-progress-value { background: var(--brand); border-radius: 999px; }
+.android-update-download progress::-webkit-progress-value { background: var(--brand); border-radius: 999px; transition: width var(--motion-view) var(--ease-standard); }
 .android-update-download progress::-moz-progress-bar { background: var(--brand); border-radius: 999px; }
 .android-update-wait {
   width: 52px;

@@ -62,7 +62,11 @@
   border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
 }
 .settings-row > span { flex: 1; min-width: 0; }
-.settings-row svg { flex: none; color: #6d6053; }
+.settings-row svg { flex: none; color: #6d6053; transition: transform var(--motion-micro) var(--ease-standard); }
+.settings-row:active:not(:disabled) { transform: scale(0.988); }
+@media (hover: hover) {
+  .settings-row:hover svg:last-child { transform: translateX(2px); }
+}
 .settings-row small, .settings-intro, .font-preview-card > span, .font-option small { color: var(--muted); font-size: 13px; font-weight: 400; }
 .settings-row small { max-width: 9em; text-align: right; }
 .settings-status-pill {
@@ -87,6 +91,7 @@
   min-height: 59px;
   padding: 8px 0;
   cursor: pointer;
+  transition: color var(--motion-micro) var(--ease-standard);
 }
 .font-option + .font-option { border-top: 1px solid var(--line); }
 .font-option strong, .font-option small { display: block; }
@@ -101,9 +106,9 @@
   color: var(--notice);
   font-size: 13px;
 }
-.settings-notice { margin: 10px 0; }
+.settings-notice { margin: 10px 0; animation: cozy-reveal-down var(--motion-list) var(--ease-standard); }
 .settings-notice > p { margin: 0 0 8px; }
-.settings-notice--error { background: var(--blush); color: var(--danger); }
+.settings-notice--error { background: var(--blush); color: var(--danger); animation: cozy-error-enter var(--motion-list) var(--ease-standard); }
 .settings-notice--warning { background: var(--subtle); color: var(--warning); }
 .android-update-card { padding: 14px; }
 .android-update-card-head {
@@ -160,7 +165,7 @@
 }
 .settings-advanced-toggle svg {
   flex: none;
-  transition: transform var(--motion-press) var(--ease);
+  transition: transform var(--motion-check) var(--ease-standard);
 }
 .settings-advanced-toggle svg.is-open {
   transform: rotate(180deg);
@@ -170,6 +175,7 @@
   grid-template-columns: repeat(auto-fit, minmax(126px, 1fr));
   gap: 8px;
   margin-top: 10px;
+  animation: cozy-reveal-down var(--motion-list) var(--ease-standard);
 }
 .settings-advanced-grid .button {
   min-width: 0;
@@ -221,4 +227,5 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  animation: cozy-reveal-up var(--motion-view) var(--ease-standard);
 }

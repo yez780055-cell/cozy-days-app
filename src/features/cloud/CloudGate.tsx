@@ -59,6 +59,7 @@ function message(error: unknown) {
 
 export function CloudGate({ children }: { children: ReactNode }) {
   const [page, setPage] = useState<Page>('loading');
+  const [stepDir, setStepDir] = useState<'' | 'forward' | 'backward'>('');
   const entrySurface = useRef<HTMLElement>(null);
   const [email, setEmail] = useState('');
   const [signinMode, setSigninMode] = useState<'code' | 'password'>('code');
@@ -411,6 +412,7 @@ export function CloudGate({ children }: { children: ReactNode }) {
   function choose(next: 'signin' | 'signup' | 'welcome') {
     resetVerification();
     setPassword('');
+    setStepDir(next === 'welcome' ? 'backward' : 'forward');
     setPage(next);
   }
 
@@ -577,7 +579,8 @@ export function CloudGate({ children }: { children: ReactNode }) {
     <div className="cloud-gate-content">
       <Asset name="cat" className="cloud-gate-art"/>
       <h1>小饱日常</h1>
-      {(page === 'loading' || page === 'exiting') && <p role="status">{page === 'loading' ? '正在打开双人空间…' : '正在退出…'}</p>}
+      {(page === 'loading' || page === 'exiting') && <p className="loading-message" role="status">{page === 'loading' ? '正在打开双人空间…' : '正在退出…'}</p>}
+      <div key={page} className={stepDir ? `view-stage--${stepDir}` : undefined}>
       {page === 'welcome' && <div className="cloud-entry">
         <h2>欢迎来到双人空间</h2>
         <p>第一次使用？请准备你的邮箱和一次性邀请码。</p>
@@ -660,6 +663,7 @@ export function CloudGate({ children }: { children: ReactNode }) {
         <Button type="submit" disabled={busy}>重试连接</Button>
         <Button variant="ghost" onClick={signOut} disabled={busy}>退出登录</Button>
       </form>}
+      </div>
       {error && <p className="error-message" role="alert">{error}</p>}
     </div>
   </main></div>;

@@ -34,6 +34,10 @@
   background: linear-gradient(135deg, #f6e8ec, #f4e2d6); color: #5e3f4e; text-align: left;
   box-shadow: 0 1px 3px color-mix(in srgb, var(--overlay) 5%, transparent);
 }
+.ann-featured:active:not(:disabled) { transform: scale(0.988); }
+@media (hover: hover) {
+  .ann-featured:hover { box-shadow: 0 4px 14px color-mix(in srgb, var(--overlay) 9%, transparent); }
+}
 .ann-featured::after { position: absolute; inset: 6px; border: 1px solid color-mix(in srgb, var(--surface) 60%, transparent); border-radius: 18px; content: ""; pointer-events: none; }
 .ann-featured-copy { min-width: 0; }
 .ann-featured--photo { grid-template-columns: minmax(0, 1fr) 32%; gap: 14px; }
@@ -51,7 +55,7 @@
 .ann-content { margin-top: 17px; }
 .ann-list-heading { min-height: 32px; margin-bottom: 8px; }
 .ann-list-heading h2 { margin: 0; font-size: 18px; line-height: 26px; }
-.ann-list-heading > span { font: italic 19px var(--number-font-family); color: var(--muted); }
+.ann-list-heading > span { font: italic 19px var(--number-font-family); color: var(--muted); font-variant-numeric: tabular-nums; }
 .ann-tools { margin-bottom: 8px; }
 .ann-filter-pills {
   display: flex;
@@ -90,12 +94,13 @@
   border-radius: var(--control-radius);
   color: var(--muted);
   background: var(--surface);
+  transition: border-color var(--motion-micro) var(--ease-standard), box-shadow var(--motion-micro) var(--ease-standard);
 }
 .ann-search svg { flex: none; }
 .ann-search input { width: 100%; min-width: 0; min-height: 44px; padding: 6px 8px; border: 0; background: transparent; color: var(--ink); }
 .ann-search:focus-within { outline: 3px solid var(--focus); outline-offset: 1px; }
 .ann-search input:focus-visible { outline: none; }
-.ann-filter-clear { margin-bottom: 8px; }
+.ann-filter-clear { margin-bottom: 8px; animation: cozy-pop-in var(--motion-micro) var(--ease-standard); }
 .ann-card-main {
   display: grid;
   grid-template-columns: 54px minmax(0, 1fr) auto;
@@ -109,6 +114,10 @@
   background: transparent;
   text-align: left;
 }
+.ann-card-main:active:not(:disabled) { transform: scale(0.988); }
+@media (hover: hover) {
+  .ann-grid .ann-card-main:hover { border-color: color-mix(in srgb, var(--brand) 32%, var(--line)); box-shadow: 0 3px 10px color-mix(in srgb, var(--overlay) 6%, transparent); }
+}
 .ann-ticket {
   display: grid;
   align-content: center;
@@ -120,7 +129,7 @@
   text-align: center;
 }
 .ann-ticket > span { font: bold 11px var(--number-font-family); letter-spacing: .09em; }
-.ann-ticket > b { font: 24px/1 var(--number-font-family); }
+.ann-ticket > b { font: 24px/1 var(--number-font-family); font-variant-numeric: tabular-nums; }
 .ann-ticket--birthday { background: #f8e6c8; color: #80502d; }
 .ann-ticket--yearly { background: var(--ann-bg); color: var(--ann-ink); }
 .ann-ticket--growth { background: var(--sage-bg); color: var(--sage-ink); }
@@ -191,7 +200,7 @@
 .ann-numbers > div { flex: 1; min-width: 0; }
 .ann-numbers dt { color: var(--muted); font-size: 13px; }
 .ann-numbers dd { margin: 0; }
-.ann-numbers strong { font: 42px/1.15 var(--number-font-family); color: var(--ann-text); }
+.ann-numbers strong { font: 42px/1.15 var(--number-font-family); color: var(--ann-text); font-variant-numeric: tabular-nums; }
 .ann-detail-note { white-space: pre-wrap; font-size: 15px; }
 .ann-detail-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .button.ann-destructive-link { color: var(--danger); }
@@ -255,10 +264,12 @@
 
 .ann-edit-row { display: flex; min-height: 48px; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 14px; font-size: 14px; }
 .ann-date-trigger { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: 40px; padding: 0; border: 0; background: transparent; color: var(--ink); font-size: 13px; }
+.ann-date-trigger > span { display: inline-block; transition: transform var(--motion-check) var(--ease-standard); }
+.ann-date-trigger[aria-expanded="true"] > span { transform: rotate(90deg); }
 .ann-segment { display: flex; padding: 3px; border-radius: 13px; background: #f5ecdf; border: 1px solid #e9dbc9; }
 .ann-segment button { flex: 1; min-width: 65px; min-height: 34px; padding: 4px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 13px; }
 .ann-segment button[aria-pressed=true] { background: #ecd2b2; color: #60452f; box-shadow: 0 1px 3px #8a624715; }
-.ann-date-picker { padding: 12px; border: 1px solid var(--line); border-radius: 20px; background: #fffaf2; }
+.ann-date-picker { padding: 12px; border: 1px solid var(--line); border-radius: 20px; background: #fffaf2; animation: cozy-reveal-down var(--motion-list) var(--ease-standard); }
 .ann-date-picker header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .ann-date-picker header button { min-height: 36px; padding: 5px 12px; border: 0; border-radius: 12px; }
 .ann-picker-cancel { background: transparent; color: var(--muted); }
@@ -267,8 +278,8 @@
 .ann-wheels::before { position: absolute; inset: 80px 0; height: 40px; border-radius: 14px; background: #f1e5d5; content: ''; pointer-events: none; }
 .ann-wheel { position: relative; height: 200px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); }
 .ann-wheel::-webkit-scrollbar { display: none; }
-.ann-wheel [role=option] { height: 40px; display: flex; justify-content: center; align-items: center; color: #a79a8d; font-size: 15px; cursor: pointer; }
-.ann-wheel [aria-selected=true] { color: #594332; font-size: 18px; font-weight: 650; }
+.ann-wheel [role=option] { height: 40px; display: flex; justify-content: center; align-items: center; color: #a79a8d; font-size: 16px; cursor: pointer; transform: scale(0.94); opacity: 0.78; transition: color var(--motion-micro) var(--ease-standard), transform var(--motion-micro) var(--ease-standard), opacity var(--motion-micro) var(--ease-standard); }
+.ann-wheel [aria-selected=true] { color: #594332; font-weight: 650; transform: scale(1.12); opacity: 1; }
 .ann-picker-hint { text-align: center; color: var(--muted); font-size: 11px; margin: 8px 0 0; }
 .ann-advanced { color: var(--muted); font-size: 12px; }
 .ann-advanced summary { cursor: pointer; padding: 8px 0; }

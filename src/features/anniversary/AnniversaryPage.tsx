@@ -10,6 +10,7 @@ import { PhotoEditor } from './PhotoEditor';
 import { AnniversaryArt } from './AnniversaryArt';
 import { useAndroidBack } from '../../native/back';
 import { getPageSession, setPageSession } from '../../app/pageSession';
+import { captureRects, playFlip } from '../../styles/motion';
 import './anniversary.css';
 const filters = ['全部', '即将到来', '累计中', '已过去'] as const;
 const themes = ['恋爱', '生日', '生活', '成长'] as const;
@@ -114,9 +115,12 @@ export default function AnniversaryPage({initialAdd=false}:{initialAdd?:boolean}
   const [query, setQuery] = useState(() => savedSession?.query ?? '');
   const [grid, setGrid] = useState(() => savedSession?.grid ?? false);
   const pageScroll = useRef<HTMLElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const flipRects = useRef<Map<Element, DOMRect>>(new Map());
   const libraryScroll = useRef(0);
   const [editor, setEditor] = useState<Anniversary | null>(() => initialAdd ? newAnniversary(dateKey()) : null);
   const [detailId, setDetailId] = useState<number>();
+  const [detailDir, setDetailDir] = useState<'' | 'forward' | 'backward'>('');
   const [photoOpen, setPhotoOpen] = useState(false);
   const [editorDirty, setEditorDirty] = useState(false);
   const [deleting, setDeleting] = useState<Anniversary | null>(null);
@@ -126,13 +130,23 @@ export default function AnniversaryPage({initialAdd=false}:{initialAdd?:boolean}
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [saveStatus, setSaveStatus] = useState('');
-  useAndroidBack('page', detailId !== undefined, () => setDetailId(undefined));
+  const closeDetail = () => {
+    setDetailDir('backward');
+    setDetailId(undefined);
+  };
+  useAndroidBack('page', detailId !== undefined, closeDetail);
   useEffect(() => {
     setPageSession('anniversary', { filter, query, grid });
   }, [filter, query, grid]);
   useLayoutEffect(() => {
     if (pageScroll.current) pageScroll.current.scrollTop = detailId === undefined ? libraryScroll.current : 0;
   }, [detailId]);
+  useLayoutEffect(() => {
+    if (flipRects.current.size > 0) {
+      playFlip(flipRects.current);
+      flipRects.current = new Map();
+    }
+  }, [grid]);
   useEffect(() => {
     let mounted = true;
     const read = () => {
@@ -197,7 +211,14 @@ export default function AnniversaryPage({initialAdd=false}:{initialAdd?:boolean}
   function openDetail(row: Anniversary) {
     libraryScroll.current = pageScroll.current?.scrollTop ?? 0;
     setError('');
+    setDetailDir('forward');
     setDetailId(row.id);
+  }
+  function toggleGrid() {
+    if (listRef.current) {
+      flipRects.current = captureRects(listRef.current.querySelectorAll('.ann-card'));
+    }
+    setGrid(value => !value);
   }
   const sorted = rows.map(row => ({ row, status: timing(row, today) })).sort((a, b) => {
     const group = listOrder[a.status.kind] - listOrder[b.status.kind];
@@ -220,9 +241,9 @@ export default function AnniversaryPage({initialAdd=false}:{initialAdd?:boolean}
     <Button variant="soft" disabled={refreshing || busy} onClick={() => void refresh()}>{refreshing ? '正在读取…' : '重新读取收藏'}</Button>
   </div>;
   return <>
-    {detail && detailTiming ? <section ref={pageScroll} className="ann-page ann-detail" aria-label="纪念日详情">
+    {detail && detailTiming ? <section key={`detail-${detail.id}`} ref={pageScroll} className={`ann-page ann-detail${detailDir ? ` view-stage--${detailDir}` : ''}`} aria-label="纪念日详情">
       <header className="ann-detail-header">
-        <button type="button" className="icon-button" aria-label="返回纪念日列表" onClick={() => setDetailId(undefined)}><ArrowLeft size={20}/></button>
+        <button type="button" className="icon-button" aria-label="返回纪念日列表" onClick={closeDetail}><ArrowLeft size={20}/></button>
         <button type="button" className="icon-button" aria-label="编辑纪念日" onClick={() => {
           setError(''); setEditor({ ...detail, timingMode: resolvedTimingMode(detail) });
         }}><Pencil size={20}/></button>
@@ -252,7 +273,7 @@ export default function AnniversaryPage({initialAdd=false}:{initialAdd?:boolean}
         <Button variant="soft" onClick={() => {setError('');setPhotoOpen(true);}}><Camera size={18}/> {detail.backgroundImage ? '更换或调整背景' : '添加背景图片'}</Button>
         <Button variant="ghost" className="ann-destructive-link" onClick={() => {setError('');setDeleting(detail);}}><Trash2 size={17}/>删除纪念日</Button>
       </div>
-    </section> : <section ref={pageScroll} className="ann-page ann-library" aria-label="纪念日收藏">
+    </section> : <section key="library" ref={pageScroll} className={`ann-page ann-library${detailDir ? ` view-stage--${detailDir}` : ''}`} aria-label="纪念日收藏">
       <header className="ann-bar">
         <div className="ann-title"><p>我们的收藏</p><h1>纪念日</h1></div>
         <Button className="ann-add-btn" aria-label="新增纪念日" disabled={!loaded} onClick={create}><Plus size={18} strokeWidth={2}/>新增</Button>
@@ -277,14 +298,14 @@ export default function AnniversaryPage({initialAdd=false}:{initialAdd?:boolean}
         {(rows.length > 0 || search || filter !== '全部') && <>
           <div className="ann-tools">
             <label className="ann-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label="搜索纪念日" placeholder="搜索纪念日或主题…" value={query} onChange={event => setQuery(event.target.value)}/></label>
-            <button type="button" className="icon-button" aria-label="网格视图" aria-pressed={grid} onClick={() => setGrid(!grid)}>{grid ? <List size={20}/> : <LayoutGrid size={20}/>}</button>
+            <button type="button" className="icon-button" aria-label="网格视图" aria-pressed={grid} onClick={toggleGrid}>{grid ? <List size={20}/> : <LayoutGrid size={20}/>}</button>
           </div>
           <div className="ann-filter-pills" role="group" aria-label="纪念日筛选">
             {filters.map(name => <button type="button" key={name} aria-pressed={filter === name} onClick={() => setFilter(name)}>{name}</button>)}
           </div>
           {filter !== '全部' && <Button variant="soft" className="ann-filter-clear" aria-label={`清除筛选：${filter}`} onClick={() => setFilter('全部')}>{filter} ×</Button>}
         </>}
-        <div className={`ann-list${grid ? ' ann-grid' : ''}`} aria-live="polite">
+        <div ref={listRef} className={`ann-list${grid ? ' ann-grid' : ''}`} aria-live="polite">
           {!loaded && !error && <p className="ann-empty">正在读取纪念日…</p>}
           {loaded && !visible.length && (search || filter !== '全部') && <div className="ann-empty">
             <p>没有符合条件的纪念日</p>

@@ -1,5 +1,17 @@
 # 当前开发检查点
 
+## 2026-11-30 Cozy Days 2.0 UI 重构第 1 批（视觉基座 + 更新 UI + 设置页）
+- **实施范围**：
+  - 暖纸轻手账视觉基座（`tokens.css`、`global.css`）：收敛暖纸底色 `#faf4e8`、细点阵纹理、杏棕主色 `#7d4b2d`、鼠尾草绿成功态与语义色板；`fontRegistry.ts` 修复系统默认字体保留宋体大标题（`DEFAULT_HEADING_FONT_STACK`）。
+  - 壳层与首页（`App.tsx`、`HomePage.tsx`、`home.css`）：进入设置页时隐藏底部 `.bottom-nav` 并调整 `.restore-reload` 位置；首页右上角设置按钮增加待更新提示小红点。
+  - 更新 UI（`AndroidWebUpdate.tsx`、`webUpdate.css`、`PwaUpdate.tsx`、`pwa-update.css`）：升级 Android 外壳 3 非阻塞顶部轻卡（增量徽标、版本与体积信息、更新成功与 15 秒启动失败自动回滚安心提示）、紧凑居中毛玻璃进度弹窗，以及 PWA 网页版新版提示弹窗；保留既有 `inert`、返回键拦截、无障碍属性及原文案契约。
+  - 设置页与邀请码（`SettingsHeader.tsx`、`SettingsPage.tsx`、`settings.css`、`CloudGate.tsx`、`cloud.css`）：返回按钮统一左置；合并为「偏好与记录」「双人空间与数据 / 数据」「应用与更新」分组，收折「高级维护（本地导包 / 重置内置）」；字体页增加大标题与正文双行预览；邀请码支持等宽明文核对与显隐切换。
+- **验证结果**：
+  - `VITE_CLOUDBASE_ENABLED=false` 下 `build`、`build:pages`、`build:android` 通过；`VITE_CLOUDBASE_ENABLED=true` 下 `build`、`build:android` 通过。
+  - `playwright.pwa-update.config.ts`：3/3 通过并正常退出。
+  - 以下使用 Playwright `webServer` 的套件在当前 Windows 沙箱中全部输出 `ok`/`skipped`（无失败结果），但测试结束后的 `webServer` teardown 阶段挂起未自动退出：`apricot-foundation` 5、`categories-time` 7、`font-switcher` 4、`home-ux` 4、`startup-readiness` 13（共 33 项 `ok`）；`playwright.android.config.ts` 17 项 `ok`；`playwright.smoke.config.ts` 2 项 `ok`；`playwright.cloudbase.config.ts` 5 项 `ok`、3 项 Android 跳过；`playwright.cloudbase.android.config.ts --grep "unified Android"` 3 项 `ok`；`period` / `period-ux` / `period-recovery` 共 38 项 `ok`。未构建 APK，未推送远端或创建 PR。
+- **下一步**：第 2 批（首页与待办页重构）。
+
 ## 2026-11-26 第三批恢复保护补充
 - 在 `dfe24d2` 上补充版本 2 业务备份：保留版本 1 读取，导出账号数据库的同步记录、冲突、cursor 和分类协调快照，以及已保存的恢复归档；无损 JSON 校验失败时拒绝导出。旧客户端会明确拒绝版本 2，不能假定它能读取新备份。
 - 导入保留不可自动重放的恢复材料；同账号同空间只在目标不存在时补回隔离/冲突和分类快照，不覆盖目标内容，不导入活动 cursor 或重放旧 outbox。旧版单条隔离导出没有账号来源，可单独导入为无来源归档并再次导出。导入若会更改尚未同步的目标记录则事务拒绝；云数据库原子提交，本地双库沿用恢复日志。跨账号/本地数据库仅保留来源材料，不能自动将其变为活动队列。

@@ -1,9 +1,11 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { BookImage, ChevronRight, Droplet, Plus, SlidersHorizontal } from 'lucide-react';
 import { Asset } from '../../components/Asset';
 import { Button } from '../../components/Button';
 import { anniversaryRepository, todoRepository, type Todo } from '../../data/database';
 import { cloudChanged } from '../../data/cloudTypes';
+import { useWebUpdate } from '../../native/webUpdate';
+import { getUpdateState, subscribeToUpdate } from '../../pwa';
 import { nextImportantDate, type Anniversary } from '../anniversary/model';
 import { todayKey, weekday } from '../todo/dates';
 import './home.css';
@@ -16,6 +18,11 @@ export function HomePage({onNavigate,onSettings,startup,onInitialReady}:{onNavig
   const [loaded,setLoaded]=useState(false);
   const [error,setError]=useState(false);
   const [today,setToday]=useState(todayKey);
+  const webUpdate = useWebUpdate();
+  const pwaState = useSyncExternalStore(subscribeToUpdate, getUpdateState);
+  const hasPendingUpdate = import.meta.env.MODE === 'android'
+    ? Boolean(webUpdate.release) || webUpdate.status === 'available'
+    : pwaState === 'available' || pwaState === 'error';
   useEffect(()=>{
     let alive=true;
     let sequence=0;
@@ -47,7 +54,10 @@ export function HomePage({onNavigate,onSettings,startup,onInitialReady}:{onNavig
   return <section className="home-page" aria-label="首页">
     <header className="home-header">
       <span className="home-brand">Cozy Days</span>
-      <button type="button" className="home-settings icon-button" aria-label="打开应用设置" onClick={onSettings}><SlidersHorizontal size={20}/></button>
+      <button type="button" className="home-settings icon-button" aria-label="打开应用设置" onClick={onSettings}>
+        <SlidersHorizontal size={20}/>
+        {hasPendingUpdate && <span className="home-settings-badge" aria-hidden="true"/>}
+      </button>
     </header>
     <div className="home-scene">
       <div className="home-scene-copy">

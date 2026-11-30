@@ -5,10 +5,21 @@
   overscroll-behavior: contain;
   scrollbar-width: thin;
   padding: 20px var(--page-gutter) 28px;
-  background: var(--canvas);
+  background: transparent;
 }
 .home-header, .home-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .home-header { margin-bottom: 16px; }
+.home-settings { position: relative; }
+.home-settings-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--badge-dot);
+  box-shadow: 0 0 0 2px var(--canvas);
+}
 .home-brand { color: var(--brand); font: italic 600 27px/1.2 var(--number-font-family); }
 .home-brand::after {
   content: "";

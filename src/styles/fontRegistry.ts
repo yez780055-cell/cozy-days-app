@@ -16,6 +16,7 @@ export type FontOption = {
 
 export const FONT_PREFERENCE_KEY = 'cozy-days.font-family';
 export const DEFAULT_FONT_ID: FontId = 'system';
+export const DEFAULT_HEADING_FONT_STACK = '"Songti SC", "Noto Serif CJK SC", "SimSun", Georgia, serif';
 export const fontRegistry: FontOption[] = [
   { id: 'yozai', name: '悠哉字体', family: 'Yozai', familyStack: '"Yozai", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif', description: '轻松柔和的手写感', faces: [{ url: yozaiRegular, weight: '400' }, { url: yozaiMedium, weight: '500' }] },
   { id: 'xiaolai', name: '小赖字体', family: 'Xiaolai', familyStack: '"Xiaolai", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif', description: '自然亲切的手写风格，简体中文比例版', faces: [{ url: xiaolaiRegular, weight: '400' }] },
@@ -37,7 +38,10 @@ export function getStoredFontId(): FontId | undefined {
 }
 export function applyFontStack(id: FontId) {
   document.documentElement.style.setProperty('--app-font-family', getFontOption(id).familyStack);
-  document.documentElement.style.setProperty('--heading-font-family', 'var(--app-font-family)');
+  document.documentElement.style.setProperty(
+    '--heading-font-family',
+    id === 'system' ? DEFAULT_HEADING_FONT_STACK : 'var(--app-font-family)',
+  );
 }
 export function loadFont(id: FontId): Promise<void> {
   const option = getFontOption(id);

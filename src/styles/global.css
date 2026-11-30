@@ -10,7 +10,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 button:disabled { opacity: .42; }
 .app-shell { display: flex; justify-content: center; min-height: 100dvh; background: var(--subtle); }
 .phone { position: relative; width: min(100%, 460px); height: 100dvh; min-width: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--canvas); isolation: isolate; container: phone / inline-size; }
-.app-content { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.app-content { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; background-color: var(--canvas); background-image: var(--paper-dot); background-size: 16px 16px; }
 @container phone (max-width: 370px) { .app-content { --page-gutter: 16px; } }
 @media (min-width: 701px) {
   .app-shell--device-preview { align-items: center; }
@@ -47,7 +47,8 @@ button:disabled { opacity: .42; }
 .bottom-nav button { flex:1;min-width:0;min-height:var(--touch);display:grid;place-content:center;justify-items:center;gap:2px;padding:0 4px;font-size:12px;color:var(--muted);border:0;background:transparent;user-select:none;-webkit-touch-callout:none; }
 .bottom-nav button > span { display:grid;place-items:center; }
 .bottom-nav button[aria-current="page"] { color:var(--brand);font-weight:700; }
-.bottom-nav button[aria-current="page"] > span { width:44px;height:25px;background:var(--selection);border-radius:var(--control-radius); }
+.bottom-nav button[aria-current="page"] > span { width:44px;height:25px;background:var(--selection);border-radius:12px; }
+.phone--no-nav .restore-reload { bottom: calc(16px + var(--safe-bottom)); }
 .modal-backdrop { position:absolute;inset:0;z-index:var(--layer-sheet);display:flex;align-items:flex-end;justify-content:center;background:var(--backdrop); }
 .modal-backdrop--confirm { align-items:center;z-index:var(--layer-confirm); }
 .modal { width:min(100%, 460px);max-height:85%;overflow:auto;overscroll-behavior:contain;border-radius:var(--sheet-radius) var(--sheet-radius) 0 0;background:var(--surface);padding:20px 20px max(20px, var(--safe-bottom));box-shadow:var(--shadow);color:var(--ink);overflow-wrap:anywhere; }

@@ -56,6 +56,8 @@ test('history edit checks overlap, deletion preserves diary and fallback setting
   await expect(page.getByRole('dialog').getByRole('button',{name:'修改 2026-10-01'})).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button',{name:/设定周期长度：32 天/})).toBeVisible();
+  await page.getByRole('button', { name: '返回设置', exact: true }).click();
+  await page.getByRole('button', { name: '返回上一页', exact: true }).click();
   await openPeriod(page);
   await selectCalendarDate(page.locator('.period-calendar'),'2026-10-02');
   await expect(page.getByRole('button',{name:'平静',exact:true})).toHaveAttribute('aria-pressed','true');

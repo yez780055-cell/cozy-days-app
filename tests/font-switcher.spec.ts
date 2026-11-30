@@ -10,6 +10,7 @@ test('the default system stack loads without a font download', async ({ page }) 
   page.on('request', request => requested.push(request.url()));
   await page.goto('/');
   await expect(page.locator('html')).toHaveCSS('font-family', /PingFang SC/);
+  await expect(page.locator('html')).toHaveCSS('--heading-font-family', /Songti SC|serif/i);
   await openAppearance(page);
   await expect(page.getByRole('radio', { name: '选择系统默认字体' })).toBeChecked();
   expect(await page.evaluate(() => localStorage.getItem('cozy-days.font-family'))).toBeNull();
@@ -39,6 +40,11 @@ test('font switching loads before applying and persists through reload', async (
   await expect(page.locator('html')).toHaveCSS('--app-font-family', /Xiaolai/);
   await openAppearance(page);
   await expect(page.getByRole('radio', { name: '选择小赖字体' })).toBeChecked();
+  await expect(page.locator('html')).toHaveCSS('--heading-font-family', /Xiaolai|app-font-family/);
+  const system = page.getByRole('radio', { name: '选择系统默认字体' });
+  await system.click();
+  await expect(system).toBeChecked();
+  await expect(page.locator('html')).toHaveCSS('--heading-font-family', /Songti SC|serif/i);
 });
 
 test('font load failure preserves the previous selection and allows retry', async ({ page }) => {

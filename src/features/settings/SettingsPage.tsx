@@ -5,7 +5,7 @@ import { Button } from '../../components/Button';
 import { CycleInfoPage } from '../period/CycleInfoPage';
 import { BackupPage } from './BackupPage';
 import { SettingsHeader } from './SettingsHeader';
-import { fontRegistry, getFontOption, type FontId } from '../../styles/fontRegistry';
+import { DEFAULT_HEADING_FONT_STACK, fontRegistry, getFontOption, type FontId } from '../../styles/fontRegistry';
 import { AndroidWebUpdate } from '../../native/AndroidWebUpdate';
 
 export function SettingsPage({ fontId, pendingFontId, failedFontId, onSelect, onBack }: {
@@ -24,7 +24,10 @@ export function SettingsPage({ fontId, pendingFontId, failedFontId, onSelect, on
     <SettingsHeader title="外观与字体" onBack={returnToSettings}/>
     <section className="font-preview-card settings-group" aria-label="当前字体预览">
       <span>实时预览 · {selected.name}</span>
-      <p data-testid="font-preview" style={{fontFamily:selected.familyStack}}>字体预览 Cozy Days 123</p>
+      <div className="font-preview-heading" style={{ fontFamily: selected.id === 'system' ? DEFAULT_HEADING_FONT_STACK : selected.familyStack }}>
+        早安，小饱 · Cozy Days
+      </div>
+      <p data-testid="font-preview" style={{ fontFamily: selected.familyStack }}>字体预览 Cozy Days 123</p>
     </section>
     <h2 className="settings-section-title">选择字体</h2>
     <div className="settings-group font-options" role="radiogroup" aria-label="全应用字体" aria-busy={pendingFontId !== null}>
@@ -42,27 +45,46 @@ export function SettingsPage({ fontId, pendingFontId, failedFontId, onSelect, on
     </div>}
   </section>;
 
-  const groups = [
-    ...(account ? [{ id:'cloud', heading:'双人空间', label:'账号与同步', Icon:Cloud,
-      value:account.status.conflicts.length ? `${account.status.conflicts.length} 条冲突` :
-        account.status.pending ? `${account.status.pending} 条待同步` : account.status.phase === 'offline' ? '离线' : '已绑定',
-    } as const] : []),
-    { id:'appearance', heading:'外观', label:'外观与字体', value:selected.name, Icon:Type },
-    { id:'cycle', heading:'记录', label:'周期信息', Icon:CalendarDays },
-    { id:'backup', heading:'数据', label:'数据备份与恢复', Icon:DatabaseBackup },
-  ] as const;
+  const cloudStatus = account
+    ? account.status.conflicts.length
+      ? { text: `${account.status.conflicts.length} 条冲突`, tone: 'danger' as const }
+      : account.status.pending
+        ? { text: `${account.status.pending} 条待同步`, tone: 'warning' as const }
+        : account.status.phase === 'offline'
+          ? { text: '离线', tone: 'muted' as const }
+          : { text: '已绑定', tone: 'sage' as const }
+    : undefined;
+
   return <section className="settings-page" aria-label="应用设置">
     <SettingsHeader title="设置" eyebrow="小饱日常" backLabel="返回上一页" onBack={onBack}/>
-    {groups.map(({id, heading, label, Icon, ...item}) => <section key={id} aria-labelledby={`settings-${id}`}>
-      <h2 id={`settings-${id}`} className="settings-section-title">{heading}</h2>
+    <section aria-labelledby="settings-preferences">
+      <h2 id="settings-preferences" className="settings-section-title">偏好与记录</h2>
       <div className="settings-group">
-        <button type="button" className="settings-row" onClick={() => setSection(id)}>
-          <Icon size={20} aria-hidden="true"/><span>{label}</span>
-          {'value' in item && <small>{item.value}</small>}
+        <button type="button" className="settings-row" onClick={() => setSection('appearance')}>
+          <Type size={20} aria-hidden="true"/><span>外观与字体</span>
+          <small>{selected.name}</small>
+          <ChevronRight size={18} aria-hidden="true"/>
+        </button>
+        <button type="button" className="settings-row" onClick={() => setSection('cycle')}>
+          <CalendarDays size={20} aria-hidden="true"/><span>周期信息</span>
           <ChevronRight size={18} aria-hidden="true"/>
         </button>
       </div>
-    </section>)}
+    </section>
+    <section aria-labelledby="settings-space-data">
+      <h2 id="settings-space-data" className="settings-section-title">{account ? '双人空间与数据' : '数据'}</h2>
+      <div className="settings-group">
+        {account && cloudStatus && <button type="button" className="settings-row" onClick={() => setSection('cloud')}>
+          <Cloud size={20} aria-hidden="true"/><span>账号与同步</span>
+          <small className={`settings-status-pill settings-status-pill--${cloudStatus.tone}`}>{cloudStatus.text}</small>
+          <ChevronRight size={18} aria-hidden="true"/>
+        </button>}
+        <button type="button" className="settings-row" onClick={() => setSection('backup')}>
+          <DatabaseBackup size={20} aria-hidden="true"/><span>数据备份与恢复</span>
+          <ChevronRight size={18} aria-hidden="true"/>
+        </button>
+      </div>
+    </section>
     {import.meta.env.MODE === 'android' && <AndroidWebUpdate/>}
     <p className="settings-intro">{account ? '断网时可继续记录，联网后自动同步。' : '记录保存在本机。换设备前请导出备份。'}</p>
   </section>;

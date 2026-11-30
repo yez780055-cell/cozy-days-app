@@ -23,7 +23,8 @@ test('raw editor and settings drafts survive navigation and refresh; failed save
  await recordClosedPeriod(page,'2026-10-02','2026-10-05');
  await openPeriodEditor(page,'2026-10-02');
  await page.getByLabel('开始日期',{exact:true}).fill('2026-10-01');
- await page.getByRole('navigation').getByRole('button',{name:'待办',exact:true}).evaluate(el=>(el as HTMLButtonElement).click());
+ await page.getByRole('button',{name:'返回设置',exact:true}).evaluate(el=>(el as HTMLButtonElement).click());
+ await page.getByRole('button',{name:'返回上一页',exact:true}).click();
  await openPeriodEditor(page,'2026-10-02');
  await expect(page.getByLabel('开始日期',{exact:true})).toHaveValue('2026-10-01');
  await page.reload();await openPeriodEditor(page,'2026-10-02');
@@ -87,6 +88,8 @@ test('360x480 settings and editor actions remain reachable',async({page})=>{
  await page.screenshot({path:'artifacts/integration/m2/period-360x480-settings.png'});
  await page.keyboard.press('Escape');
  await expect(page.getByRole('dialog')).toHaveCount(0);
+ await page.getByRole('button',{name:'返回设置',exact:true}).click();
+ await page.getByRole('button',{name:'返回上一页',exact:true}).click();
  await open(page);
  await page.locator('.period-calendar').getByRole('button',{name:/^2026-11-05/}).click();
  await page.getByRole('switch',{name:'经期中'}).click();

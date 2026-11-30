@@ -55,6 +55,7 @@ export function CloudGate({ children }: { children: ReactNode }) {
   const [verification, setVerification] = useState('');
   const [code, setCode] = useState('');
   const [invite, setInvite] = useState('');
+  const [showInvite, setShowInvite] = useState(true);
   const [error, setError] = useState('');
   const [errorCode, setErrorCode] = useState('');
   const [emailVerified, setEmailVerified] = useState(false);
@@ -201,9 +202,17 @@ export function CloudGate({ children }: { children: ReactNode }) {
 
   const registering = page === 'signup';
   const signedUp = registering && emailVerified;
-  const inviteField = <label>邀请码<input type="password" autoComplete="off" required
-    minLength={32} maxLength={32} pattern="[0-9A-Fa-f]{32}" value={invite} disabled={busy}
-    onChange={event => setInvite(event.currentTarget.value)}/></label>;
+  const inviteField = <div className="cloud-invite-field">
+    <div className="cloud-invite-label">
+      <label htmlFor="cloud-invite">邀请码</label>
+      <button type="button" className="cloud-invite-toggle" onClick={() => setShowInvite(show => !show)}>
+        {showInvite ? '隐藏' : '显示'}
+      </button>
+    </div>
+    <input id="cloud-invite" className="cloud-invite-input" type={showInvite ? 'text' : 'password'}
+      autoComplete="off" required minLength={32} maxLength={32} pattern="[0-9A-Fa-f]{32}"
+      value={invite} disabled={busy} onChange={event => setInvite(event.currentTarget.value)}/>
+  </div>;
 
   if (!window.isSecureContext) return <div className="app-shell"><section className="phone cloud-gate">
     <h1>小饱日常</h1><p role="alert">双人空间需要安全连接。请使用 HTTPS 版本或 Android 应用打开。</p>

@@ -26,13 +26,14 @@ for(const [width,height] of [[360,740],[393,852],[430,932]]) test('首页导航 
  await expect(page.getByText('已完成 0 / 1 件')).toBeVisible();
  await expect(page.getByRole('progressbar',{name:'今日待办进度'})).toHaveAttribute('max','1');
  await page.getByRole('button',{name:'打开应用设置'}).click();
- for (const group of ['外观','记录','数据']) await expect(page.getByRole('region',{name:group,exact:true})).toBeVisible();
+ for (const group of ['偏好与记录','数据']) await expect(page.getByRole('region',{name:group,exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:/数据备份与恢复/})).toBeVisible();
- await expect(nav.getByRole('button',{name:'首页'})).toHaveAttribute('aria-current','page');
+ await expect(nav).toHaveCount(0);
  await page.getByRole('button',{name:'周期信息',exact:true}).click();
  await expect(page.getByRole('heading',{name:'周期信息'})).toBeVisible();
  await page.getByRole('button',{name:'返回设置',exact:true}).click();
  await page.getByRole('button',{name:'返回上一页',exact:true}).click();
+ await expect(nav).toBeVisible();
  await page.getByRole('button',{name:'记录生理期',exact:true}).click();
  await expect(page.locator('.period-calendar')).toBeVisible();
  await expect(page.locator('.period-header')).toHaveCount(0);

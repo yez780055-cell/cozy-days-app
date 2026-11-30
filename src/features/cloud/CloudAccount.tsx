@@ -1,5 +1,6 @@
-import { createContext, useContext, useState, type FormEvent } from 'react';
+import { createContext, useContext, useState } from 'react';
 import { Button } from '../../components/Button';
+import { Modal } from '../../components/Modal';
 import { resolveSyncConflict } from '../../data/cloudStore';
 import type { SyncStatus } from '../../data/cloudSync';
 import type { CloudScope, SyncConflict } from '../../data/cloudTypes';
@@ -26,17 +27,19 @@ export function CloudAccount({ onBack }: { onBack: () => void }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
   const [confirmExit, setConfirmExit] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<{ conflict: SyncConflict; reapply: boolean } | null>(null);
   if (!account) return null;
   const { status, email, scope, signOut, retry } = account;
-  async function resolve(event: FormEvent<HTMLFormElement>, conflict: SyncConflict) {
-    event.preventDefault();
-    const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
-    const reapply = submitter?.value === 'reapply';
-    if (reapply && !window.confirm('将此副本作为新的更改保存并同步？')) return;
+  async function executeResolve(conflict: SyncConflict, reapply: boolean) {
     setBusy(conflict.operation); setError('');
-    try { await resolveSyncConflict(conflict.operation, reapply); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : '暂时无法处理冲突，请重试。'); }
-    finally { setBusy(''); }
+    try {
+      await resolveSyncConflict(conflict.operation, reapply);
+      setConfirmAction(null);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : '暂时无法处理冲突，请重试。');
+    } finally {
+      setBusy('');
+    }
   }
   return <section className="settings-page" aria-label="账号与同步">
     <SettingsHeader title="账号与同步" onBack={onBack}/>
@@ -50,7 +53,7 @@ export function CloudAccount({ onBack }: { onBack: () => void }) {
     {status.conflicts.length > 0 && <section>
       <h2 className="settings-section-title">同步冲突</h2>
       <p className="settings-intro">当前页面显示云端已保存的版本。你的修改副本仍保存在这台设备。</p>
-      {status.conflicts.map(conflict => <form key={conflict.operation} className="settings-group cloud-panel" onSubmit={event => void resolve(event, conflict)}>
+      {status.conflicts.map(conflict => <div key={conflict.operation} className="settings-group cloud-panel">
         <strong>{recordLabels[conflict.kind]}</strong>
         <p>{conflictLabels[conflict.reason]} {new Date(conflict.at).toLocaleString()}</p>
         <details><summary>比较两个版本</summary>
@@ -60,13 +63,30 @@ export function CloudAccount({ onBack }: { onBack: () => void }) {
         <div className="cloud-actions">
           {conflict.reason === 'calendar' ? <Button type="button" variant="soft" onClick={() => downloadConflict(conflict)}>导出隔离记录</Button> : <>
           <Button type="button" variant="soft" onClick={() => downloadConflict(conflict)}>导出冲突副本</Button>
-          <Button type="submit" disabled={!!busy} variant="soft">保留云端版本</Button>
-          {conflict.reason === 'version' && <Button type="submit" value="reapply" disabled={!!busy}>重新应用我的修改</Button>}
+          <Button type="button" disabled={!!busy} variant="soft" onClick={() => { setError(''); setConfirmAction({ conflict, reapply: false }); }}>保留云端版本</Button>
+          {conflict.reason === 'version' && <Button type="button" disabled={!!busy} onClick={() => { setError(''); setConfirmAction({ conflict, reapply: true }); }}>重新应用我的修改</Button>}
           </>}
         </div>
-      </form>)}
+      </div>)}
     </section>}
-    {error && <p className="error-message" role="alert">{error}</p>}
+    {confirmAction && <Modal
+      title={confirmAction.reapply ? '重新应用我的修改？' : '放弃这份本机修改？'}
+      layout="confirm"
+      canClose={() => !busy}
+      onClose={() => setConfirmAction(null)}
+    >
+      <p>{confirmAction.reapply
+        ? '将把这条本机修改副本作为新的更改保存并同步到云端。'
+        : '将保留云端当前版本，并移除这条未同步的本机修改副本。如需留档，可先取消并导出冲突副本。'}</p>
+      {error && <p className="error-message" role="alert">{error}</p>}
+      <div className="confirm-actions">
+        <Button variant="soft" data-autofocus disabled={!!busy} onClick={() => setConfirmAction(null)}>取消</Button>
+        <Button variant={confirmAction.reapply ? 'primary' : 'danger'} disabled={!!busy} onClick={() => void executeResolve(confirmAction.conflict, confirmAction.reapply)}>
+          {confirmAction.reapply ? '确认重新应用' : '确认放弃修改'}
+        </Button>
+      </div>
+    </Modal>}
+    {error && !confirmAction && <p className="error-message" role="alert">{error}</p>}
     {confirmExit ? <div className="settings-group cloud-panel">
       <p>退出后需重新验证邮箱。待同步记录会留在这台设备，重新登录同一账号后继续同步。</p>
       <div className="cloud-actions"><Button variant="soft" onClick={() => setConfirmExit(false)}>取消</Button>

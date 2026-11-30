@@ -27,9 +27,9 @@ const statusText = {
 };
 
 const activeCaption = {
-  downloading: '文件级增量传输 · 无需重新安装 APK',
-  verifying: 'SHA256withRSA 证书验签中',
-  installing: '新版本自带 15 秒启动保护与自动回滚',
+  downloading: '仅下载改动文件，无需重新安装应用',
+  verifying: '正在检查更新文件是否完整安全',
+  installing: '启动异常时会自动恢复之前可用的版本',
 };
 
 const size = (bytes: number) => bytes < 1024 * 1024
@@ -107,10 +107,10 @@ export function AndroidWebUpdatePrompt() {
             <p className="android-update-caption">{activeCaption[status]}</p>
           )}
           {status === 'installed' && version && (
-            <p className="android-update-note">当前网页版本 {version.web} · 已通过启动握手检查</p>
+            <p className="android-update-note">当前网页版本 {version.web} · 已准备就绪</p>
           )}
           {status === 'rolledBack' && version && (
-            <p className="android-update-note">当前网页版本 {version.web} · 本机与双人数据完好无损。</p>
+            <p className="android-update-note">当前网页版本 {version.web} · 已恢复之前可用的版本。</p>
           )}
         </div>
       </div>
@@ -166,7 +166,7 @@ export function AndroidWebUpdate() {
           aria-expanded={advancedOpen}
           onClick={() => setAdvancedOpen(open => !open)}
         >
-          <span>高级维护（本地导包 / 重置内置）</span>
+          <span>更新遇到问题？（本地导包 / 恢复内置）</span>
           <ChevronDown size={16} aria-hidden="true" className={advancedOpen ? 'is-open' : ''}/>
         </button>
         {advancedOpen && <div className="settings-advanced-grid">

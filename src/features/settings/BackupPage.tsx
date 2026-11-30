@@ -96,7 +96,7 @@ export function BackupPage({ onBack }: { onBack: () => void }) {
   }
 
   return <section className="settings-page backup-page" aria-label="数据备份与恢复">
-    <SettingsHeader title="数据备份与恢复" disabled={busy} onBack={finished ? () => location.reload() : onBack} onAndroidBack={onBack}/>
+    <SettingsHeader title="数据备份与恢复" disabled={busy} onBack={finished ? () => location.reload() : onBack}/>
     <p className="settings-intro">备份包含已保存的记录和本机同步恢复材料。JSON 只在本机处理，请妥善保管文件。包含恢复材料的备份需要新版应用读取。</p>
     {busy && <p className="settings-notice" role="status">正在处理本地数据…</p>}
     {message && <p className="settings-notice" role="status">{message}</p>}
@@ -117,7 +117,7 @@ export function BackupPage({ onBack }: { onBack: () => void }) {
         <label className="backup-file"><FileUp size={16}/>选择备份文件
           <input type="file" accept=".json,application/json" disabled={busy || !supported} onChange={selectFile}/>
         </label>
-        {!supported && <p>请在 HTTPS 或 localhost 页面使用支持 Web Locks 的浏览器恢复数据。</p>}
+        {!supported && <p>当前浏览器环境暂不支持直接导入备份，请使用正式网页或 Android 应用打开后再试。</p>}
         {evidence && <div className="backup-review">
           <h2>确认保存隔离记录</h2>
           <p className="backup-filename">{evidence.name}</p>

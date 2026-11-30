@@ -3,7 +3,7 @@ import { Check, ChevronRight, Plus, SlidersHorizontal, Star } from 'lucide-react
 import { Asset } from '../../components/Asset';
 import { Button } from '../../components/Button';
 import { DEFAULT_CATEGORY, canonicalTime } from '../../data/categories';
-import { anniversaryRepository, todoBaseline, todoRepository, type Todo } from '../../data/database';
+import { anniversaryRepository, TodoConflictError, todoBaseline, todoRepository, type Todo } from '../../data/database';
 import { cloudChanged } from '../../data/cloudTypes';
 import { useWebUpdate } from '../../native/webUpdate';
 import { getUpdateState, subscribeToUpdate } from '../../pwa';
@@ -41,8 +41,13 @@ export function HomePage({ onNavigate, onSettings, startup, onInitialReady }: {
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [quickAddText, setQuickAddText] = useState('');
   const [quickAddError, setQuickAddError] = useState('');
+  const [quickAddBusy, setQuickAddBusy] = useState(false);
+  const [todoActionError, setTodoActionError] = useState('');
+  const [retrying, setRetrying] = useState(false);
   const [busyTodoIds, setBusyTodoIds] = useState<number[]>([]);
   const quickInputRef = useRef<HTMLInputElement>(null);
+  const quickAddInFlight = useRef(false);
+  const reloadRef = useRef<(() => void) | null>(null);
 
   const webUpdate = useWebUpdate();
   const pwaState = useSyncExternalStore(subscribeToUpdate, getUpdateState);
@@ -63,6 +68,7 @@ export function HomePage({ onNavigate, onSettings, startup, onInitialReady }: {
     let sequence = 0;
     const read = (initial?: HomeStartup) => {
       const attempt = ++sequence;
+      if (!initial) setRetrying(true);
       void refreshAll(initial).then(({ tasks, dates, period }) => {
         if (alive && attempt === sequence) {
           setTodos(tasks);
@@ -70,11 +76,15 @@ export function HomePage({ onNavigate, onSettings, startup, onInitialReady }: {
           setPeriodData(period);
           setLoaded(true);
           setError(false);
+          setTodoActionError('');
         }
       }).catch(() => {
         if (alive && attempt === sequence) setError(true);
+      }).finally(() => {
+        if (alive && attempt === sequence) setRetrying(false);
       });
     };
+    reloadRef.current = () => read();
     read(startup);
     const refresh = () => setToday(todayKey());
     const timer = window.setInterval(refresh, 30000);
@@ -102,34 +112,61 @@ export function HomePage({ onNavigate, onSettings, startup, onInitialReady }: {
   async function handleQuickAdd(event: FormEvent) {
     event.preventDefault();
     const text = quickAddText.trim();
-    if (!text) return;
+    if (!text || quickAddInFlight.current) return;
+    quickAddInFlight.current = true;
+    setQuickAddBusy(true);
     setQuickAddError('');
+    setTodoActionError('');
+    const draft: Todo = {
+      text,
+      date: today,
+      completed: false,
+      createdAt: Date.now(),
+      favorite: false,
+      categoryId: DEFAULT_CATEGORY,
+    };
+    let id: number;
     try {
-      await todoRepository.add({
-        text,
-        date: today,
-        completed: false,
-        createdAt: Date.now(),
-        favorite: false,
-        categoryId: DEFAULT_CATEGORY,
-      });
+      id = await todoRepository.add(draft);
+    } catch {
+      setQuickAddError('保存失败，请重试。');
+      quickAddInFlight.current = false;
+      setQuickAddBusy(false);
+      return;
+    }
+    setTodos(current => [...current, { ...draft, id }]);
+    setQuickAddText('');
+    setQuickAddOpen(false);
+    try {
       const updated = await todoRepository.all();
       setTodos(updated);
-      setQuickAddText('');
-      setQuickAddOpen(false);
     } catch {
-      setQuickAddError('保存失败，请重试');
+      setTodoActionError('已添加待办，但列表暂时无法刷新，无需重复添加。');
+    } finally {
+      quickAddInFlight.current = false;
+      setQuickAddBusy(false);
     }
   }
 
   async function toggleTodo(todo: Todo) {
     if (todo.id === undefined || busyTodoIds.includes(todo.id)) return;
     const id = todo.id;
+    const nextCompleted = !todo.completed;
     setBusyTodoIds(prev => [...prev, id]);
+    setTodoActionError('');
     try {
-      await todoRepository.update(id, { completed: !todo.completed }, todoBaseline(todo));
+      await todoRepository.update(id, { completed: nextCompleted }, todoBaseline(todo));
+    } catch (reason) {
+      setTodoActionError(reason instanceof TodoConflictError ? reason.message : '操作没有保存成功，请重试。');
+      setBusyTodoIds(prev => prev.filter(item => item !== id));
+      return;
+    }
+    setTodos(current => current.map(item => item.id === id ? { ...item, completed: nextCompleted } : item));
+    try {
       const updated = await todoRepository.all();
       setTodos(updated);
+    } catch {
+      setTodoActionError('状态已保存，但列表暂时无法刷新。');
     } finally {
       setBusyTodoIds(prev => prev.filter(item => item !== id));
     }
@@ -198,15 +235,18 @@ export function HomePage({ onNavigate, onSettings, startup, onInitialReady }: {
 
     {quickAddOpen && (
       <form className="home-quickadd-form" onSubmit={event => void handleQuickAdd(event)}>
-        <input ref={quickInputRef} type="text" value={quickAddText}
+        <input ref={quickInputRef} type="text" value={quickAddText} disabled={quickAddBusy}
           onChange={event => setQuickAddText(event.target.value)}
           placeholder="写一件今天想做的小事…" aria-label="快速待办内容" />
-        <Button type="submit" disabled={!quickAddText.trim()}>添加</Button>
+        <Button type="submit" disabled={!quickAddText.trim() || quickAddBusy}>{quickAddBusy ? '正在添加…' : '添加'}</Button>
       </form>
     )}
     {quickAddError && <p className="error-message" role="alert">{quickAddError}</p>}
 
-    {error ? <p className="error-message" role="alert">数据读取失败，请重新进入首页重试。</p> : !loaded ? <p className="home-empty" role="status">正在读取…</p> : <>
+    {error ? <div className="home-error-box" role="alert">
+      <p className="error-message">暂时无法读取本机记录，请重试。</p>
+      <Button variant="soft" disabled={retrying} onClick={() => reloadRef.current?.()}>{retrying ? '正在读取…' : '重新读取'}</Button>
+    </div> : !loaded ? <p className="home-empty" role="status">正在读取…</p> : <>
       <section className="home-todo-card" aria-labelledby="home-today">
         <div className="home-section-heading">
           <div className="home-todo-title">
@@ -215,13 +255,20 @@ export function HomePage({ onNavigate, onSettings, startup, onInitialReady }: {
           </div>
           <Button variant="ghost" onClick={() => onNavigate('todo')}>全部清单 <ChevronRight size={16} /></Button>
         </div>
+        {todoActionError && <div className="home-todo-alert" role="alert">
+          <p className="error-message">{todoActionError}</p>
+          <Button variant="soft" disabled={retrying} onClick={() => reloadRef.current?.()}>刷新列表</Button>
+        </div>}
         {tasks.length > 0 ? <>
           <progress className="home-todo-progress" aria-label="今日待办进度" value={done} max={tasks.length} />
           <div className="home-todo-list">
             {tasks.map(todo => {
               const time = canonicalTime(todo.time);
+              const isBusy = todo.id !== undefined && busyTodoIds.includes(todo.id);
               return <button key={todo.id} type="button"
                 className={`home-todo-row${todo.completed ? ' is-done' : ''}`}
+                disabled={isBusy}
+                aria-busy={isBusy || undefined}
                 aria-label={`${todo.completed ? '标记未完成' : '标记完成'}：${todo.text}`}
                 onClick={() => void toggleTodo(todo)}>
                 <span className="home-todo-check" aria-hidden="true">{todo.completed && <Check size={13} strokeWidth={2.5} />}</span>

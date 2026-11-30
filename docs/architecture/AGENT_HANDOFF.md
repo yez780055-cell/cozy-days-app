@@ -1,5 +1,19 @@
 # 当前开发检查点
 
+## 2026-11-30 UX P0 体验收口批次（本地 `main` 已提交，待推 PR）
+- **远端 `origin/main` 已合并基线**：`61bcf62`（PR #39 已合并）。
+- **本批实施范围（P0 · 不动数据/同步协议）**：
+  - 首页提交语义与原位重试（`HomePage.tsx`、`home.css`）：快速添加补齐同步防重入锁与提交态，拆离 `todoRepository.add()` 写入与 `all()` 刷新失败避免诱导重复添加；首页勾选待办补齐 `catch` 失败提示与 `aria-busy`/禁用态；首屏读取失败提供原位「重新读取」按钮。
+  - 关闭与危险操作防护（`CategoryManager.tsx`、`PeriodForms.tsx`、`CycleInfoPage.tsx`、`CloudAccount.tsx`）：分类管理、生理期历史编辑与周期设置接入 `Modal` `dirty` 未保存关闭确认（`PeriodEditor` 统一走 `closeEditor` 返回历史列表）；云端冲突页移除原生 `window.confirm`，为「保留云端版本（放弃本机修改）」与「重新应用我的修改」统一补齐 `Modal` 二次确认。
+  - 空态、文案与无障碍收口（`AnniversaryPage.tsx`、`TodoPage.tsx`、`SettingsPage.tsx`、`PeriodForms.tsx`、`AndroidWebUpdate.tsx`、`BackupPage.tsx`、`PwaUpdate.tsx`）：纪念日空库收起无用搜索/筛选栏、筛选为空提供一键清除、日期滚轮展开时明确提示不再静默禁用保存、非输入类报错不误导修改输入；待办分类筛选为空说明原因并给「查看全部分类」；设置页 `cloudStatus` 优先透出 `error` 同步失败态；周期设置将预测公式折叠进 `<details>`；Android 更新主文案去除 `SHA256withRSA` / 启动握手等术语并收紧回滚承诺；备份页统一页内返回与 Android 返回键并通俗化环境提示；`PwaUpdate` 补齐焦点进入、Tab 陷阱、Escape 关闭、`.app-shell` `inert` 与关闭后焦点恢复。
+  - 测试适配（`tests/categories-time.spec.ts`、`tests/cloudbase.spec.ts`、`tests-android/interaction.spec.ts`、`tests-android/web-update.spec.ts`）：同步覆盖新增的分类未保存确认、冲突放弃二次确认、空库搜索入口前置数据与更新帮助文案。
+- **验证结果**：
+  - `tsc -b` + `build`（cloud/local）、`build:pages`（cloud/local）、`build:android`（cloud/local）全部通过。
+  - Playwright 影响集：`playwright.pwa-update.config.ts` 3/3 通过并正常退出；`playwright.cloudbase.config.ts` 5/5 通过（3 项 Android 专用预期跳过）；`playwright.android.config.ts` 17/17 通过（`interaction` 5/5 + `web-update` 12/12）；Web 核心影响集 `anniversary-list` (4)、`anniversary-timing-list` (3)、`anniversary-visual` (3)、`categories-time` (7)、`data-safety` (6)、`home-ux` (4)、`period-ux` (6)、`period` (4)、`todo` (9) 共 46/46 项均获 `ok`（注：Windows 沙箱 `webServer` teardown 仍需手动终止）。未构建 APK，未推送远端或创建 PR。
+- **下一步**：可将本批 P0 提交推一次性 PR 分支走 `verify` 门禁合并，或继续推进 UX P1（应用级跨页 Undo、页面上下文恢复、统一 `saveJsonFile`、只读冲突/备份业务差异预览等）。
+
+---
+
 ## 2026-11-30 专项推进（P2-06 归档瘦身 + 历史工作流退役 + 专项 3 前置核查）
 - **远端 `origin/main` 已合并基线**：`fbf9be4`（PR #38 已合并并发布 `android-web-shell-3-web-9`）。注：生产 SQL 迁移、CloudBase 代理接入客户端与真实账号验收、实机验收仍待完成。
 - **Batch 1（P2-06，本地 `main` 提交 `0d46195`，未推送）**：

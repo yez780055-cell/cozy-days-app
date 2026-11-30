@@ -211,7 +211,10 @@ export function TodoView({ store, initialDialog, initialAll=false }: { store: To
             {pending.length > 0 ? <div className="task-list">{pending.map(renderRow)}</div>
               : <div className="todo-empty-card">
                   <Asset name="cat" className="todo-empty-cats" />
-                  <p className="todo-empty">{view === 'all' ? '还没有未完成的待办' : '这一天还没有未完成的小事，慢慢休息吧'}</p>
+                  <p className="todo-empty">{categoryId !== 'all'
+                    ? `「${categoryNames.get(categoryId) ?? '当前'}」分类${view === 'all' ? '还没有未完成的待办' : '这一天没有未完成的小事'}`
+                    : view === 'all' ? '还没有未完成的待办' : '这一天还没有未完成的小事，慢慢休息吧'}</p>
+                  {categoryId !== 'all' && <Button variant="soft" onClick={() => setCategoryId('all')}>查看全部分类</Button>}
                 </div>}
             {completed.length > 0 && <div className="completed-section">
               <button type="button" className="completed-heading" aria-expanded={completedOpen} onClick={() => setCompletedOpen(!completedOpen)}>

@@ -25,7 +25,9 @@ export function CategoryManager({categories,onSave,onRemove,onClose}:{
     }catch(error){setError(error instanceof Error?error.message:'请检查分类名称。');}
     finally{setBusy(false);}
   }
-  return <Modal title={deleting ? '删除分类？' : '管理分类'} layout={deleting ? 'confirm' : 'sheet'} canClose={() => !busy}
+  const editingOriginal = editing ? (categories.find(c => c.id === editing)?.name ?? '') : '';
+  const dirty = !deleting && (editing ? name.trim() !== editingOriginal : name.trim().length > 0);
+  return <Modal title={deleting ? '删除分类？' : '管理分类'} layout={deleting ? 'confirm' : 'sheet'} dirty={dirty} canClose={() => !busy}
     onAndroidBack={() => { if (deleting || !editing) return false; cancelEdit(); return true; }}
     onClose={() => deleting ? setDeleting(undefined) : onClose()}>
     {deleting ? <section className="category-delete">

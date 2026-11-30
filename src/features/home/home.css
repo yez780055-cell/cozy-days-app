@@ -353,6 +353,15 @@
   white-space: nowrap;
 }
 .home-ann-days b { font: 700 26px/1 var(--number-font-family); }
+.home-error-box, .home-todo-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.home-error-box .error-message, .home-todo-alert .error-message { margin: 0; }
+.home-todo-row[aria-busy="true"] { opacity: 0.65; }
 
 @container phone (max-width: 370px) {
   .home-scene { min-height: 195px; }

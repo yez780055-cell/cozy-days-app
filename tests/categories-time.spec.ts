@@ -34,7 +34,10 @@ test('默认分类与自定义分类新增/改名/筛选持久化，拒绝重名
   await manager(page);await page.getByRole('button',{name:'修改分类：灵感',exact:true}).click();await page.getByRole('textbox',{name:'分类名称'}).fill('创意');await page.getByRole('button',{name:'保存分类',exact:true}).click();
   await expect(page.getByRole('button',{name:'修改分类：创意',exact:true})).toBeVisible();
   await page.getByRole('textbox',{name:'分类名称'}).fill('工作');await page.getByRole('button',{name:'添加分类',exact:true}).click();await expect(page.getByRole('alert')).toContainText('已经有这个分类');
-  await expect(page.getByRole('button',{name:'删除分类：工作',exact:true})).toHaveCount(1);await close(page);
+  await expect(page.getByRole('button',{name:'删除分类：工作',exact:true})).toHaveCount(1);
+  await page.getByRole('button',{name:'关闭弹窗',exact:true}).click();
+  await page.getByRole('button',{name:'放弃修改',exact:true}).click();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
   await expect(page.getByRole('button',{name:'分类：创意',exact:true})).toHaveAttribute('aria-pressed','true');
   await page.reload();await openTodos(page);await page.getByRole('button',{name:'分类：创意',exact:true}).click();await expect(card(page,'记下一个想法')).toBeVisible();
   expect((await read(page)).todos.find(t=>t.id===before.id)).toEqual(before);

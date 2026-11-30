@@ -1,36 +1,28 @@
-import { Capacitor, registerPlugin } from '@capacitor/core';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Download, FileUp } from 'lucide-react';
 import { Button } from '../../components/Button';
 import { SettingsHeader } from './SettingsHeader';
 import { exportBackup, exportPreviousBackup, importRecoveryEvidence, restoreBackup } from '../../data/backup';
+import { previewBackupImpact, type BackupImpactPreview } from '../../data/businessDiff';
+import { saveJsonFile } from '../../data/fileExport';
 import { decodeQuarantineExport, type RecoveryEntry } from '../../data/recoveryArchive';
 import { cloudScope } from '../../data/localDatabase';
 import { decodeBackup, maxBackupBytes, type Backup, type RestoreMode } from '../../data/backupModel';
 import { canRestore } from '../../data/storageAccess';
 import { useAndroidBack } from '../../native/back';
 
-const backupFile = registerPlugin<{ save(options: { filename: string; json: string }): Promise<{ saved: boolean }> }>('BackupFile');
-
 async function download({ backup, json }: { backup: Backup; json: string }, prefix = 'cozy-days') {
   const filename = prefix + '-' + new Date(backup.exportedAt).toISOString().replace(/[:.]/g, '-') + '.json';
-  if (Capacitor.getPlatform() === 'android') {
-    const { saved } = await backupFile.save({ filename, json });
-    return saved ? '已保存备份。' : '已取消保存。';
-  }
-  const link = document.createElement('a');
-  const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-  link.href = url;
-  link.download = filename;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 30000);
-  return '已请求下载备份，请在设备中确认文件已保存。';
+  const result = await saveJsonFile(filename, json, {
+    saved: '已保存备份。',
+    cancelled: '已取消保存。',
+    requested: '已请求下载备份，请在设备中确认文件已保存。',
+  });
+  return result.message;
 }
 
 export function BackupPage({ onBack }: { onBack: () => void }) {
-  const [selection, setSelection] = useState<{backup: Backup; name: string} | null>(null);
+  const [selection, setSelection] = useState<{backup: Backup; name: string; impact?: BackupImpactPreview} | null>(null);
   const [evidence, setEvidence] = useState<{entry: RecoveryEntry; name: string} | null>(null);
   const candidate = selection?.backup;
   const [mode, setMode] = useState<RestoreMode>('merge');
@@ -75,7 +67,11 @@ export function BackupPage({ onBack }: { onBack: () => void }) {
       setMode('merge');
       if (file.size > maxBackupBytes) throw new Error('备份文件超过 20 MB。');
       const json = await file.text();
-      try { setSelection({backup:decodeBackup(json), name:file.name}); }
+      try {
+        const parsed = decodeBackup(json);
+        const impact = await previewBackupImpact(parsed).catch(() => undefined);
+        setSelection({ backup: parsed, name: file.name, impact });
+      }
       catch (error) {
         try { setEvidence({entry:decodeQuarantineExport(json), name:file.name}); }
         catch { throw error; }
@@ -96,7 +92,7 @@ export function BackupPage({ onBack }: { onBack: () => void }) {
   }
 
   return <section className="settings-page backup-page" aria-label="数据备份与恢复">
-    <SettingsHeader title="数据备份与恢复" disabled={busy} onBack={finished ? () => location.reload() : onBack} onAndroidBack={onBack}/>
+    <SettingsHeader title="数据备份与恢复" disabled={busy} onBack={finished ? () => location.reload() : onBack}/>
     <p className="settings-intro">备份包含已保存的记录和本机同步恢复材料。JSON 只在本机处理，请妥善保管文件。包含恢复材料的备份需要新版应用读取。</p>
     {busy && <p className="settings-notice" role="status">正在处理本地数据…</p>}
     {message && <p className="settings-notice" role="status">{message}</p>}
@@ -117,7 +113,7 @@ export function BackupPage({ onBack }: { onBack: () => void }) {
         <label className="backup-file"><FileUp size={16}/>选择备份文件
           <input type="file" accept=".json,application/json" disabled={busy || !supported} onChange={selectFile}/>
         </label>
-        {!supported && <p>请在 HTTPS 或 localhost 页面使用支持 Web Locks 的浏览器恢复数据。</p>}
+        {!supported && <p>当前浏览器环境暂不支持直接导入备份，请使用正式网页或 Android 应用打开后再试。</p>}
         {evidence && <div className="backup-review">
           <h2>确认保存隔离记录</h2>
           <p className="backup-filename">{evidence.name}</p>
@@ -139,6 +135,11 @@ export function BackupPage({ onBack }: { onBack: () => void }) {
             <div><dt>生理期日记</dt><dd>{Object.keys(candidate.records.period?.days ?? {}).length}</dd></div>
             <div><dt>纪念日</dt><dd>{candidate.records.anniversaries.length}</dd></div>
           </dl>
+          {selection.impact && <p className="settings-notice">
+            {mode === 'merge'
+              ? `预计新增：待办 ${selection.impact.newTodos} 条、分类 ${selection.impact.newCategories} 个、纪念日 ${selection.impact.newAnniversaries} 条、生理期区间 ${selection.impact.newPeriods} 段${selection.impact.periodConflicts > 0 ? `（另有 ${selection.impact.periodConflicts} 项生理期冲突将保留本机版本）` : ''}；本机现有记录将保留。`
+              : `本机当前有待办 ${selection.impact.currentTodos} 条、分类 ${selection.impact.currentCategories} 个、纪念日 ${selection.impact.currentAnniversaries} 条、生理期区间 ${selection.impact.currentPeriods} 段，将被此备份替换（替换前会自动留存一份备份）。`}
+          </p>}
           <fieldset disabled={busy}>
             <legend>导入方式</legend>
             <label><input type="radio" name="restore-mode" checked={mode === 'merge'} onChange={() => setMode('merge')}/>合并并保留本机数据</label>

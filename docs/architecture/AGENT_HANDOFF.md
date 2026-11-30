@@ -1,5 +1,35 @@
 # 当前开发检查点
 
+## 2026-11-30 UX P1 公共基础设施与高频体验升级批次（本地 `main` 已提交，待推 PR）
+- **远端 `origin/main` 已合并基线**：`61bcf62`（PR #39 已合并）；本地 `main` 含 P0 提交 `b1ffd4d` 及本批 P1 提交。
+- **本批实施范围（P1 · 保留全部数据/并发/账号隔离边界）**：
+  - 统一文件导出适配（`src/data/fileExport.ts`）：抽离 Android `BackupFile` 插件与 Web Blob 下载及统一保存状态反馈，接入 `BackupPage.tsx`、`CloudAccount.tsx`（冲突副本导出）与 `PeriodRecovery.tsx`（生理期恢复备份导出）。
+  - 应用级按账号隔离的跨页 Undo（`src/app/todoUndo.ts`、`App.tsx`、`TodoPage.tsx`、`HomePage.tsx`、`useTodos.ts`、`swipe.css`）：以 `database` 实例做 `WeakMap` 隔离，保留原有快照/期望值/分类迁移重放与并发冲突校验；在待办页删除/完成切到首页后 10 秒撤销仍可用，在首页勾选待办同样获得跨页撤销能力。
+  - 切 Tab 页面会话上下文恢复（`src/app/pageSession.ts`）：按 `database` 作用域隔离，保留待办日期/视图/分类/已完成展开态、纪念日筛选/搜索/网格态、生理期所选日期/月份，以及首页快速添加未提交草稿。
+  - 高频交互直达优化：生理期锁定日期旁直达「修改这次经期」（`DailyPeriodRecord.tsx`、`PeriodPage.tsx`）；纪念日 `PhotoEditor.tsx` 质量压缩到下限后自动逐级缩放长边（1200 → 960 → 720 → 540）适配体积限制；`CloudGate.tsx` 将「更换邮箱或重新发送」拆为带 30 秒冷却的「重新发送验证码」与「更换邮箱」，并自动聚焦 6 位验证码框。
+  - 冲突与备份只读业务差异预览（`src/data/businessDiff.ts`、`CloudAccount.tsx`、`BackupPage.tsx`）：冲突对比首屏展示字段级中文差异与双人共享影响，原始 JSON 改为按需点击懒展开；备份导入确认前只读预估合并新增条数或替换影响的本机现有条数。
+  - Codex（`gpt-6.1-sol` / `medium`）独立抽查加固：`businessDiff.ts` 改为严格只读 `'r'` 事务（遇 `restore-journal` 放弃预览不触发隐式回滚）并复用 `mergeBackup()` 精确计算新增与冲突，补齐 `periods` 区间、待办分类、纪念日历法/计时与未知字段差异提示；`todoUndo.ts` 补齐 `try/finally`、锁释放后彻底清理 `history/expected` 与无条件跨页广播；`HomePage.tsx` 写入成功同步清理匹配的会话草稿；`TodoPage.tsx` 区分 `followsToday` 避免隔天停在昨天；`CloudGate.tsx` 按规范化邮箱保留 30 秒重发冷却。
+- **验证结果**：
+  - `tsc -b` + `build`、`build:pages`、`build:android`（含云端与本地双模式）全部通过。
+  - Playwright 影响集：`playwright.cloudbase.config.ts` 5/5 Web 用例通过（3 项 Android 专用预期跳过）；核心 Web 影响集 `anniversary-photo-backup`、`categories-time`、`data-safety`、`home-ux`、`period-recovery`、`swipe`、`todo-concurrency`、`todo` 75/75 全获 `ok`，加固后复测 `data-safety` + `home-ux` + `todo-concurrency` 20/20 与 `cloudbase` 5/5 全部通过（注：Windows 沙箱 `webServer` teardown 仍需手动结束进程）。未构建 APK。
+- **下一步**：将本地 `main` 上的 P0 + P1（2 个提交）推送一次性 PR 分支走 `verify` 门禁合并发布；后续 P2（认证暂停续登、账号密码登录/Passkey、字段级并发合并、备份分卷与 Android 两阶段更新）按专项分批推进。
+
+---
+
+## 2026-11-30 UX P0 体验收口批次（本地 `main` 已提交，待推 PR）
+- **远端 `origin/main` 已合并基线**：`61bcf62`（PR #39 已合并）。
+- **本批实施范围（P0 · 不动数据/同步协议）**：
+  - 首页提交语义与原位重试（`HomePage.tsx`、`home.css`）：快速添加补齐同步防重入锁与提交态，拆离 `todoRepository.add()` 写入与 `all()` 刷新失败避免诱导重复添加；首页勾选待办补齐 `catch` 失败提示与 `aria-busy`/禁用态；首屏读取失败提供原位「重新读取」按钮。
+  - 关闭与危险操作防护（`CategoryManager.tsx`、`PeriodForms.tsx`、`CycleInfoPage.tsx`、`CloudAccount.tsx`）：分类管理、生理期历史编辑与周期设置接入 `Modal` `dirty` 未保存关闭确认（`PeriodEditor` 统一走 `closeEditor` 返回历史列表）；云端冲突页移除原生 `window.confirm`，为「保留云端版本（放弃本机修改）」与「重新应用我的修改」统一补齐 `Modal` 二次确认。
+  - 空态、文案与无障碍收口（`AnniversaryPage.tsx`、`TodoPage.tsx`、`SettingsPage.tsx`、`PeriodForms.tsx`、`AndroidWebUpdate.tsx`、`BackupPage.tsx`、`PwaUpdate.tsx`）：纪念日空库收起无用搜索/筛选栏、筛选为空提供一键清除、日期滚轮展开时明确提示不再静默禁用保存、非输入类报错不误导修改输入；待办分类筛选为空说明原因并给「查看全部分类」；设置页 `cloudStatus` 优先透出 `error` 同步失败态；周期设置将预测公式折叠进 `<details>`；Android 更新主文案去除 `SHA256withRSA` / 启动握手等术语并收紧回滚承诺；备份页统一页内返回与 Android 返回键并通俗化环境提示；`PwaUpdate` 补齐焦点进入、Tab 陷阱、Escape 关闭、`.app-shell` `inert` 与关闭后焦点恢复。
+  - 测试适配（`tests/categories-time.spec.ts`、`tests/cloudbase.spec.ts`、`tests-android/interaction.spec.ts`、`tests-android/web-update.spec.ts`）：同步覆盖新增的分类未保存确认、冲突放弃二次确认、空库搜索入口前置数据与更新帮助文案。
+- **验证结果**：
+  - `tsc -b` + `build`（cloud/local）、`build:pages`（cloud/local）、`build:android`（cloud/local）全部通过。
+  - Playwright 影响集：`playwright.pwa-update.config.ts` 3/3 通过并正常退出；`playwright.cloudbase.config.ts` 5/5 通过（3 项 Android 专用预期跳过）；`playwright.android.config.ts` 17/17 通过（`interaction` 5/5 + `web-update` 12/12）；Web 核心影响集 `anniversary-list` (4)、`anniversary-timing-list` (3)、`anniversary-visual` (3)、`categories-time` (7)、`data-safety` (6)、`home-ux` (4)、`period-ux` (6)、`period` (4)、`todo` (9) 共 46/46 项均获 `ok`（注：Windows 沙箱 `webServer` teardown 仍需手动终止）。未构建 APK，未推送远端或创建 PR。
+- **下一步**：可将本批 P0 提交推一次性 PR 分支走 `verify` 门禁合并，或继续推进 UX P1（应用级跨页 Undo、页面上下文恢复、统一 `saveJsonFile`、只读冲突/备份业务差异预览等）。
+
+---
+
 ## 2026-11-30 专项推进（P2-06 归档瘦身 + 历史工作流退役 + 专项 3 前置核查）
 - **远端 `origin/main` 已合并基线**：`fbf9be4`（PR #38 已合并并发布 `android-web-shell-3-web-9`）。注：生产 SQL 迁移、CloudBase 代理接入客户端与真实账号验收、实机验收仍待完成。
 - **Batch 1（P2-06，本地 `main` 提交 `0d46195`，未推送）**：

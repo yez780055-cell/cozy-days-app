@@ -6,19 +6,26 @@ import { Button } from '../../components/Button';
 import { localToday, shortDate, validatePeriod, type PeriodEntry } from './model';
 import { localId } from '../../data/localId';
 import { usePeriod } from './usePeriod';
-import { usePeriodDraft } from './recovery';
+import { clearPeriodDraft, usePeriodDraft } from './recovery';
 import { PeriodRecovery } from './PeriodRecovery';
+import { PeriodEditor } from './PeriodForms';
 import { CycleOverview } from './CycleSummary';
+import { getPageSession, setPageSession } from '../../app/pageSession';
 import './period.css';
 export default function PeriodPage() {
   const {data,ready,error,saving,restoring,durable,conflict,conflictData,archives,restoreArchive,resolveConflict,notice,update,retry}=usePeriod();
+  const savedSession = getPageSession('period');
   const [backups,setBackups]=useState(false),[confirmRestore,setConfirmRestore]=useState(false);
-  const [today,setToday]=useState(localToday),[selected,setSelected]=useState(localToday),[month,setMonth]=useState(()=>localToday().slice(0,7));
+  const [today,setToday]=useState(localToday);
+  const [selected,setSelected]=useState(() => savedSession?.selected ?? localToday());
+  const [month,setMonth]=useState(() => savedSession?.month ?? localToday().slice(0,7));
   const [history, setHistory] = useState<{id:string; start:string; end?:string; month:string}>();
+  const [editingClosed, setEditingClosed] = useState<PeriodEntry>();
   const [cancel, setCancel] = useState<PeriodEntry>();
   const [toggleError, setToggleError] = useState('');
   const [quickUndo, setQuickUndo] = usePeriodDraft<{id?:string}>('same-day-start', () => ({}));
   useEffect(()=>{ const refresh=()=>setToday(localToday()); const timer=setInterval(refresh,30_000); window.addEventListener('focus',refresh); return ()=>{clearInterval(timer);window.removeEventListener('focus',refresh);}; },[]);
+  useEffect(()=>{ setPageSession('period', { selected, month }); }, [selected, month]);
   function select(date:string) {
     setSelected(date);
     setMonth(date.slice(0,7));
@@ -96,7 +103,7 @@ export default function PeriodPage() {
     {ready ? <div className="period-content">
       <CycleOverview data={data} today={today}/>
       <PeriodCalendar month={month} selected={selected} today={today} data={data} onMonth={setMonth} onSelect={select}/>
-      <DailyPeriodRecord date={selected} today={today} value={data.days[selected]} active={active} locked={!!closed} onToggle={togglePeriod} onChange={value=>update(d=>{
+      <DailyPeriodRecord date={selected} today={today} value={data.days[selected]} active={active} locked={!!closed} onToggle={togglePeriod} onEditClosed={closed ? () => setEditingClosed(closed) : undefined} onChange={value=>update(d=>{
         const days={...d.days}; if(!value.flow&&!value.mood&&!value.symptoms.length) delete days[selected]; else days[selected]=value;
         return {...d,days};
       })}/>
@@ -115,6 +122,19 @@ export default function PeriodPage() {
         if (end && writePeriod({id,start,end}, 'start')) setHistory(undefined);
       }}>保存经期记录</Button></footer>
     </Modal>}
+    {ready && editingClosed && <PeriodEditor entry={editingClosed} data={data} today={today}
+      onClose={() => { clearPeriodDraft('editor-' + editingClosed.id); setEditingClosed(undefined); }}
+      onSave={async entry => {
+        const ok = await update(d => {
+          const previous = d.periods.find(p => p.id === editingClosed.id);
+          const unchanged = previous?.start === editingClosed.start && previous.end === editingClosed.end;
+          const alreadyApplied = previous?.start === entry.start && previous.end === entry.end;
+          if ((!unchanged && !alreadyApplied) || validatePeriod(entry, d.periods)) return d;
+          return {...d, periods: d.periods.map(p => p.id === entry.id ? entry : p)};
+        });
+        if (ok) { clearPeriodDraft('editor-' + editingClosed.id); setEditingClosed(undefined); }
+        return ok;
+      }}/>}
     {ready && cancel && <Modal title="是否取消这次经期记录？" layout="confirm" className="period-dialog" onClose={() => setCancel(undefined)}>
       <div className="confirm-actions">
         <Button variant="soft" data-autofocus onClick={() => setCancel(undefined)}>暂不操作</Button>

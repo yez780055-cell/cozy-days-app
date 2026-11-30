@@ -90,6 +90,12 @@ test('todo fields scroll within the sheet while Save and Cancel stay above the k
 
 test('search, anniversary remarks, category names and numeric fields remain reachable', async ({ page }) => {
   await nav(page, '纪念日').click();
+  await page.getByRole('button', { name: '新增纪念日', exact: true }).click();
+  const initial = page.getByRole('dialog', { name: '新增纪念日' });
+  await initial.getByRole('textbox', { name: '纪念日名称' }).fill('用于搜索的纪念日');
+  await initial.getByRole('button', { name: '保存纪念日' }).click();
+  await expect(initial).toHaveCount(0);
+
   const search = page.getByRole('searchbox', { name: '搜索纪念日' });
   await search.fill('搜索测试');
   await keyboard(page, true, true);
@@ -119,6 +125,7 @@ test('search, anniversary remarks, category names and numeric fields remain reac
   await fullyVisible(categories.getByRole('button', { name: '添加分类' }));
   await keyboard(page, false);
   await back(page);
+  await categories.getByRole('button', { name: '放弃修改' }).click();
   await expect(categories).toHaveCount(0);
 
   await nav(page, '首页').click();

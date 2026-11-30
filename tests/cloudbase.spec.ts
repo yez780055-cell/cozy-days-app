@@ -329,6 +329,9 @@ test('browser syncs after reconnect, retries a committed write and preserves a c
     await a.getByText('比较两个版本', { exact:true }).click();
     await expect(a.getByText(/设备 A 修改/)).toBeVisible();
     await a.getByRole('button', { name:'保留云端版本' }).click();
+    const confirmDiscard = a.getByRole('dialog', { name: '放弃这份本机修改？' });
+    await expect(confirmDiscard).toBeVisible();
+    await confirmDiscard.getByRole('button', { name: '确认放弃修改' }).click();
     await expect(a.getByRole('heading', { name:'同步冲突' })).toHaveCount(0);
     await a.getByRole('button', { name: '返回设置', exact: true }).click();
     await a.getByRole('button', { name: '返回上一页', exact: true }).click();

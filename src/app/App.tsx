@@ -13,6 +13,8 @@ import { dataChangedEvent } from '../data/storageAccess';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { applyFontStack, DEFAULT_FONT_ID, FONT_PREFERENCE_KEY, getStoredFontId, loadFont, type FontId } from '../styles/fontRegistry';
 import { backFromAndroidHome, resetAndroidExit, useAndroidBack } from '../native/back';
+import { UndoToast } from '../features/todo/UndoToast';
+import { clearTodoUndoError, expireTodoUndo, performTodoUndo, useTodoUndo } from './todoUndo';
 
 const PreviewStates = import.meta.env.DEV ? lazy(() => import('../dev/PreviewStates')) : null;
 // Share only concurrent startup reads for the same account database, including
@@ -50,6 +52,7 @@ export default function App() {
   const [pendingFontId, setPendingFontId] = useState<FontId | null>(null);
   const [failedFontId, setFailedFontId] = useState<FontId | null>(null);
   const [device, setDevice] = useState<typeof devices[number]>();
+  const todoUndo = useTodoUndo();
   useAndroidBack('root', true, () => {
     if (page === 'home') backFromAndroidHome();
     else {
@@ -129,6 +132,8 @@ export default function App() {
       {preview && PreviewStates ? <Suspense fallback={<p>载入预览…</p>}><PreviewStates/></Suspense> : page === 'home' ? <HomePage startup={initialHome.current ? startup : undefined} onInitialReady={setHomeReady} onSettings={openSettings} onNavigate={(next,add,all) => {setQuickAdd(!!add);setShowAllTodos(!!all);setPage(next);}}/> : page === 'todo' ? <TodoPage initialDialog={quickAdd?'add':undefined} initialAll={showAllTodos}/> : page === 'period' ? <PeriodPage/> : page === 'anniversary' ? <AnniversaryPage initialAdd={quickAdd}/> : <SettingsPage fontId={fontId} pendingFontId={pendingFontId} failedFontId={failedFontId} onSelect={id => void selectFont(id)} onBack={() => setPage(returnPage)}/>}
       </main>
       {reloadRequired && <div className="restore-reload" role="alert">本机数据已恢复。<Button variant="soft" onClick={() => location.reload()}>重新打开以继续</Button></div>}
+      {!preview && todoUndo.error && page !== 'todo' && <div className="restore-reload" role="alert">{todoUndo.error}<Button variant="soft" onClick={clearTodoUndoError}>知道了</Button></div>}
+      {page !== 'settings' && <div className="undo-stack" aria-label="操作撤销" data-count={todoUndo.undos.length}>{todoUndo.undos.map(record => <UndoToast key={record.token} label={record.label} task={record.snapshot.text} expiresAt={record.expiresAt} onUndo={() => void performTodoUndo(record.token)} onExpire={() => expireTodoUndo(record.token)}/>)}</div>}
       {page !== 'settings' && <nav className="bottom-nav" aria-label="应用模块">{[{id:'home' as const,label:'首页',Icon:House},{id:'todo' as const,label:'待办',Icon:ListTodo},{id:'period' as const,label:'生理期',Icon:Droplet},{id:'anniversary' as const,label:'纪念日',Icon:BookImage}].map(({id,label,Icon}) => <button type="button" key={id} className={activePage === id ? 'selected' : ''} aria-current={activePage === id ? 'page' : undefined} aria-label={label} onClick={() => {setQuickAdd(false);setShowAllTodos(false);if (preview) location.assign('./'); else setPage(id);}}><span aria-hidden="true"><Icon size={20} strokeWidth={1.7}/></span>{label}</button>)}</nav>}
     </div>
   </div>;

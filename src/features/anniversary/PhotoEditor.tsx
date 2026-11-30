@@ -12,23 +12,24 @@ async function prepareImage(file:File):Promise<string> {
     const image = new Image();
     image.src = url;
     await image.decode();
-    const scale = Math.min(1, 1200 / Math.max(image.naturalWidth, image.naturalHeight));
     const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
     const context = canvas.getContext('2d');
     if (!context) throw new Error('图片处理失败，请重试。');
-    context.fillStyle = '#fff8ef';
-    context.fillRect(0,0,canvas.width,canvas.height);
-    context.drawImage(image,0,0,canvas.width,canvas.height);
-    let quality = .82;
-    let output = canvas.toDataURL('image/jpeg',quality);
-    while (output.length > 600000 && quality > .32) {
-      quality -= .1;
-      output = canvas.toDataURL('image/jpeg',quality);
+    const maxSides = [1200, 960, 720, 540];
+    for (let i = 0; i < maxSides.length; i++) {
+      const scale = Math.min(1, maxSides[i] / Math.max(image.naturalWidth, image.naturalHeight));
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      context.fillStyle = '#fff8ef';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const minQuality = i === maxSides.length - 1 ? 0.32 : 0.52;
+      for (let quality = 0.82; quality >= minQuality - 0.001; quality -= 0.1) {
+        const output = canvas.toDataURL('image/jpeg', Math.max(0.32, quality));
+        if (output.length <= 600000) return output;
+      }
     }
-    if (output.length > 600000) throw new Error('图片过大，请选择另一张图片。');
-    return output;
+    throw new Error('图片压缩后仍超出体积限制，请选择另一张图片。');
   } finally { URL.revokeObjectURL(url); }
 }
 

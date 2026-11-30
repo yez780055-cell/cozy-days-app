@@ -1,3 +1,4 @@
+import { Button } from '../../components/Button';
 import { shortDate, type DailyEntry } from './model';
 import { moodFaces, PeriodChoiceIcon, symptomPaths } from './PeriodArt';
 
@@ -10,13 +11,13 @@ const groups = [
   { label: '今日心情', options: moods, field: 'mood' },
 ] as const;
 
-export function DailyPeriodRecord({ date, today, value, active, locked, onToggle, onChange }: {
+export function DailyPeriodRecord({ date, today, value, active, locked, onToggle, onEditClosed, onChange }: {
   date: string; today: string; value?: DailyEntry; active: boolean; locked: boolean;
-  onToggle: () => void; onChange: (value: DailyEntry) => void;
+  onToggle: () => void; onEditClosed?: () => void; onChange: (value: DailyEntry) => void;
 }) {
   const entry = value ?? { date, symptoms: [] };
   const future = date > today;
-  const hint = locked ? '已结束的经期可在设置 → 周期信息中修改'
+  const hint = locked ? (onEditClosed ? '已结束的经期可直接修改日期' : '已结束的经期可在设置 → 周期信息中修改')
     : active ? '经期中 · 关闭以记录结束日期'
     : date < today ? '非经期 · 开启后选择结束日期' : '非经期 · 开启以记录开始日期';
 
@@ -30,6 +31,9 @@ export function DailyPeriodRecord({ date, today, value, active, locked, onToggle
       <button type="button" role="switch" aria-label="经期中" aria-checked={active} disabled={locked}
         className="period-switch" onClick={onToggle}><span aria-hidden="true"/></button>
     </div>
+    {locked && onEditClosed && <div className="period-recovery-actions">
+      <Button variant="soft" onClick={onEditClosed}>修改这次经期</Button>
+    </div>}
     {future && <p className="period-fine">未来日期可设置经期状态，身体记录可在当天填写。</p>}
     {groups.map(({ label, options, field }) =>
       <div key={field} className="period-record-group">

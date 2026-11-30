@@ -9,6 +9,7 @@ import { dateKey, defaultSpecialDays, lunarLabel, nextImportantDate, resolvedTim
 import { PhotoEditor } from './PhotoEditor';
 import { AnniversaryArt } from './AnniversaryArt';
 import { useAndroidBack } from '../../native/back';
+import { getPageSession, setPageSession } from '../../app/pageSession';
 import './anniversary.css';
 const filters = ['全部', '即将到来', '累计中', '已过去'] as const;
 const themes = ['恋爱', '生日', '生活', '成长'] as const;
@@ -72,16 +73,18 @@ function AnniversaryForm({ value, onSave, busy, onDirty }: { value: Anniversary;
       setDraft({ ...draft, specialDays: [...new Set(values)].sort((a, b) => a - b) });
     }}/></label><p>用逗号分隔，留空关闭。仅用于最近日期计算。</p>{!specialValid && <p role="alert">请输入 1～1000000 之间的整数，最多 100 个。</p>}</details>}
     <label>备注 <span className="ann-field-note" aria-hidden="true">选填</span><textarea aria-label="备注" rows={2} maxLength={500} value={draft.note} onChange={e => setDraft({ ...draft, note: e.target.value })}/></label>
+    {dateOpen && <p className="ann-field-note" role="status">请先确认或取消上方的日期选择，再保存纪念日。</p>}
     <footer className="modal-actions"><Button type="submit" disabled={busy || dateOpen || !draft.name.trim() || !specialValid}>{busy ? '正在保存…' : '保存纪念日'}</Button></footer>
   </form>;
 }
 
 export default function AnniversaryPage({initialAdd=false}:{initialAdd?:boolean}) {
+  const savedSession = getPageSession('anniversary');
   const [rows, setRows] = useState<Anniversary[]>([]);
   const [today, setToday] = useState(dateKey());
-  const [filter, setFilter] = useState<typeof filters[number]>('全部');
-  const [query, setQuery] = useState('');
-  const [grid, setGrid] = useState(false);
+  const [filter, setFilter] = useState<typeof filters[number]>(() => savedSession?.filter ?? '全部');
+  const [query, setQuery] = useState(() => savedSession?.query ?? '');
+  const [grid, setGrid] = useState(() => savedSession?.grid ?? false);
   const pageScroll = useRef<HTMLElement>(null);
   const libraryScroll = useRef(0);
   const [editor, setEditor] = useState<Anniversary | null>(() => initialAdd ? newAnniversary(dateKey()) : null);
@@ -96,6 +99,9 @@ export default function AnniversaryPage({initialAdd=false}:{initialAdd?:boolean}
   const [error, setError] = useState('');
   const [saveStatus, setSaveStatus] = useState('');
   useAndroidBack('page', detailId !== undefined, () => setDetailId(undefined));
+  useEffect(() => {
+    setPageSession('anniversary', { filter, query, grid });
+  }, [filter, query, grid]);
   useLayoutEffect(() => {
     if (pageScroll.current) pageScroll.current.scrollTop = detailId === undefined ? libraryScroll.current : 0;
   }, [detailId]);
@@ -130,8 +136,8 @@ export default function AnniversaryPage({initialAdd=false}:{initialAdd?:boolean}
       setSaveStatus('已保存');
       await refresh('保存');
     }
-    catch (reason) { setSaveStatus(''); setError(reason instanceof Error && reason.message.startsWith('这条纪念日')
-      ? reason.message : '保存失败，请检查名称和日期后重试。'); }
+    catch (reason) { setSaveStatus(''); setError(reason instanceof Error && (reason.message.startsWith('这条纪念日') || reason.message.startsWith('请填写'))
+      ? reason.message : '保存失败，请重试。'); }
     finally { mutationPending.current = false; setBusy(false); }
   }
   async function savePhoto(value:Anniversary) {
@@ -239,17 +245,22 @@ export default function AnniversaryPage({initialAdd=false}:{initialAdd?:boolean}
       <section className="ann-content" aria-labelledby="ann-collection">
         <header className="ann-list-heading"><h2 id="ann-collection">收藏的日子</h2><span>{visible.length}</span></header>
         {saveStatus && !error && <p className="ann-visually-hidden" role="status">{saveStatus}</p>}
-        <div className="ann-tools">
-          <label className="ann-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label="搜索纪念日" placeholder="搜索纪念日或主题…" value={query} onChange={event => setQuery(event.target.value)}/></label>
-          <button type="button" className="icon-button" aria-label="网格视图" aria-pressed={grid} onClick={() => setGrid(!grid)}>{grid ? <List size={20}/> : <LayoutGrid size={20}/>}</button>
-        </div>
-        <div className="ann-filter-pills" role="group" aria-label="纪念日筛选">
-          {filters.map(name => <button type="button" key={name} aria-pressed={filter === name} onClick={() => setFilter(name)}>{name}</button>)}
-        </div>
-        {filter !== '全部' && <Button variant="soft" className="ann-filter-clear" aria-label={`清除筛选：${filter}`} onClick={() => setFilter('全部')}>{filter} ×</Button>}
+        {(rows.length > 0 || search || filter !== '全部') && <>
+          <div className="ann-tools">
+            <label className="ann-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label="搜索纪念日" placeholder="搜索纪念日或主题…" value={query} onChange={event => setQuery(event.target.value)}/></label>
+            <button type="button" className="icon-button" aria-label="网格视图" aria-pressed={grid} onClick={() => setGrid(!grid)}>{grid ? <List size={20}/> : <LayoutGrid size={20}/>}</button>
+          </div>
+          <div className="ann-filter-pills" role="group" aria-label="纪念日筛选">
+            {filters.map(name => <button type="button" key={name} aria-pressed={filter === name} onClick={() => setFilter(name)}>{name}</button>)}
+          </div>
+          {filter !== '全部' && <Button variant="soft" className="ann-filter-clear" aria-label={`清除筛选：${filter}`} onClick={() => setFilter('全部')}>{filter} ×</Button>}
+        </>}
         <div className={`ann-list${grid ? ' ann-grid' : ''}`} aria-live="polite">
           {!loaded && !error && <p className="ann-empty">正在读取纪念日…</p>}
-          {loaded && !visible.length && (search || filter !== '全部') && <p className="ann-empty">没有符合条件的纪念日</p>}
+          {loaded && !visible.length && (search || filter !== '全部') && <div className="ann-empty">
+            <p>没有符合条件的纪念日</p>
+            <Button variant="soft" onClick={() => { setQuery(''); setFilter('全部'); }}>查看全部纪念日</Button>
+          </div>}
           {visible.map(({ row, status }) =>
             <article key={row.id} data-testid="anniversary-card" className="ann-card">
               <button type="button" className="ann-card-main" aria-label={`查看详情：${row.name}`} aria-description={status.label} onClick={() => openDetail(row)}>

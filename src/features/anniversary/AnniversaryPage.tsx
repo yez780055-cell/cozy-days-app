@@ -43,13 +43,41 @@ function newAnniversary(date: string): Anniversary {
 }
 
 function AnniversaryForm({ value, onSave, busy, onDirty }: { value: Anniversary; onSave: (value: Anniversary) => Promise<void>; busy: boolean; onDirty: (dirty: boolean) => void }) {
-  const [draft, setDraft] = useState(value);
+  const [draft, setDraft] = useState<Anniversary>(() => {
+    const saved = getPageSession('anniversaryDraft');
+    if (saved && saved.id === value.id) {
+      return {
+        ...value,
+        name: saved.name,
+        date: saved.date,
+        note: saved.note,
+        theme: saved.theme as Anniversary['theme'],
+        yearly: saved.yearly,
+      };
+    }
+    return value;
+  });
   const [dateDirty, setDateDirty] = useState(false);
   const [dateOpen, setDateOpen] = useState(false);
   const [specialInput, setSpecialInput] = useState((value.specialDays ?? defaultSpecialDays).join('、'));
   const parsedSpecial = specialInput.trim() ? specialInput.split(/[、,，\s]+/).map(Number) : [];
   const specialValid = parsedSpecial.length <= 100 && parsedSpecial.every(day => Number.isSafeInteger(day) && day > 0 && day <= 1000000);
-  useEffect(() => { onDirty(dateDirty || JSON.stringify(draft) !== JSON.stringify(value)); }, [draft, value, dateDirty, onDirty]);
+  const isDirty = dateDirty || JSON.stringify(draft) !== JSON.stringify(value);
+  useEffect(() => { onDirty(isDirty); }, [isDirty, onDirty]);
+  useEffect(() => {
+    if (isDirty) {
+      setPageSession('anniversaryDraft', {
+        id: value.id,
+        name: draft.name,
+        date: draft.date,
+        note: draft.note,
+        theme: draft.theme,
+        yearly: draft.yearly,
+      });
+    } else if (getPageSession('anniversaryDraft')?.id === value.id) {
+      setPageSession('anniversaryDraft', undefined);
+    }
+  }, [isDirty, value.id, draft.name, draft.date, draft.note, draft.theme, draft.yearly]);
   const mode = resolvedTimingMode(draft);
   function submit(event: FormEvent) { event.preventDefault(); if (!dateOpen && specialValid) void onSave({ ...draft, timingMode: mode }); }
   return <form className="ann-form" onSubmit={submit}>
@@ -131,6 +159,7 @@ export default function AnniversaryPage({initialAdd=false}:{initialAdd?:boolean}
       const saved = await anniversaryRepository.save(value);
       // A committed write remains successful even if the following read fails.
       setRows(current => [...current.filter(row => row.id !== saved.id), saved]);
+      setPageSession('anniversaryDraft', undefined);
       setEditor(null);
       setEditorDirty(false);
       setSaveStatus('已保存');
@@ -282,7 +311,7 @@ export default function AnniversaryPage({initialAdd=false}:{initialAdd?:boolean}
     </section>}
     {photoOpen && detail && <PhotoEditor value={detail} busy={busy} error={error} onClose={() => setPhotoOpen(false)} onSave={savePhoto}/>}
     {editor && <Modal title={editor.id === undefined ? '新增纪念日' : '编辑纪念日'} className="ann-modal ann-editor" closeText="取消"
-      dirty={editorDirty} canClose={() => !mutationPending.current} onClose={() => {setEditor(null);setEditorDirty(false);}}>
+      dirty={editorDirty} canClose={() => !mutationPending.current} onClose={() => { setPageSession('anniversaryDraft', undefined); setEditor(null); setEditorDirty(false); }}>
       {error && <p role="alert" className="error-message">{error}</p>}
       <AnniversaryForm value={editor} onSave={save} busy={busy} onDirty={setEditorDirty}/>
     </Modal>}

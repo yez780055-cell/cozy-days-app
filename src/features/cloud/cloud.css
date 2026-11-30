@@ -33,3 +33,17 @@
 .cloud-panel { display: grid; padding: 1rem; gap: .65rem; margin-bottom: .75rem; overflow-wrap: anywhere; }
 .cloud-panel pre { white-space: pre-wrap; max-height: 15rem; overflow: auto; }
 .cloud-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.cloud-reauth-form { display: grid; gap: .75rem; }
+.cloud-reauth-form p { margin: 0; }
+.cloud-reauth-form label { display: grid; gap: .35rem; }
+.cloud-reauth-form input {
+  width: 100%;
+  min-height: var(--field-height);
+  padding: .5rem .75rem;
+  border: 1px solid var(--control);
+  border-radius: var(--control-radius);
+  background: var(--surface);
+}
+.auth-paused-banner {
+  border-color: color-mix(in srgb, var(--brand) 30%, var(--line));
+}

@@ -8,13 +8,22 @@ import type { CloudScope, SyncConflict } from '../../data/cloudTypes';
 import { saveJsonFile } from '../../data/fileExport';
 import { SettingsHeader } from '../settings/SettingsHeader';
 
-type Account = { email: string; scope: CloudScope; status: SyncStatus; retry: () => void; signOut: () => void };
+type Account = {
+  email: string;
+  scope: CloudScope;
+  status: SyncStatus;
+  authPaused: boolean;
+  authPauseReason: string;
+  openReauth: () => void;
+  retry: () => void;
+  signOut: () => void;
+};
 export const AccountContext = createContext<Account | null>(null);
 export const useCloudAccount = () => useContext(AccountContext);
 
 const phaseLabels = {
   waiting: '等待同步', offline: '离线 · 更改保存在本机', syncing: '正在同步…',
-  current: '已连接', error: '连接暂时失败，稍后自动重试',
+  current: '已连接', error: '连接暂时失败，稍后自动重试', paused: '登录已过期，同步已暂停',
 };
 const recordLabels = { todo: '待办', category: '待办分类', anniversary: '纪念日', periods: '经期记录',
   day: '生理期每日记录', cycle: '周期设置' };
@@ -33,7 +42,7 @@ export function CloudAccount({ onBack }: { onBack: () => void }) {
   const [confirmAction, setConfirmAction] = useState<{ conflict: SyncConflict; reapply: boolean } | null>(null);
   const [rawOpen, setRawOpen] = useState<Record<string, boolean>>({});
   if (!account) return null;
-  const { status, email, scope, signOut, retry } = account;
+  const { status, email, scope, authPaused, authPauseReason, openReauth, signOut, retry } = account;
   async function exportConflict(conflict: SyncConflict) {
     setError('');
     setNotice('');
@@ -67,7 +76,10 @@ export function CloudAccount({ onBack }: { onBack: () => void }) {
       <p>双人空间 · {scope.members} / 2 位成员</p>
       <p>纪念日和生理期由双方共同管理。待办和分类仅自己可见。</p>
       <p role="status">{phaseLabels[status.phase]}{status.pending > 0 && ` · ${status.pending} 条待同步`}</p>
-      <Button variant="soft" onClick={retry} disabled={status.phase === 'syncing' || status.phase === 'offline'}>立即同步</Button>
+      {authPaused ? <>
+        <p className="settings-intro">{authPauseReason || '登录已过期，请重新验证邮箱。'} 本机修改已安全保留，验证同一账号后将自动继续同步。</p>
+        <Button onClick={openReauth}>重新验证以恢复同步</Button>
+      </> : <Button variant="soft" onClick={retry} disabled={status.phase === 'syncing' || status.phase === 'offline'}>立即同步</Button>}
     </div>
     {status.conflicts.length > 0 && <section>
       <h2 className="settings-section-title">同步冲突</h2>

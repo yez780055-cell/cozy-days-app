@@ -1,6 +1,21 @@
 # 当前开发检查点
 
-## 2026-11-30 UX P1 公共基础设施与高频体验升级批次（本地 `main` 已提交，待推 PR）
+## 2026-11-30 UX P2-1a 认证暂停替代被动强退批次（本地 `main` 已提交，未推送）
+- **远端 `origin/main` 已合并基线**：`dc12699`（PR #40 UX P0+P1 已以 merge commit 合并，且 `Deploy GitHub Pages` Run `46403202320` 已成功完成；本地 `main` 已 `ff-only` 同步至 `dc12699` 后开始本批提交）。
+- **本批实施范围（P2-1a · 认证暂停与原位续接）**：
+  - 会话代际与锁校验（`src/data/cloudbase.ts`）：为 `Session` 引入 `generation` 代际标识与 `withAuthLock` 跨标签互斥；新增 `reauthenticate()`（按 `expectedUserId` 与代际校验，同账号保留 `scope` 原位更新，不同账号暂存候选不覆写当前会话）与 `commitSession()`（锁内校验代际后再写入并仅对确认匹配的旧会话发 `signout`）；`CloudError` 携带失败请求所属 `authGeneration`。
+  - 同步引擎暂停冻结与恢复（`src/data/cloudSync.ts`）：新增 `phase: 'paused'` 与 `resume()`；收到 `authRequired` 时若检测到另一标签页已更新同账号代际则直接重试不误入暂停，否则冻结网络同步并通知上层，保留 `liveQuery(syncCounts)` 实时反映本机离线/暂停期写入。
+  - 按账号隔离的草稿落盘（`src/app/pageSession.ts`、`src/features/todo/TodoForm.tsx`、`src/features/anniversary/AnniversaryPage.tsx`）：以 `cozy-days:page-session:<spaceId>:<userId>` 持久化至 `localStorage`，覆盖首页快速待办、待办新建/编辑表单与纪念日新建/编辑表单；主动退出或换号前先落盘不删除原账号隔离副本，确保切回原账号可恢复且跨账号零泄露。
+  - 温和重新验证与跨标签协同（`src/features/cloud/CloudGate.tsx`、`src/features/cloud/CloudAccount.tsx`、`src/features/settings/SettingsPage.tsx`、`src/app/App.tsx`、`src/features/cloud/cloud.css`）：Token 过期不再调用 `forgetSession()` 或后台 `location.reload()`；在页面展示非阻塞 `.auth-paused-banner` 提示条并在设置/账号页呈现「需重新验证 / 登录已过期，同步已暂停」；按需打开 `Modal` 原位验证，同账号续登自动恢复同步，不同账号弹「确认切换账号？」保护现场；多标签同账号续登自动解除暂停，主动退出/换号继续严格隔离并刷新；成员数更新不再重建同步引擎；首次发送与重发共用按规范化邮箱的 30 秒冷却。
+  - Codex（`gpt-6.1-sol` + `high`）独立只读审查加固：全部修复 1 高 4 中 1 低共 6 项问题（换号保护原账号草稿、续登/换号代际锁校验、晚到 401 防永久卡死、晚到成员查询不重建同步引擎、待办/纪念日编辑器草稿落盘、更换邮箱不绕过 30 秒冷却）。
+- **验证结果**：
+  - `build`（cloud 与 `VITE_CLOUDBASE_ENABLED=false` local 双模式）、`build:pages`、`build:android` 全部通过。
+  - Playwright 影响集：`playwright.cloudbase.config.ts` 6/6 Web 用例通过（含新增 P2-1a 认证暂停/草稿落盘/冻结同步/换号确认/冷却拦截/跨标签自动续登/跨标签换号切回恢复草稿用例，3 项 Android 专用预期跳过）；本地模式 `anniversary` (3) + `home-ux` (4) + `todo` (9) 共 16/16 全获 `ok`（注：Windows 沙箱 `webServer` teardown 仍需手动结束进程）。未构建 APK，未推送远端。
+- **下一步**：继续推进 **P2-1b（账号密码登录 + CloudBase 能力与 Worker 白名单核实 + 重装免登安全评估）**，随后按序推进 P2-2、P2-3、P2-4。
+
+---
+
+## 2026-11-30 UX P1 公共基础设施与高频体验升级批次（已于 PR #40 `dc12699` 合并）
 - **远端 `origin/main` 已合并基线**：`61bcf62`（PR #39 已合并）；本地 `main` 含 P0 提交 `b1ffd4d` 及本批 P1 提交。
 - **本批实施范围（P1 · 保留全部数据/并发/账号隔离边界）**：
   - 统一文件导出适配（`src/data/fileExport.ts`）：抽离 Android `BackupFile` 插件与 Web Blob 下载及统一保存状态反馈，接入 `BackupPage.tsx`、`CloudAccount.tsx`（冲突副本导出）与 `PeriodRecovery.tsx`（生理期恢复备份导出）。

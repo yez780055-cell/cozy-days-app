@@ -48,13 +48,15 @@ export function SettingsPage({ fontId, pendingFontId, failedFontId, onSelect, on
   const cloudStatus = account
     ? account.status.conflicts.length
       ? { text: `${account.status.conflicts.length} 条冲突`, tone: 'danger' as const }
-      : account.status.phase === 'error'
-        ? { text: '同步失败', tone: 'danger' as const }
-        : account.status.pending
-          ? { text: `${account.status.pending} 条待同步`, tone: 'warning' as const }
-          : account.status.phase === 'offline'
-            ? { text: '离线', tone: 'muted' as const }
-            : { text: '已绑定', tone: 'sage' as const }
+      : account.authPaused || account.status.phase === 'paused'
+        ? { text: '需重新验证', tone: 'warning' as const }
+        : account.status.phase === 'error'
+          ? { text: '同步失败', tone: 'danger' as const }
+          : account.status.pending
+            ? { text: `${account.status.pending} 条待同步`, tone: 'warning' as const }
+            : account.status.phase === 'offline'
+              ? { text: '离线', tone: 'muted' as const }
+              : { text: '已绑定', tone: 'sage' as const }
     : undefined;
 
   return <section className="settings-page" aria-label="应用设置">

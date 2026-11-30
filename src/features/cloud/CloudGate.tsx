@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Asset } from '../../components/Asset';
 import { Button } from '../../components/Button';
-import { authenticate, CloudError, forgetSession, lookupSpace, sendEmailCode, session, verifyEmailCode, watchSession } from '../../data/cloudbase';
+import { Modal } from '../../components/Modal';
+import { persistPageSession } from '../../app/pageSession';
+import {
+  authenticate, CloudError, commitSession, forgetSession, lookupSpace, reauthenticate,
+  sendEmailCode, session, sessionGeneration, verifyEmailCode, watchSession, type Session,
+} from '../../data/cloudbase';
 import { cloudScope, openCloudDatabase } from '../../data/localDatabase';
 import { useCloudPeriodDatabase } from '../../data/periodDatabase';
 import { watchCloudCache } from '../../data/cloudStore';
@@ -63,21 +68,72 @@ export function CloudGate({ children }: { children: ReactNode }) {
   const [resendCooldown, setResendCooldown] = useState(0);
   const [scope, setScope] = useState<CloudScope>();
   const [status, setStatus] = useState<SyncStatus>({ phase: 'waiting', pending: 0, conflicts: [] });
+  const [authPaused, setAuthPaused] = useState(false);
+  const [authPauseReason, setAuthPauseReason] = useState('');
+  const [reauthOpen, setReauthOpen] = useState(false);
+  const [reauthEmail, setReauthEmail] = useState('');
+  const [reauthVerification, setReauthVerification] = useState('');
+  const [reauthCode, setReauthCode] = useState('');
+  const [reauthError, setReauthError] = useState('');
+  const [reauthBusy, setReauthBusy] = useState(false);
+  const [reauthCooldown, setReauthCooldown] = useState(0);
+  const [pendingSwitch, setPendingSwitch] = useState<{ session: Session; expectedGeneration: string } | null>(null);
   const engine = useRef<ReturnType<typeof startCloudSync>>();
   const openingAccount = useRef<Promise<void>>();
   const exiting = useRef(false);
   const submitting = useRef(false);
+  const reauthSubmitting = useRef(false);
+  const authPausedRef = useRef(false);
+  const pausedSessionKey = useRef<string | undefined>(undefined);
   const codeInputRef = useRef<HTMLInputElement>(null);
+  const reauthCodeInputRef = useRef<HTMLInputElement>(null);
   const cooldownUntilByEmail = useRef(new Map<string, number>());
   const proof = useRef<{ verification: string; code: string; token: string }>();
+  const reauthProof = useRef<{ verification: string; code: string; token: string }>();
 
   const signOut = useCallback(() => {
     if (exiting.current) return;
     exiting.current = true;
     engine.current?.stop();
+    persistPageSession();
+    setReauthOpen(false);
     setPage('exiting');
     void forgetSession().finally(() => location.reload());
   }, []);
+
+  const resetReauthVerification = useCallback(() => {
+    setReauthVerification('');
+    setReauthCode('');
+    reauthProof.current = undefined;
+    setReauthError('');
+    setPendingSwitch(null);
+  }, []);
+
+  const pauseAuth = useCallback((reason: CloudError, failedGeneration?: string) => {
+    persistPageSession();
+    pausedSessionKey.current = failedGeneration ?? sessionGeneration(session());
+    authPausedRef.current = true;
+    setAuthPaused(true);
+    setAuthPauseReason(message(reason));
+  }, []);
+
+  const resumeFromPause = useCallback((nextEmail?: string) => {
+    pausedSessionKey.current = undefined;
+    authPausedRef.current = false;
+    setAuthPaused(false);
+    setAuthPauseReason('');
+    setReauthOpen(false);
+    resetReauthVerification();
+    if (nextEmail) setEmail(nextEmail);
+    engine.current?.resume();
+  }, [resetReauthVerification]);
+
+  const openReauth = useCallback(() => {
+    setReauthEmail(current => current || email);
+    setReauthError('');
+    setPendingSwitch(null);
+    setReauthOpen(true);
+  }, [email]);
 
   const openAccount = useCallback(({ invitation, retryPage }: Setup = {}) => {
     if (openingAccount.current) return openingAccount.current;
@@ -111,26 +167,41 @@ export function CloudGate({ children }: { children: ReactNode }) {
       if (!next || (cloudScope && next.userId !== cloudScope.userId)) {
         exiting.current = true;
         engine.current?.stop();
+        persistPageSession();
+        setReauthOpen(false);
         setPage('exiting');
         location.reload();
+      } else if (cloudScope && next.userId === cloudScope.userId) {
+        const nextGen = sessionGeneration(next);
+        if (authPausedRef.current && nextGen && nextGen !== pausedSessionKey.current) {
+          resumeFromPause(next.email);
+        }
       } else if (!cloudScope) {
         void openAccount();
       }
     });
-  }, [openAccount]);
+  }, [openAccount, resumeFromPause]);
 
+  const activeSpaceId = scope?.spaceId;
+  const activeUserId = scope?.userId;
   useEffect(() => {
-    if (!scope || page !== 'ready') return;
-    const sync = startCloudSync(scope, setStatus, signOut);
+    if (!activeSpaceId || !activeUserId || page !== 'ready') return;
+    const syncScope: CloudScope = { spaceId: activeSpaceId, userId: activeUserId, members: 1 };
+    const sync = startCloudSync(syncScope, setStatus, pauseAuth);
     engine.current = sync;
     const updateMembers = () => {
-      if (navigator.onLine) void lookupSpace(scope.userId).then(next => {
-        if (next && !exiting.current && next.members !== scope.members) setScope(next);
+      if (!navigator.onLine || authPausedRef.current) return;
+      const reqGen = sessionGeneration(session());
+      void lookupSpace(activeUserId).then(next => {
+        if (!next || exiting.current || authPausedRef.current) return;
+        if (sessionGeneration(session()) !== reqGen) return;
+        setScope(current => current && current.spaceId === next.spaceId && current.userId === next.userId && current.members === next.members
+          ? current : next);
       }).catch(() => {});
     };
     const timer = window.setInterval(updateMembers, 30000);
     return () => { sync.stop(); clearInterval(timer); };
-  }, [scope, page, signOut]);
+  }, [activeSpaceId, activeUserId, page, pauseAuth]);
 
   function startCooldown(targetEmail: string) {
     const key = targetEmail.trim().toLowerCase();
@@ -157,6 +228,111 @@ export function CloudGate({ children }: { children: ReactNode }) {
     const timer = window.setTimeout(() => syncCooldown(email), 1000);
     return () => clearTimeout(timer);
   }, [resendCooldown, email]);
+
+  function startReauthCooldown(targetEmail: string) {
+    const key = targetEmail.trim().toLowerCase();
+    cooldownUntilByEmail.current.set(key, Date.now() + 30000);
+    setReauthCooldown(30);
+  }
+
+  function syncReauthCooldown(targetEmail: string) {
+    const until = cooldownUntilByEmail.current.get(targetEmail.trim().toLowerCase()) ?? 0;
+    const remaining = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+    setReauthCooldown(remaining);
+  }
+
+  useEffect(() => {
+    if (reauthCooldown <= 0) return;
+    const timer = window.setTimeout(() => syncReauthCooldown(reauthEmail), 1000);
+    return () => clearTimeout(timer);
+  }, [reauthCooldown, reauthEmail]);
+
+  useEffect(() => {
+    if (reauthOpen && reauthVerification && !pendingSwitch) {
+      syncReauthCooldown(reauthEmail);
+      reauthCodeInputRef.current?.focus();
+    }
+  }, [reauthOpen, reauthVerification, pendingSwitch, reauthEmail]);
+
+  async function sendReauthCode(target: string) {
+    const until = cooldownUntilByEmail.current.get(target.toLowerCase()) ?? 0;
+    const remaining = Math.ceil((until - Date.now()) / 1000);
+    if (remaining > 0) {
+      syncReauthCooldown(target);
+      setReauthError(`请等待 ${remaining} 秒后再重新发送验证码。`);
+      return;
+    }
+    const nextId = await sendEmailCode(target, false);
+    setReauthVerification(nextId);
+    setReauthCode('');
+    reauthProof.current = undefined;
+    startReauthCooldown(target);
+  }
+
+  async function resendReauthCode() {
+    const target = reauthEmail.trim();
+    if (reauthSubmitting.current || !target) return;
+    reauthSubmitting.current = true;
+    setReauthBusy(true);
+    setReauthError('');
+    try {
+      await sendReauthCode(target);
+    } catch (reason) {
+      setReauthError(message(reason));
+    } finally {
+      reauthSubmitting.current = false;
+      setReauthBusy(false);
+    }
+  }
+
+  async function submitReauth(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (reauthSubmitting.current || !scope) return;
+    const target = reauthEmail.trim();
+    if (!target) return;
+    reauthSubmitting.current = true;
+    setReauthBusy(true);
+    setReauthError('');
+    try {
+      if (!reauthVerification) {
+        await sendReauthCode(target);
+      } else {
+        const enteredCode = reauthCode.trim();
+        if (reauthProof.current?.verification !== reauthVerification || reauthProof.current.code !== enteredCode) {
+          reauthProof.current = {
+            verification: reauthVerification,
+            code: enteredCode,
+            token: await verifyEmailCode(reauthVerification, enteredCode),
+          };
+        }
+        const result = await reauthenticate(target, reauthProof.current.token, scope.userId);
+        if (result.matched) {
+          resumeFromPause(result.session.email);
+        } else {
+          setPendingSwitch({ session: result.session, expectedGeneration: result.expectedGeneration });
+        }
+      }
+    } catch (reason) {
+      setReauthError(message(reason));
+    } finally {
+      reauthSubmitting.current = false;
+      setReauthBusy(false);
+    }
+  }
+
+  async function confirmSwitchAccount() {
+    if (!pendingSwitch || !scope || exiting.current) return;
+    exiting.current = true;
+    engine.current?.stop();
+    persistPageSession();
+    setReauthOpen(false);
+    setPage('exiting');
+    try {
+      await commitSession(pendingSwitch.session, scope.userId, pendingSwitch.expectedGeneration);
+    } finally {
+      location.reload();
+    }
+  }
 
   useEffect(() => {
     if (verification && !emailVerified) {
@@ -274,8 +450,43 @@ export function CloudGate({ children }: { children: ReactNode }) {
   </section></div>;
 
   if (page === 'ready' && scope) return <AccountContext.Provider value={{
-    email, scope, status, signOut, retry: () => engine.current?.retry(),
-  }}>{children}</AccountContext.Provider>;
+    email, scope, status, authPaused, authPauseReason, openReauth, signOut, retry: () => engine.current?.retry(),
+  }}>
+    {children}
+    {reauthOpen && <Modal
+      title={pendingSwitch ? '确认切换账号？' : '重新验证以恢复同步'}
+      canClose={() => !reauthBusy}
+      onClose={() => { if (!reauthBusy) { setReauthOpen(false); setPendingSwitch(null); setReauthError(''); } }}
+    >
+      {pendingSwitch ? <div className="cloud-reauth-form">
+        <p>你验证的邮箱（<strong>{pendingSwitch.session.email}</strong>）对应另一个账号。</p>
+        <p className="settings-intro">切换到该账号将重新打开应用。当前账号（{email}）未同步的本机修改与未提交草稿仍会按账号隔离安全保留在这台设备，不会丢失。</p>
+        <div className="confirm-actions">
+          <Button type="button" variant="soft" data-autofocus onClick={resetReauthVerification}>保留当前账号</Button>
+          <Button type="button" variant="danger" onClick={() => void confirmSwitchAccount()}>切换到此账号</Button>
+        </div>
+      </div> : <form className="cloud-reauth-form" onSubmit={submitReauth}>
+        <p className="settings-intro">{authPauseReason || '登录已过期，同步已暂停。'} 重新验证当前账号后将原位恢复同步，不会丢失页面上的未提交内容。</p>
+        <label>邮箱<input type="email" autoComplete="email" required value={reauthEmail} readOnly={!!reauthVerification} disabled={reauthBusy}
+          onChange={event => setReauthEmail(event.currentTarget.value)}/></label>
+        {reauthVerification && <p role="status">验证码已发送，请查收邮件。</p>}
+        {reauthVerification && <label>邮箱验证码<input ref={reauthCodeInputRef} inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6}"
+          maxLength={6} value={reauthCode} disabled={reauthBusy} onChange={event => setReauthCode(event.currentTarget.value)}/></label>}
+        <Button type="submit" disabled={reauthBusy}>{reauthBusy ? '请稍候…' : reauthVerification ? '验证并恢复同步' : '发送验证码'}</Button>
+        {reauthVerification && <div className="cloud-actions">
+          <Button type="button" variant="soft" disabled={reauthBusy || reauthCooldown > 0} onClick={() => void resendReauthCode()}>
+            {reauthCooldown > 0 ? `重新发送 (${reauthCooldown}s)` : '重新发送验证码'}
+          </Button>
+          <Button type="button" variant="ghost" disabled={reauthBusy} onClick={resetReauthVerification}>更换邮箱</Button>
+        </div>}
+        {reauthError && <p className="error-message" role="alert">{reauthError}</p>}
+        <div className="cloud-actions">
+          <Button type="button" variant="ghost" disabled={reauthBusy} onClick={() => setReauthOpen(false)}>稍后验证</Button>
+          <Button type="button" variant="ghost" disabled={reauthBusy} onClick={signOut}>退出登录</Button>
+        </div>
+      </form>}
+    </Modal>}
+  </AccountContext.Provider>;
 
   return <div className="app-shell"><main ref={entrySurface} className="phone cloud-gate">
     <div className="cloud-gate-content">

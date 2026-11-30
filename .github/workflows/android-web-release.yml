@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       shell_code:
-        description: APK shell (2 keeps legacy full-package support; 3 supports file updates)
+        description: APK shell (3 is active with file updates; 2 is frozen for legacy emergency maintenance only)
         required: true
         default: '3'
         type: choice

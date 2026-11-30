@@ -1,6 +1,26 @@
 # 当前开发检查点
 
-## 2026-11-30 历史包袱清理（Batch A + Batch B）与基线核对
+## 2026-11-30 专项推进（P2-06 归档瘦身 + 历史工作流退役 + 专项 3 前置核查）
+- **远端 `origin/main` 已合并基线**：`fbf9be4`（PR #38 已合并并发布 `android-web-shell-3-web-9`）。注：生产 SQL 迁移、CloudBase 代理接入客户端与真实账号验收、实机验收仍待完成。
+- **Batch 1（P2-06，本地 `main` 提交 `0d46195`，未推送）**：
+  - 将 `public/review/` 全部 187 文件（50,757,733 字节 / 48.41 MB，来源 `fbf9be4`）打包生成 `cozy-days-review-evidence-fbf9be4.tar.gz`（SHA-256 `dc8342d6358407570d990964daae9434c31bc283440d23c6af76257a2d5ffc96`）、`SHA256SUMS.txt` 与 `manifest.json`，上传至独立非 Latest GitHub Release `review-evidence-archive-20261130`（确认 `Latest` 仍为 `android-web-shell-3-web-9`），并完成**匿名 HTTPS 下载与 187/187 逐文件 SHA-256 校验**。
+  - 修改 `vite.config.ts`（`command === 'build'` 时使用 `webPublicAssets()`，默认仅复制轻量 `/review/` 静态壳，保留 `COZY_INCLUDE_REVIEW_MEDIA=true` 完整开关；`vite dev` 保持完整 `public/` 静态服务），新增 `public/review/archive-manifest.json`，更新 `public/review/index.html`、`public/review/review.js`（保留纯静态及相对路径/子路径兼容）及 `tests/pages.spec.ts`（含瘦身防回归断言）。
+  - 实测 `dist/review/` 与 `dist-pages/review/` 由 **187 文件（48.41 MB）瘦身至 5 文件（23.21 KB）**，`sw.js` 正常收录 `assets/` 与 `icons/`。
+  - 验证：`npm run build`、`build:pages`（cloud/local）、`build:android` 全通过；`test:ci:policy` 21/21 通过；`playwright.pages.config.ts` 5/5 通过；dev 模式 `anniversary-assets` + `period-assets` 9/9 通过（Windows 沙箱 `webServer` teardown 仍需手动终止）。
+- **Batch 2（历史工作流退役与 shell2 冻结盘点，本地 `main` 提交待推送）**：
+  - 安全退役两个一次性历史工作流：`.github/workflows/android-draft-archive.yml`（Run `40104811391`，制品已留存 Draft Release `v0.2.1-android.1`）与 `.github/workflows/android-device-test.yml`（Run `44932335116`，硬编码旧基线）。保留全部 8 个现役工作流。
+  - 按 2026-11-22 授权条款 6 保持 `shell2` 冻结态（不删除紧急维护支持与公开历史资产），在 `.github/workflows/android-web-release.yml` 明确标注 `shell_code: 2` 为冻结态紧急维护专用，并新增 `docs/archive/WORKFLOW_AND_SHELL2_RETIREMENT.md` 记录退役依据、恢复办法与 `shell2` 退役前设备盘点清单。
+  - 验证：`test:ci:policy` 21/21 通过；`lunar-validation.test.mjs` 1/1 通过（`test:android:auto` 11/13 通过，其余 2 项为 Windows 沙箱 CRLF / Git Bash 环境限制，Linux CI 正常）。
+- **专项 3（待用户确认前提后推进）**：
+  - **CloudBase 代理真实验收**：需用户提供/确认专用测试邮箱与隔离测试空间（不占用正式两人席位）。
+  - **`003_lunar_validation.sql` 生产迁移**：离线 PGlite 测试已通过；涉及生产数据库操作须暂停，待用户完成线上只读盘点与可验证备份并就具体 SQL 操作明确授权后执行。
+- **下一步**：按需将本地 `main` 上的 Batch 1 + Batch 2 推送一次性远端 PR 分支走 `verify` 门禁；同时等待用户确认专项 3 前置资源/授权及 `shell2` 实机盘点。
+
+---
+
+以下保留此前批次的历史检查点供追溯；当前状态以上方 2026-11-30 记录及 Git 为准。
+
+## 2026-11-30 历史包袱清理（Batch A + Batch B，已于 PR #38 `fbf9be4` 合并）
 - **远端 `origin/main` 已合并基线**：`1d81f55`（已含 PR #35 `e69c779`、PR #36 `87b3d2c`、PR #37 `1d81f55`）。注：代码已合并进 `main`，**不代表**生产 SQL 迁移已执行、CloudBase 代理已接入客户端或完成真实账号验收，也不代表实机验收已完成（当前 `src/data/cloudbase.ts` 仍直连 CloudBase 网关）。
 - **Batch A（本地 `main` 提交 `a6b0aed`，未推送）**：
   - 删除 `src/features/anniversary/AnniversaryDoodle.tsx`、`artwork.ts`、`src/assets/placeholders/*`、`ExampleUnitTest.java`、`ExampleInstrumentedTest.java`；移除 `cloudbase.ts` 未使用导出 `cloudEnabled`、`anniversary/model.ts` 未使用常量 `icons`（保留 `Anniversary.icon` 字段）及 `App.tsx` 不可达的 `@capacitor/keyboard` 分支；卸载 `@capacitor/keyboard` 并执行 `cap sync android`；同步更新 `docs/anniversary.md`。

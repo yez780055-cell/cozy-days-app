@@ -28,7 +28,7 @@
   flex: none;
 }
 .todo-today-btn {
-  min-height: 36px;
+  min-height: var(--touch);
   padding: 6px 12px;
   border-radius: 12px;
   background: var(--brand-soft);
@@ -37,7 +37,7 @@
   font-weight: 600;
 }
 .todo-heading-actions > .button:last-child {
-  min-height: 38px;
+  min-height: var(--touch);
   padding: 6px 14px;
   border-radius: 12px;
   font-size: 13px;
@@ -71,8 +71,8 @@
   font-weight: 600;
 }
 .todo-month .icon-button {
-  min-width: 34px;
-  min-height: 34px;
+  min-width: var(--touch);
+  min-height: var(--touch);
 }
 .todo-week, .calendar-grid {
   display: grid;

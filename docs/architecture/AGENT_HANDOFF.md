@@ -1,5 +1,15 @@
 # 当前开发检查点
 
+## 2026-11-30 Cozy Days 2.0 UI 重构第 3 批（生理期与纪念日页重构）
+- **实施范围**：
+  - 生理期页重构（`CycleSummary.tsx`、`PeriodCalendar.tsx`、`PeriodArt.tsx`、`period.css`）：`CycleOverview` 补齐下次预测倒计时、周期进度条与开始/预计日期；`PeriodCalendar` 收进纸面卡片，实现连续经期/易孕期胶囊区间与 `data-diary` 伪元素日记圆点（保持格内仅 `<span>` 与 `32px` 触控标注）；`PeriodArt` 将 9 种心情统一为柔和线条 SVG 图标；`period.css` 为经期开关加入 `translateX` 丝滑过渡动画，保持选择按钮 `44px` 最小触控高度。
+  - 纪念日页重构（`AnniversaryPage.tsx`、`anniversary.css`）：移除三道杠折叠菜单，将「全部 / 即将到来 / 累计中 / 已过去」筛选胶囊直接外露至搜索栏下方；新建/编辑表单补齐「主题票根色」（恋爱/生日/生活/成长）选择，列表与票根同步呈现主题色标；精选卡升级为暖桃藕粉渐变双线边框票券风格。
+  - 测试适配（`tests/anniversary-list.spec.ts`、`tests/anniversary-timing-list.spec.ts`）：更新为直接点击外露的「纪念日筛选」胶囊。
+- **验证结果**：
+  - `npm run build`、`npm run build:pages`、`npm run build:android`（`tsc -b && vite build`）全部通过。
+  - Playwright 影响集：`anniversary-list` (4)、`anniversary-timing-list` (3)、`anniversary-visual` (3)、`anniversary` (3)、`period-ux` (6)、`period` (4) 共 23 项在 `COZY_E2E_PORT=5182` 全部 `ok`；调整 `.period-choices .button` 最小高度回 `44px` 后，`period-assets` (5) 在 `COZY_E2E_PORT=5183` 全部 `ok`（注：Windows 沙箱中 `webServer` teardown 仍需手动结束任务）。未构建 APK，未推送远端或创建 PR。
+- **下一步**：Cozy Days 2.0 UI 重构 3 个批次均已完成，可按需运行本地预览验收或进入 PR 交付流程。
+
 ## 2026-11-30 Cozy Days 2.0 UI 重构第 2 批（首页与待办页重构）
 - **实施范围**：
   - 首页重构（`HomePage.tsx`、`home.css`）：顶部增加快速记一条待办 `+` 按钮与内联输入条；Hero 场景改为局部径向柔光遮罩以露出星星灯串与台灯，支持点击切换早/午/晚问候语；今日待办卡支持直接勾选完成/取消、展示进度胶囊与进度条；移除与底部 Tab 重复的 3 颗快捷按钮，补齐「生理期轻摘要卡」（周期天数、状态、预测倒计时与细进度条），并将纪念日卡升级为日历票根样式。

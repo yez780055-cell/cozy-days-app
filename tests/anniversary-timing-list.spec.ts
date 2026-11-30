@@ -111,8 +111,7 @@ test('旧备份恢复后按计时方式展示，搜索、切换视图、编辑�
   await dialog.getByRole('button', { name: '保存纪念日' }).click();
   await expect(dialog).toHaveCount(0);
   await page.getByRole('button', { name: '返回纪念日列表' }).click();
-  await page.getByRole('button', { name: '纪念日菜单' }).click();
-  await page.getByRole('button', { name: '已过去', exact: true }).click();
+  await page.getByRole('group', { name: '纪念日筛选' }).getByRole('button', { name: '已过去', exact: true }).click();
   await expect(cards).toHaveCount(1);
   await expect(card('当天事项')).toHaveAccessibleDescription('已过去 1 天');
   await card('当天事项').click();

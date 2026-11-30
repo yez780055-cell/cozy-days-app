@@ -27,9 +27,7 @@ test('sort, repeat, leap day, shared dates and editing',async({page})=>{
  await expect(cards.nth(2)).toContainText('闰日');
  await expect(cards.nth(2)).toContainText('8');
  await expect(cards.nth(3)).toContainText('过去');
- const menu = page.getByRole('button', { name:'纪念日菜单', exact:true });
- await menu.click();
- await page.getByRole('button',{name:'已过去',exact:true}).click();
+ await page.getByRole('group', { name:'纪念日筛选' }).getByRole('button',{name:'已过去',exact:true}).click();
  await expect(cards).toHaveCount(1);
  await expect(cards.first()).toContainText('过去');
  await page.getByRole('button',{name:'清除筛选：已过去'}).click();

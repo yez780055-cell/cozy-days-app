@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { cloudChanged } from '../../data/cloudTypes';
-import { ArrowLeft, Camera, LayoutGrid, List, Menu, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { ArrowLeft, Camera, LayoutGrid, List, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { Button } from '../../components/Button';
 import { Modal } from '../../components/Modal';
 import { DateWheelPicker } from './DateWheelPicker';
@@ -11,6 +11,7 @@ import { AnniversaryArt } from './AnniversaryArt';
 import { useAndroidBack } from '../../native/back';
 import './anniversary.css';
 const filters = ['全部', '即将到来', '累计中', '已过去'] as const;
+const themes = ['恋爱', '生日', '生活', '成长'] as const;
 const timingLabels = { countdown: '倒计时', cumulative: '正计时' };
 const listOrder = { today: 0, upcoming: 0, cumulative: 1, past: 2 };
 const timingPrefix = { today: '', upcoming: '还有', cumulative: '累计', past: '已过去' };
@@ -21,10 +22,16 @@ function eventType(row: Anniversary) {
   return row.yearly && (row.theme === '恋爱' || resolvedTimingMode(row) === 'cumulative') ? '周年' : row.theme;
 }
 
+function themeTone(theme: string) {
+  if (theme === '生日') return 'birthday';
+  if (theme === '恋爱' || theme === '周年') return 'yearly';
+  if (theme === '成长') return 'growth';
+  return 'life';
+}
+
 function DateTicket({ row, date = row.date }: { row: Anniversary; date?: string }) {
-  const type = eventType(row);
-  const tone = type === '生日' ? ' ann-ticket--birthday' : type === '周年' ? ' ann-ticket--yearly' : '';
-  return <time className={`ann-ticket${tone}`} dateTime={date}>
+  const tone = themeTone(eventType(row));
+  return <time className={`ann-ticket ann-ticket--${tone}`} dateTime={date}>
     <span>{monthNames[Number(date.slice(5, 7)) - 1]}</span><b>{date.slice(8)}</b>
   </time>;
 }
@@ -46,6 +53,14 @@ function AnniversaryForm({ value, onSave, busy, onDirty }: { value: Anniversary;
   function submit(event: FormEvent) { event.preventDefault(); if (!dateOpen && specialValid) void onSave({ ...draft, timingMode: mode }); }
   return <form className="ann-form" onSubmit={submit}>
     <label>纪念日名称<input data-autofocus aria-label="纪念日名称" required maxLength={60} value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} placeholder="输入名称"/></label>
+    <div className="ann-theme-field">
+      <span>主题票根色</span>
+      <div className="ann-theme-grid" role="group" aria-label="主题票根色">
+        {themes.map(th => <button type="button" key={th} aria-pressed={draft.theme === th}
+          className={`ann-theme-opt ann-theme-opt--${themeTone(th)}`}
+          onClick={() => setDraft({ ...draft, theme: th })}>{th}</button>)}
+      </div>
+    </div>
     <div className="ann-edit-row"><span>起始日期</span><button type="button" className="ann-date-trigger" aria-label="选择日期" aria-expanded={dateOpen} onClick={() => setDateOpen(!dateOpen)}>{draft.date.replace(/-/g, ' / ')} <span aria-hidden="true">›</span></button></div>
     {dateOpen && <DateWheelPicker value={draft} onDirty={setDateDirty} onCancel={() => setDateOpen(false)} onConfirm={patch => { setDraft({ ...draft, ...patch }); setDateOpen(false); }}/>}
     <div className="ann-edit-row"><span>历法</span><button type="button" className="ann-date-trigger" onClick={() => setDateOpen(!dateOpen)}>{draft.calendar === 'lunar' ? lunarLabel(draft) : '公历'} <span aria-hidden="true">›</span></button></div>
@@ -67,8 +82,6 @@ export default function AnniversaryPage({initialAdd=false}:{initialAdd?:boolean}
   const [filter, setFilter] = useState<typeof filters[number]>('全部');
   const [query, setQuery] = useState('');
   const [grid, setGrid] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuButton = useRef<HTMLButtonElement>(null);
   const pageScroll = useRef<HTMLElement>(null);
   const libraryScroll = useRef(0);
   const [editor, setEditor] = useState<Anniversary | null>(() => initialAdd ? newAnniversary(dateKey()) : null);
@@ -83,7 +96,6 @@ export default function AnniversaryPage({initialAdd=false}:{initialAdd?:boolean}
   const [error, setError] = useState('');
   const [saveStatus, setSaveStatus] = useState('');
   useAndroidBack('page', detailId !== undefined, () => setDetailId(undefined));
-  useAndroidBack('overlay', menuOpen && detailId === undefined, closeMenu);
   useLayoutEffect(() => {
     if (pageScroll.current) pageScroll.current.scrollTop = detailId === undefined ? libraryScroll.current : 0;
   }, [detailId]);
@@ -152,7 +164,6 @@ export default function AnniversaryPage({initialAdd=false}:{initialAdd?:boolean}
     setError('');
     setDetailId(row.id);
   }
-  function closeMenu() { setMenuOpen(false); menuButton.current?.focus(); }
   const sorted = rows.map(row => ({ row, status: timing(row, today) })).sort((a, b) => {
     const group = listOrder[a.status.kind] - listOrder[b.status.kind];
     const age = a.status.kind === 'cumulative'
@@ -209,14 +220,7 @@ export default function AnniversaryPage({initialAdd=false}:{initialAdd?:boolean}
     </section> : <section ref={pageScroll} className="ann-page ann-library" aria-label="纪念日收藏">
       <header className="ann-bar">
         <div className="ann-title"><p>我们的收藏</p><h1>纪念日</h1></div>
-        <div className="ann-menu" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}
-          onKeyDown={event => { if (menuOpen && event.key === 'Escape') closeMenu(); }}>
-          <button ref={menuButton} className="icon-button" type="button" aria-label="纪念日菜单" aria-controls="ann-menu-options" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}><Menu size={20}/></button>
-          <div id="ann-menu-options" className="ann-menu-options" hidden={!menuOpen} aria-label="纪念日筛选">
-            {filters.map(name => <Button key={name} variant="ghost" aria-pressed={filter === name} onClick={() => { setFilter(name); closeMenu(); }}>{name}</Button>)}
-          </div>
-        </div>
-        <button type="button" className="icon-button" aria-label="新增纪念日" disabled={!loaded} onClick={create}><Plus size={20}/></button>
+        <Button className="ann-add-btn" aria-label="新增纪念日" disabled={!loaded} onClick={create}><Plus size={18} strokeWidth={2}/>新增</Button>
       </header>
       {featured ? <button type="button" className={`ann-featured${featured.row.backgroundImage ? ' ann-featured--photo' : ''}`} onClick={() => openDetail(featured.row)}>
         <span className="ann-featured-copy"><span className="ann-featured-meta">{featured.days === 0 ? '今天' : '最近纪念日'}</span>
@@ -236,8 +240,11 @@ export default function AnniversaryPage({initialAdd=false}:{initialAdd?:boolean}
         <header className="ann-list-heading"><h2 id="ann-collection">收藏的日子</h2><span>{visible.length}</span></header>
         {saveStatus && !error && <p className="ann-visually-hidden" role="status">{saveStatus}</p>}
         <div className="ann-tools">
-          <label className="ann-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label="搜索纪念日" placeholder="搜索纪念日" value={query} onChange={event => setQuery(event.target.value)}/></label>
+          <label className="ann-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label="搜索纪念日" placeholder="搜索纪念日或主题…" value={query} onChange={event => setQuery(event.target.value)}/></label>
           <button type="button" className="icon-button" aria-label="网格视图" aria-pressed={grid} onClick={() => setGrid(!grid)}>{grid ? <List size={20}/> : <LayoutGrid size={20}/>}</button>
+        </div>
+        <div className="ann-filter-pills" role="group" aria-label="纪念日筛选">
+          {filters.map(name => <button type="button" key={name} aria-pressed={filter === name} onClick={() => setFilter(name)}>{name}</button>)}
         </div>
         {filter !== '全部' && <Button variant="soft" className="ann-filter-clear" aria-label={`清除筛选：${filter}`} onClick={() => setFilter('全部')}>{filter} ×</Button>}
         <div className={`ann-list${grid ? ' ann-grid' : ''}`} aria-live="polite">
@@ -249,7 +256,10 @@ export default function AnniversaryPage({initialAdd=false}:{initialAdd?:boolean}
                 <DateTicket row={row} date={row.calendar === 'lunar' && status.kind !== 'cumulative' ? status.occurrence : row.date}/>
                 <span className="ann-card-copy">
                   <strong>{row.name}</strong>
-                  {row.calendar === 'lunar' && <small className="ann-lunar-label">☾ {lunarLabel(row)}</small>}
+                  <span className="ann-card-tags">
+                    <small className={`ann-theme-badge ann-theme-badge--${themeTone(row.theme)}`}>{row.theme}</small>
+                    {row.calendar === 'lunar' && <small className="ann-lunar-label">☾ {lunarLabel(row)}</small>}
+                  </span>
                 </span>
                 <span className="ann-count" aria-label={status.label}>{status.kind === 'today' ? '今天' : <><b>{Math.abs(status.days)}</b><small>{status.kind === 'upcoming' ? '天后' : status.kind === 'past' ? '天前' : '天'}</small></>}</span>
               </button>

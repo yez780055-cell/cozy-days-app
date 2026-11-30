@@ -19,6 +19,8 @@ for (const viewport of [
     expect(widths).toEqual(Array(4).fill(viewport.width / 4));
 
     await page.locator('.home-settings').click();
+    await expect(nav).toHaveCount(0);
+    await page.getByRole('button', { name: '返回上一页', exact: true }).click();
     await expect(module('首页')).toHaveAttribute('aria-current', 'page');
     await module('待办').click();
     await expect(module('待办')).toHaveAttribute('aria-current', 'page');

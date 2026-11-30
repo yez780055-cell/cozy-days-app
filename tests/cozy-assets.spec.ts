@@ -28,7 +28,7 @@ for (const [width, height] of [[360, 740], [393, 852], [430, 932]]) {
     expect(catRatio).toBeLessThan(.08);
 
     await openTodos(page);
-    await expect(page.getByText('这一天的清单是空的。')).toBeVisible();
+    await expect(page.getByText('这一天还没有未完成的小事，慢慢休息吧')).toBeVisible();
     const tasks = ['准备下周的设计稿', '整理一下房间', '看一本喜欢的书', '晚上做十分钟拉伸'];
     for (const task of tasks) await addTodo(page, task);
     await page.reload();

@@ -98,7 +98,7 @@ test('已保存的分类列表不会被新预设覆盖或补回',async({page})=>
 for(const [width,height] of [[360,740],[393,852],[430,932]])test('空状态、完成文字及多条撤销不遮挡 '+width+'x'+height,async({page})=>{
   await page.setViewportSize({width,height});await page.goto('/');await openTodos(page);
   const addButton=page.getByRole('button',{name:'新增待办',exact:true});
-  await expect(page.getByRole('region',{name:'待办列表'})).toContainText('这一天的清单是空的');
+  await expect(page.getByRole('region',{name:'待办列表'})).toContainText('这一天还没有未完成的小事，慢慢休息吧');
   await expect(addButton).toBeVisible();
   for(const text of ['一号任务','二号任务','三号任务'])await add(page,text);
   await page.clock.install();

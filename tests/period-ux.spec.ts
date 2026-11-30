@@ -49,6 +49,8 @@ test('same-day undo removes the open interval; a later date closes an inclusive 
   await cycleInfo(page);
   await expect(page.getByText('暂无周期预测')).toBeVisible();
 
+  await page.getByRole('button', { name: '返回设置', exact: true }).click();
+  await page.getByRole('button', { name: '返回上一页', exact: true }).click();
   await open(page);
   await toggle(page).click();
   await page.clock.setFixedTime(new Date('2026-11-22T04:00:00Z'));

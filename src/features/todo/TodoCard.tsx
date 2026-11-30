@@ -120,7 +120,7 @@ export function TodoCard({ todo, category, showDate, onToggle, onEdit, onDelete,
       {todo.completed ? <RotateCcw size={22}/> : <Check size={24}/>}<span>{todo.completed?'恢复':'完成'}</span></button></div>
     <div className="swipe-rail swipe-rail--delete"><button ref={rightAction} type="button" className="swipe-action" tabIndex={-1}
       aria-label={`滑动删除：${todo.text}`} onClick={()=>void perform('delete')}><Trash2 size={22}/><span>删除</span></button></div>
-    <article ref={surface} className={`task-card ${todo.completed?'task-card--done':''}`} data-testid="todo-card"
+    <article ref={surface} className={`task-card ${todo.completed?'task-card--done':''} ${todo.favorite === true ? 'task-card--favorite' : ''}`} data-testid="todo-card"
       onPointerDown={down} onPointerMove={move} onPointerUp={up}
       onPointerCancel={()=>{gesture.current=null; if(!busy.current) paint(0,true);}}
       onClickCapture={event=>{if(performance.now()<suppressClickUntil.current){event.preventDefault();event.stopPropagation();}}}>

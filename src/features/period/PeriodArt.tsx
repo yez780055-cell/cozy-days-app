@@ -2,6 +2,7 @@ import { useId } from 'react';
 
 const drop = 'M12 2C9 7 5 11 5 15a7 7 0 0 0 14 0c0-4-4-8-7-13Z';
 const fillLevels = [22, 18, 15, 12, 5];
+
 export const symptomPaths: Record<string, string> = {
   腹痛: 'M8 4v2.5c0 2.7-3 5.2-3 9.2 0 1.7.6 3.2 1.5 4.3h11c.9-1.1 1.5-2.6 1.5-4.3 0-4-3-6.5-3-9.2V4M12.8 10l-2.9 4h4l-2.6 3.6',
   腰痛: 'M8 4c-.9 1.4-3.3 1.7-3.3 4.6 0 2.5 2.1 4.4 2.1 7.5l-.4 4M15.5 4c.9 1.4 3.3 1.7 3.3 4.6 0 .9-.3 1.8-.7 2.5m-.9 6.4.4 2.6M11.8 6v1.1m0 2.6v1.1m0 2.6v1.1m0 2.6v1.1M16 14.3h5m-2.5-2.5v5',
@@ -15,22 +16,26 @@ export const symptomPaths: Record<string, string> = {
 };
 
 export const moodFaces: Record<string, string> = {
-  开心: '😊', 平静: '🙂', 放松: '😌', 疲倦: '😪', 焦虑: '😰',
-  低落: '😔', 易怒: '😠', 敏感: '🥺', 难过: '😢',
+  开心: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM8.5 14s1.3 2 3.5 2 3.5-2 3.5-2M9 9.5h.01M15 9.5h.01',
+  平静: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM9 14.8h6M9 9.5h.01M15 9.5h.01',
+  放松: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM7.8 10.2c.6-.8 1.6-.8 2.2 0M14 10.2c.6-.8 1.6-.8 2.2 0M9 14.5s1.2 1.5 3 1.5 3-1.5 3-1.5',
+  疲倦: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM8 10h2.5M13.5 10H16M9.5 15.5c.8-.7 4.2-.7 5 0',
+  焦虑: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM8 15.5q1.3-1.2 2.6 0t2.8 0 2.6 0M9 9.5h.01M15 9.5h.01',
+  低落: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM8.5 16s1.4-2 3.5-2 3.5 2 3.5 2M9 9.5h.01M15 9.5h.01',
+  易怒: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM8 8.5l2.5 1.3M16 8.5l-2.5 1.3M8.8 15.6c1-.9 5.4-.9 6.4 0',
+  敏感: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM8.5 10.2c.5-.6 1.5-.6 2 0M13.5 10.2c.5-.6 1.5-.6 2 0M9.2 15.3c.8-.9 4.8-.9 5.6 0',
+  难过: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM8.5 16s1.4-2 3.5-2 3.5 2 3.5 2M9 9.5h.01M15 9.5h.01M15.5 12v1.6',
 };
 
-export function PeriodChoiceIcon({ field, option, index }: {field: 'flow' | 'symptoms' | 'mood'; option: string; index: number}) {
+export function PeriodChoiceIcon({ field, option, index }: { field: 'flow' | 'symptoms' | 'mood'; option: string; index: number }) {
   const fillId = useId();
-  if (field === 'mood') {
-    return <span className="period-choice-icon period-mood-emoji" aria-hidden="true">{moodFaces[option]}</span>;
-  }
-
   return <svg className="period-choice-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"
     fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
     {field === 'flow' ? <>
-      <defs><clipPath id={fillId}><path d={drop}/></clipPath></defs>
-      <path d={drop}/>
-      <rect x="4" y={fillLevels[index]} width="16" height="18" fill="currentColor" stroke="none" clipPath={`url(#${fillId})`}/>
-    </> : <path d={symptomPaths[option]}/>}
+      <defs><clipPath id={fillId}><path d={drop} /></clipPath></defs>
+      <path d={drop} />
+      <rect x="4" y={fillLevels[index]} width="16" height="18" fill="currentColor" stroke="none" clipPath={`url(#${fillId})`} />
+    </> : field === 'mood' ? <path d={moodFaces[option]} />
+      : <path d={symptomPaths[option]} />}
   </svg>;
 }

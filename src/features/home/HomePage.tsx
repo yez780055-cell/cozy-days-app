@@ -1,95 +1,290 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
-import { BookImage, ChevronRight, Droplet, Plus, SlidersHorizontal } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { Check, ChevronRight, Plus, SlidersHorizontal, Star } from 'lucide-react';
 import { Asset } from '../../components/Asset';
 import { Button } from '../../components/Button';
-import { anniversaryRepository, todoRepository, type Todo } from '../../data/database';
+import { DEFAULT_CATEGORY, canonicalTime } from '../../data/categories';
+import { anniversaryRepository, todoBaseline, todoRepository, type Todo } from '../../data/database';
 import { cloudChanged } from '../../data/cloudTypes';
+import { useWebUpdate } from '../../native/webUpdate';
+import { getUpdateState, subscribeToUpdate } from '../../pwa';
 import { nextImportantDate, type Anniversary } from '../anniversary/model';
+import { cycleStats, dateStatus, emptyData, type PeriodData } from '../period/model';
+import { periodRepository } from '../period/repository';
 import { todayKey, weekday } from '../todo/dates';
 import './home.css';
 
 type Destination = 'todo' | 'period' | 'anniversary';
 export type HomeStartup = Promise<[Todo[], Anniversary[]]>;
-export function HomePage({onNavigate,onSettings,startup,onInitialReady}:{onNavigate:(page:Destination,add?:boolean,all?:boolean)=>void;onSettings:()=>void;startup?:HomeStartup;onInitialReady?:(ready:boolean)=>void}) {
-  const [todos,setTodos]=useState<Todo[]>([]);
-  const [anniversaries,setAnniversaries]=useState<Anniversary[]>([]);
-  const [loaded,setLoaded]=useState(false);
-  const [error,setError]=useState(false);
-  const [today,setToday]=useState(todayKey);
-  useEffect(()=>{
-    let alive=true;
-    let sequence=0;
+
+const GREETINGS = ['早安，小饱', '午后好，小饱', '晚安，小饱', '今天好呀，小饱'] as const;
+
+function defaultGreetingIndex(): number {
+  const hour = new Date().getHours();
+  if (hour >= 5 && hour < 11) return 0;
+  if (hour >= 11 && hour < 18) return 1;
+  return 2;
+}
+
+export function HomePage({ onNavigate, onSettings, startup, onInitialReady }: {
+  onNavigate: (page: Destination, add?: boolean, all?: boolean) => void;
+  onSettings: () => void;
+  startup?: HomeStartup;
+  onInitialReady?: (ready: boolean) => void;
+}) {
+  const [todos, setTodos] = useState<Todo[]>([]);
+  const [anniversaries, setAnniversaries] = useState<Anniversary[]>([]);
+  const [periodData, setPeriodData] = useState<PeriodData>(emptyData);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState(false);
+  const [today, setToday] = useState(todayKey);
+  const [greetingIdx, setGreetingIdx] = useState(defaultGreetingIndex);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [quickAddText, setQuickAddText] = useState('');
+  const [quickAddError, setQuickAddError] = useState('');
+  const [busyTodoIds, setBusyTodoIds] = useState<number[]>([]);
+  const quickInputRef = useRef<HTMLInputElement>(null);
+
+  const webUpdate = useWebUpdate();
+  const pwaState = useSyncExternalStore(subscribeToUpdate, getUpdateState);
+  const hasPendingUpdate = import.meta.env.MODE === 'android'
+    ? Boolean(webUpdate.release) || webUpdate.status === 'available'
+    : pwaState === 'available' || pwaState === 'error';
+
+  const refreshAll = async (initial?: HomeStartup) => {
+    const [[tasks, dates], period] = await Promise.all([
+      initial ?? Promise.all([todoRepository.all(), anniversaryRepository.all()]),
+      periodRepository.load().catch(() => emptyData()),
+    ]);
+    return { tasks, dates, period };
+  };
+
+  useEffect(() => {
+    let alive = true;
+    let sequence = 0;
     const read = (initial?: HomeStartup) => {
-      const attempt=++sequence;
-      void (initial ?? Promise.all([todoRepository.all(),anniversaryRepository.all()])).then(([tasks,dates])=>{
-        if(alive && attempt===sequence){setTodos(tasks);setAnniversaries(dates);setLoaded(true);setError(false);}
-      }).catch(()=>{if(alive && attempt===sequence)setError(true);});
+      const attempt = ++sequence;
+      void refreshAll(initial).then(({ tasks, dates, period }) => {
+        if (alive && attempt === sequence) {
+          setTodos(tasks);
+          setAnniversaries(dates);
+          setPeriodData(period);
+          setLoaded(true);
+          setError(false);
+        }
+      }).catch(() => {
+        if (alive && attempt === sequence) setError(true);
+      });
     };
     read(startup);
-    const refresh=()=>setToday(todayKey());
-    const timer=window.setInterval(refresh,30000);
-    window.addEventListener('focus',refresh);
-    const changed=()=>read();
-    window.addEventListener(cloudChanged,changed);
-    return ()=>{alive=false;clearInterval(timer);window.removeEventListener('focus',refresh);window.removeEventListener(cloudChanged,changed);};
-  },[startup]);
-  useLayoutEffect(()=>{
+    const refresh = () => setToday(todayKey());
+    const timer = window.setInterval(refresh, 30000);
+    window.addEventListener('focus', refresh);
+    const changed = () => read();
+    window.addEventListener(cloudChanged, changed);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener(cloudChanged, changed);
+    };
+  }, [startup]);
+
+  useLayoutEffect(() => {
     if (!loaded || error || !onInitialReady) return;
     onInitialReady(true);
-    return ()=>onInitialReady(false);
-  },[loaded,error,onInitialReady]);
-  const tasks=todos.filter(item=>item.date===today);
-  const done=tasks.filter(item=>item.completed).length;
-  const overdue=todos.filter(item=>!item.completed && item.date<today).length;
+    return () => onInitialReady(false);
+  }, [loaded, error, onInitialReady]);
+
+  useEffect(() => {
+    if (quickAddOpen) quickInputRef.current?.focus();
+  }, [quickAddOpen]);
+
+  async function handleQuickAdd(event: FormEvent) {
+    event.preventDefault();
+    const text = quickAddText.trim();
+    if (!text) return;
+    setQuickAddError('');
+    try {
+      await todoRepository.add({
+        text,
+        date: today,
+        completed: false,
+        createdAt: Date.now(),
+        favorite: false,
+        categoryId: DEFAULT_CATEGORY,
+      });
+      const updated = await todoRepository.all();
+      setTodos(updated);
+      setQuickAddText('');
+      setQuickAddOpen(false);
+    } catch {
+      setQuickAddError('保存失败，请重试');
+    }
+  }
+
+  async function toggleTodo(todo: Todo) {
+    if (todo.id === undefined || busyTodoIds.includes(todo.id)) return;
+    const id = todo.id;
+    setBusyTodoIds(prev => [...prev, id]);
+    try {
+      await todoRepository.update(id, { completed: !todo.completed }, todoBaseline(todo));
+      const updated = await todoRepository.all();
+      setTodos(updated);
+    } finally {
+      setBusyTodoIds(prev => prev.filter(item => item !== id));
+    }
+  }
+
+  const tasks = todos.filter(item => item.date === today);
+  const done = tasks.filter(item => item.completed).length;
+  const overdue = todos.filter(item => !item.completed && item.date < today).length;
   const upcoming = nextImportantDate(anniversaries, today);
-  const date=new Date(today+'T12:00:00');
-  const month = new Intl.DateTimeFormat('en', {month:'short'}).format(date).toUpperCase();
+  const date = new Date(`${today}T12:00:00`);
+  const month = new Intl.DateTimeFormat('en', { month: 'short' }).format(date).toUpperCase();
+
+  const stats = cycleStats(periodData, today);
+  const periodState = dateStatus(today, periodData, today);
+  const periodTag = periodState === 'actual' ? '经期中'
+    : periodState === 'fertile' || periodState === 'ovulation' ? '易孕期参考'
+    : stats.latest ? '周期记录' : '点击记录';
+  const periodCountdown = stats.remaining === undefined ? '暂无周期预测'
+    : stats.remaining === 0 ? '可能今天开始'
+    : stats.remaining > 0 ? <>距下次约 <b>{stats.remaining}</b> 天</>
+    : <>已过预测 <b>{-stats.remaining}</b> 天</>;
+  const cyclePct = stats.cycleDay !== undefined && stats.cycleLength > 0
+    ? Math.min(100, Math.round((stats.cycleDay / stats.cycleLength) * 100))
+    : 0;
+
+  const upcomingDate = upcoming ? new Date(`${upcoming.occurrence}T12:00:00`) : null;
+  const upcomingMonth = upcomingDate
+    ? new Intl.DateTimeFormat('en', { month: 'short' }).format(upcomingDate).toUpperCase()
+    : '';
+  const upcomingDay = upcoming ? upcoming.occurrence.slice(8, 10) : '';
+
   return <section className="home-page" aria-label="首页">
     <header className="home-header">
       <span className="home-brand">Cozy Days</span>
-      <button type="button" className="home-settings icon-button" aria-label="打开应用设置" onClick={onSettings}><SlidersHorizontal size={20}/></button>
+      <div className="home-header-actions">
+        <button type="button" className="home-quickadd-btn icon-button"
+          aria-label="快速记一条待办" aria-expanded={quickAddOpen}
+          onClick={() => { setQuickAddOpen(open => !open); setQuickAddError(''); }}>
+          <Plus size={19} strokeWidth={2.1} />
+        </button>
+        <button type="button" className="home-settings icon-button" aria-label="打开应用设置" onClick={onSettings}>
+          <SlidersHorizontal size={20} />
+          {hasPendingUpdate && <span className="home-settings-badge" aria-hidden="true" />}
+        </button>
+      </div>
     </header>
+
     <div className="home-scene">
       <div className="home-scene-copy">
-        <div><p>{date.getFullYear()} 年 {date.getMonth() + 1} 月 · {weekday(today)}</p><h1>今天好呀，小饱</h1></div>
+        <div>
+          <p>{date.getFullYear()} 年 {date.getMonth() + 1} 月 · {weekday(today)}</p>
+          <h1>
+            <button type="button" className="home-greeting-btn" title="点击切换问候语"
+              onClick={() => setGreetingIdx(idx => (idx + 1) % GREETINGS.length)}>
+              {GREETINGS[greetingIdx]}
+            </button>
+          </h1>
+        </div>
         <time className="home-stamp" dateTime={today}>{date.getDate()}<span>{month}</span></time>
       </div>
       <div className="home-scene-art">
-        <Asset name="hero" className="home-room" position="50% 62%"/>
-        <Asset name="cat" className="home-cats"/>
+        <Asset name="hero" className="home-room" position="50% 62%" />
+        <Asset name="cat" className="home-cats" />
       </div>
     </div>
+
+    {quickAddOpen && (
+      <form className="home-quickadd-form" onSubmit={event => void handleQuickAdd(event)}>
+        <input ref={quickInputRef} type="text" value={quickAddText}
+          onChange={event => setQuickAddText(event.target.value)}
+          placeholder="写一件今天想做的小事…" aria-label="快速待办内容" />
+        <Button type="submit" disabled={!quickAddText.trim()}>添加</Button>
+      </form>
+    )}
+    {quickAddError && <p className="error-message" role="alert">{quickAddError}</p>}
+
     {error ? <p className="error-message" role="alert">数据读取失败，请重新进入首页重试。</p> : !loaded ? <p className="home-empty" role="status">正在读取…</p> : <>
-      <section aria-labelledby="home-today">
+      <section className="home-todo-card" aria-labelledby="home-today">
         <div className="home-section-heading">
-          <h2 id="home-today">今日待办</h2>
-          <Button variant="ghost" onClick={()=>onNavigate('todo')}>查看清单 <ChevronRight size={16}/></Button>
-        </div>
-        {tasks.length ? <div className="home-progress">
-          <b>{tasks.length - done}</b>
-          <div><strong>件待完成</strong>
-            <progress aria-label="今日待办进度" value={done} max={tasks.length}/>
-            <small>已完成 {done} / {tasks.length} 件</small>
+          <div className="home-todo-title">
+            <h2 id="home-today">今日待办</h2>
+            {tasks.length > 0 && <span className="home-todo-pill">{done}/{tasks.length}</span>}
           </div>
-        </div> : <p className="home-empty">今天还没有待办</p>}
-        {overdue > 0 && <Button variant="ghost" className="home-reminder" onClick={()=>onNavigate('todo',false,true)}>还有 {overdue} 件过期待办 <ChevronRight size={16}/></Button>}
+          <Button variant="ghost" onClick={() => onNavigate('todo')}>全部清单 <ChevronRight size={16} /></Button>
+        </div>
+        {tasks.length > 0 ? <>
+          <progress className="home-todo-progress" aria-label="今日待办进度" value={done} max={tasks.length} />
+          <div className="home-todo-list">
+            {tasks.map(todo => {
+              const time = canonicalTime(todo.time);
+              return <button key={todo.id} type="button"
+                className={`home-todo-row${todo.completed ? ' is-done' : ''}`}
+                aria-label={`${todo.completed ? '标记未完成' : '标记完成'}：${todo.text}`}
+                onClick={() => void toggleTodo(todo)}>
+                <span className="home-todo-check" aria-hidden="true">{todo.completed && <Check size={13} strokeWidth={2.5} />}</span>
+                <span className="home-todo-text">{todo.text}</span>
+                {todo.favorite && <Star className="home-todo-star" size={13} aria-hidden="true" />}
+                <span className="home-todo-time">{time || '全天'}</span>
+              </button>;
+            })}
+          </div>
+        </> : (
+          <div className="home-todo-empty">
+            <p className="home-empty">今天还没有待办</p>
+            <Button variant="soft" onClick={() => onNavigate('todo', true)}>去记一条 <ChevronRight size={15} /></Button>
+          </div>
+        )}
+        {overdue > 0 && (
+          <Button variant="ghost" className="home-reminder" onClick={() => onNavigate('todo', false, true)}>
+            还有 {overdue} 件过期待办 <ChevronRight size={16} />
+          </Button>
+        )}
       </section>
+
+      <button type="button" className="home-period" onClick={() => onNavigate('period')}>
+        <div className="home-period-top">
+          <span>生理期 · {periodTag}</span>
+          <span className="home-period-countdown">{periodCountdown} <ChevronRight size={14} aria-hidden="true" /></span>
+        </div>
+        {stats.latest && stats.cycleDay !== undefined && (
+          <div className="home-period-bar-row">
+            <span>周期第 <b>{stats.cycleDay}</b> 天</span>
+            <div className="home-period-track" aria-hidden="true">
+              <div className="home-period-fill" style={{ width: `${cyclePct}%` }} />
+            </div>
+          </div>
+        )}
+      </button>
+
       <section aria-labelledby="home-anniversary">
-        <div className="home-section-heading"><h2 id="home-anniversary">最近的纪念日</h2></div>
-        {upcoming ? <button type="button" className="home-anniversary" onClick={()=>onNavigate('anniversary')}>
-          <span><small>{upcoming.row.theme} · <time dateTime={upcoming.occurrence}>{upcoming.occurrence.slice(5).replace('-', ' / ')}</time></small>
-            <strong>{upcoming.row.name}</strong></span>
-          <span>{upcoming.days === 0 ? '今天' : <><b>{upcoming.days}</b> 天后</>}</span>
-        </button> : <Button variant="soft" onClick={()=>onNavigate('anniversary')}>还没有即将到来的纪念日 <ChevronRight size={16}/></Button>}
+        {upcoming ? (
+          <button type="button" className="home-anniversary" onClick={() => onNavigate('anniversary')}>
+            <div className="home-ann-left">
+              <div className="home-ann-stub" aria-hidden="true">
+                <span>{upcomingMonth}</span>
+                <b>{upcomingDay}</b>
+              </div>
+              <div className="home-ann-info">
+                <small id="home-anniversary">
+                  最近的纪念日 · {upcoming.row.theme} · <time dateTime={upcoming.occurrence}>{upcoming.occurrence.slice(5).replace('-', ' / ')}</time>
+                </small>
+                <strong>{upcoming.row.name}</strong>
+              </div>
+            </div>
+            <span className="home-ann-days">
+              {upcoming.days === 0 ? '今天' : <><b>{upcoming.days}</b> 天后</>}
+            </span>
+          </button>
+        ) : (
+          <button type="button" className="home-anniversary home-anniversary--empty" onClick={() => onNavigate('anniversary', true)}>
+            <span id="home-anniversary">还没有即将到来的纪念日 · 去记一个</span>
+            <ChevronRight size={16} aria-hidden="true" />
+          </button>
+        )}
       </section>
     </>}
-    <section aria-labelledby="home-shortcuts">
-      <div className="home-section-heading"><h2 id="home-shortcuts">快捷操作</h2></div>
-      <div className="home-actions">
-        <Button variant="soft" onClick={()=>onNavigate('todo',true)}><Plus size={16}/>添加待办</Button>
-        <Button variant="soft" onClick={()=>onNavigate('period')}><Droplet size={16}/>记录生理期</Button>
-        <Button variant="soft" onClick={()=>onNavigate('anniversary',true)}><BookImage size={16}/>新增纪念日</Button>
-      </div>
-    </section>
   </section>;
 }

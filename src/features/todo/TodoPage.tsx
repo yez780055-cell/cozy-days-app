@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { Asset } from '../../components/Asset';
 import { Button } from '../../components/Button';
 import { Modal } from '../../components/Modal';
 import { todoBaseline, type Todo } from '../../data/database';
@@ -154,26 +155,33 @@ export function TodoView({ store, initialDialog, initialAll=false }: { store: To
   return <>
     <section className="todo-page" aria-label="待办页面">
       <header className="todo-heading">
-        <div><p>{weekday(date)} · {formatDate(date)}</p><h1>待办</h1></div>
-        <Button aria-label="新增待办" onClick={() => { setEditing(null); setDialog('add'); }}><Plus size={20} strokeWidth={1.7}/>新增</Button>
+        <div>
+          <p>{Number(date.slice(0, 4))} 年 {Number(date.slice(5, 7))} 月 · {formatDate(date)} · {weekday(date)}</p>
+          <h1>待办</h1>
+        </div>
+        <div className="todo-heading-actions">
+          {date !== today && <Button variant="soft" className="todo-today-btn" aria-label="今天" onClick={() => selectDate(today)}>回今天</Button>}
+          <Button aria-label="新增待办" onClick={() => { setEditing(null); setDialog('add'); }}><Plus size={18} strokeWidth={2}/>新增</Button>
+        </div>
       </header>
       <div className="task-area">
         <section className="date-section" aria-label="日期与视图">
-          <div className="todo-month">
-            <strong>{Number(date.slice(0, 4))} 年 {Number(date.slice(5, 7))} 月</strong>
-            <div>
-              <button type="button" className="icon-button" aria-label="前一天" disabled={!isDateKey(previous)} onClick={() => selectDate(previous)}><ChevronLeft size={20}/></button>
-              <button type="button" className="icon-button" aria-label="后一天" disabled={!isDateKey(next)} onClick={() => selectDate(next)}><ChevronRight size={20}/></button>
-              <button type="button" className="icon-button" aria-label="选择日期" onClick={() => setDialog('calendar')}><CalendarDays size={20}/></button>
+          <div className="todo-week-card">
+            <div className="todo-month">
+              <strong>{Number(date.slice(0, 4))} 年 {Number(date.slice(5, 7))} 月</strong>
+              <div>
+                <button type="button" className="icon-button" aria-label="前一天" disabled={!isDateKey(previous)} onClick={() => selectDate(previous)}><ChevronLeft size={19}/></button>
+                <button type="button" className="icon-button" aria-label="后一天" disabled={!isDateKey(next)} onClick={() => selectDate(next)}><ChevronRight size={19}/></button>
+                <button type="button" className="icon-button" aria-label="选择日期" onClick={() => setDialog('calendar')}><CalendarDays size={19}/></button>
+              </div>
             </div>
+            <TodoWeek date={date} today={today} followsDate={view === 'date'} todos={scopedTodos} onSelect={selectDate}/>
           </div>
-          <TodoWeek date={date} today={today} followsDate={view === 'date'} onSelect={selectDate}/>
           <div className="todo-view-controls">
             <div className="todo-views" role="group" aria-label="待办视图">
               <Button variant="soft" aria-pressed={view === 'date'} onClick={() => setView('date')}>当前日期 <small>{dateTodos.filter(todo => !todo.completed).length}</small></Button>
               <Button variant="soft" aria-pressed={view === 'all'} onClick={() => setView('all')}>全部未完成 <small>{scopedTodos.filter(todo => !todo.completed).length}</small></Button>
             </div>
-            <Button variant="ghost" onClick={() => selectDate(today)}>今天</Button>
           </div>
           <div className="category-row">
             <div className="category-tabs" role="group" aria-label="任务分类">
@@ -191,18 +199,25 @@ export function TodoView({ store, initialDialog, initialAll=false }: { store: To
           {store.error && <p className="error-message" role="alert">{store.error}</p>}
           {store.saveStatus && !store.error && <p className="todo-save-status" role="status">{store.saveStatus}</p>}
           {store.loading ? <p className="loading-message" role="status">正在读取待办…</p> : <>
-            <div className="list-heading"><h2>{view === 'all' ? '全部未完成' : date === today ? '今天要做' : '当天待办'}</h2><span>{pending.length}</span></div>
+            <div className="list-heading">
+              <h2>{view === 'all' ? '全部未完成' : date === today ? '今天要做' : formatDate(date)}</h2>
+              {totalForDate > 0 && view === 'date' ? (
+                <div className="daily-progress-pill">
+                  <span>{completedForDate}/{totalForDate}</span>
+                  <progress aria-label={`完成 ${completedForDate} / ${totalForDate}`} value={completedForDate} max={totalForDate}/>
+                </div>
+              ) : <span>{pending.length}</span>}
+            </div>
             {pending.length > 0 ? <div className="task-list">{pending.map(renderRow)}</div>
-              : <p className="todo-empty">{view === 'all' ? '还没有未完成的待办' : '这一天的清单是空的。'}</p>}
+              : <div className="todo-empty-card">
+                  <Asset name="cat" className="todo-empty-cats" />
+                  <p className="todo-empty">{view === 'all' ? '还没有未完成的待办' : '这一天还没有未完成的小事，慢慢休息吧'}</p>
+                </div>}
             {completed.length > 0 && <div className="completed-section">
               <button type="button" className="completed-heading" aria-expanded={completedOpen} onClick={() => setCompletedOpen(!completedOpen)}>
                 <span>{view === 'all' ? '已完成（可恢复）' : '已完成'}</span><ChevronDown size={16} className={completedOpen ? '' : 'is-collapsed'}/>{' '}<span>{completed.length}</span>
               </button>
-              {completedOpen && completed.map(renderRow)}
-            </div>}
-            {totalForDate > 0 && view === 'date' && <div className="daily-progress">
-              <span>已完成 {completedForDate} / {totalForDate}</span>
-              <progress aria-label={`完成 ${completedForDate} / ${totalForDate}`} value={completedForDate} max={totalForDate}/>
+              {completedOpen && <div className="task-list task-list--done">{completed.map(renderRow)}</div>}
             </div>}
           </>}
         </section>

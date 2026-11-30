@@ -2,16 +2,28 @@ import { CalendarDays, ChevronRight, Droplet, RefreshCw, SlidersHorizontal } fro
 import { cycleStats, dateStatus, shortDate, type PeriodData } from './model';
 
 export function CycleOverview({ data, today }: {data: PeriodData; today: string}) {
-  const { latest, cycleDay } = cycleStats(data, today);
+  const { latest, cycleDay, remaining, next, cycleLength } = cycleStats(data, today);
   if (!latest) return <section className="period-overview" aria-label="周期摘要">
     <div><p>当前周期</p><strong>暂无周期预测</strong></div>
   </section>;
+  const pct = cycleDay !== undefined && cycleLength > 0 ? Math.min(100, Math.round((cycleDay / cycleLength) * 100)) : 0;
+  const countdown = remaining === undefined ? null
+    : remaining === 0 ? <strong>可能今天开始</strong>
+    : remaining > 0 ? <strong>还有 <b>{remaining}</b> 天</strong>
+    : <strong>超过预测 <b>{-remaining}</b> 天</strong>;
   return <section className="period-overview" aria-label="周期摘要">
-    <div>
-      <p>当前周期 · {dateStatus(today, data, today) === 'actual' ? '已记录经期' : '非经期'}</p>
-      <strong>第 <b>{cycleDay}</b> 天</strong>
+    <div className="period-overview-top">
+      <div>
+        <p>当前周期 · {dateStatus(today, data, today) === 'actual' ? '已记录经期' : '非经期'}</p>
+        <strong>第 <b>{cycleDay}</b> 天</strong>
+      </div>
+      {countdown && <div className="period-overview-right"><p>下次经期预测</p>{countdown}</div>}
     </div>
-    <div><p>本次开始</p><strong><time dateTime={latest.start}>{shortDate(latest.start)}</time></strong></div>
+    <progress className="period-progress" aria-label="当前周期进度" value={Math.min(cycleLength, cycleDay ?? 0)} max={cycleLength}/>
+    <div className="period-overview-foot">
+      <span>本次 <time dateTime={latest.start}>{shortDate(latest.start)}</time> 开始</span>
+      {next && <span>预计 <time dateTime={next}>{shortDate(next)}</time></span>}
+    </div>
   </section>;
 }
 

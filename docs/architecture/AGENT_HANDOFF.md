@@ -1,9 +1,41 @@
 # 当前开发检查点
 
+## 2026-11-30 Cozy Days 2.0 UI 重构第 3 批（生理期与纪念日页重构）
+- **实施范围**：
+  - 生理期页重构（`CycleSummary.tsx`、`PeriodCalendar.tsx`、`PeriodArt.tsx`、`period.css`）：`CycleOverview` 补齐下次预测倒计时、周期进度条与开始/预计日期；`PeriodCalendar` 收进纸面卡片，实现连续经期/易孕期胶囊区间与 `data-diary` 伪元素日记圆点（保持格内仅 `<span>` 与 `32px` 触控标注）；`PeriodArt` 将 9 种心情统一为柔和线条 SVG 图标；`period.css` 为经期开关加入 `translateX` 丝滑过渡动画，保持选择按钮 `44px` 最小触控高度。
+  - 纪念日页重构（`AnniversaryPage.tsx`、`anniversary.css`）：移除三道杠折叠菜单，将「全部 / 即将到来 / 累计中 / 已过去」筛选胶囊直接外露至搜索栏下方；新建/编辑表单补齐「主题票根色」（恋爱/生日/生活/成长）选择，列表与票根同步呈现主题色标；精选卡升级为暖桃藕粉渐变双线边框票券风格。
+  - 测试适配（`tests/anniversary-list.spec.ts`、`tests/anniversary-timing-list.spec.ts`）：更新为直接点击外露的「纪念日筛选」胶囊。
+- **验证结果**：
+  - `npm run build`、`npm run build:pages`、`npm run build:android`（`tsc -b && vite build`）全部通过。
+  - Playwright 影响集：`anniversary-list` (4)、`anniversary-timing-list` (3)、`anniversary-visual` (3)、`anniversary` (3)、`period-ux` (6)、`period` (4) 共 23 项在 `COZY_E2E_PORT=5182` 全部 `ok`；调整 `.period-choices .button` 最小高度回 `44px` 后，`period-assets` (5) 在 `COZY_E2E_PORT=5183` 全部 `ok`（注：Windows 沙箱中 `webServer` teardown 仍需手动结束任务）。未构建 APK，未推送远端或创建 PR。
+- **下一步**：Cozy Days 2.0 UI 重构 3 个批次均已完成，可按需运行本地预览验收或进入 PR 交付流程。
+
+## 2026-11-30 Cozy Days 2.0 UI 重构第 2 批（首页与待办页重构）
+- **实施范围**：
+  - 首页重构（`HomePage.tsx`、`home.css`）：顶部增加快速记一条待办 `+` 按钮与内联输入条；Hero 场景改为局部径向柔光遮罩以露出星星灯串与台灯，支持点击切换早/午/晚问候语；今日待办卡支持直接勾选完成/取消、展示进度胶囊与进度条；移除与底部 Tab 重复的 3 颗快捷按钮，补齐「生理期轻摘要卡」（周期天数、状态、预测倒计时与细进度条），并将纪念日卡升级为日历票根样式。
+  - 待办页重构（`TodoPage.tsx`、`TodoWeek.tsx`、`TodoCard.tsx`、`todo.css`）：顶部精简并在非今日时条件显示「回今天」（保留 `aria-label="今天"`）；周历收进纸面卡片并在每日数字下方增加未完成/全完成圆点指示，保证 360px 屏下 44px 触控宽度；分段控件统一视图切换、分类胶囊化；进度胶囊上移至列表标题旁；待办列表采用纸面卡片容器、收藏任务左侧暖金细边与双猫空状态插画。
+  - 测试适配（`tests/home-ux.spec.ts`、`tests/cloudbase.spec.ts`、`tests/original-illustrations.spec.ts`）：同步移除首页重复快捷按钮后的入口路径，并补充首页快速添加/直接勾选、生理期摘要卡、待办周历圆点与空状态断言。
+- **验证结果**：
+  - `npm run build`、`npm run build:pages`、`npm run build:android`（`tsc -b && vite build`）全部通过。
+  - Playwright 影响集 `home-ux` (4)、`apricot-foundation` (5)、`todo` (11)、`swipe` (7)、`categories-time` (10)、`startup-readiness` (13) 经 `COZY_E2E_PORT=5180` 运行共 50/50 项 `ok`（注：Windows 沙箱中 `webServer` teardown 阶段仍需手动结束任务；`original-illustrations.spec.ts` 未包含在该 50 项内，另行保持仅入口适配）。未构建 APK，未推送远端或创建 PR。
+- **下一步**：第 3 批（生理期与纪念日页重构）。
+
+## 2026-11-30 Cozy Days 2.0 UI 重构第 1 批（视觉基座 + 更新 UI + 设置页）
+- **实施范围**：
+  - 暖纸轻手账视觉基座（`tokens.css`、`global.css`）：收敛暖纸底色 `#faf4e8`、细点阵纹理、杏棕主色 `#7d4b2d`、鼠尾草绿成功态与语义色板；`fontRegistry.ts` 修复系统默认字体保留宋体大标题（`DEFAULT_HEADING_FONT_STACK`）。
+  - 壳层与首页（`App.tsx`、`HomePage.tsx`、`home.css`）：进入设置页时隐藏底部 `.bottom-nav` 并调整 `.restore-reload` 位置；首页右上角设置按钮增加待更新提示小红点。
+  - 更新 UI（`AndroidWebUpdate.tsx`、`webUpdate.css`、`PwaUpdate.tsx`、`pwa-update.css`）：升级 Android 外壳 3 非阻塞顶部轻卡（增量徽标、版本与体积信息、更新成功与 15 秒启动失败自动回滚安心提示）、紧凑居中毛玻璃进度弹窗，以及 PWA 网页版新版提示弹窗；保留既有 `inert`、返回键拦截、无障碍属性及原文案契约。
+  - 设置页与邀请码（`SettingsHeader.tsx`、`SettingsPage.tsx`、`settings.css`、`CloudGate.tsx`、`cloud.css`）：返回按钮统一左置；合并为「偏好与记录」「双人空间与数据 / 数据」「应用与更新」分组，收折「高级维护（本地导包 / 重置内置）」；字体页增加大标题与正文双行预览；邀请码支持等宽明文核对与显隐切换。
+- **验证结果**：
+  - `VITE_CLOUDBASE_ENABLED=false` 下 `build`、`build:pages`、`build:android` 通过；`VITE_CLOUDBASE_ENABLED=true` 下 `build`、`build:android` 通过。
+  - `playwright.pwa-update.config.ts`：3/3 通过并正常退出。
+  - 以下使用 Playwright `webServer` 的套件在当前 Windows 沙箱中全部输出 `ok`/`skipped`（无失败结果），但测试结束后的 `webServer` teardown 阶段挂起未自动退出：`apricot-foundation` 5、`categories-time` 7、`font-switcher` 4、`home-ux` 4、`startup-readiness` 13（共 33 项 `ok`）；`playwright.android.config.ts` 17 项 `ok`；`playwright.smoke.config.ts` 2 项 `ok`；`playwright.cloudbase.config.ts` 5 项 `ok`、3 项 Android 跳过；`playwright.cloudbase.android.config.ts --grep "unified Android"` 3 项 `ok`；`period` / `period-ux` / `period-recovery` 共 38 项 `ok`。未构建 APK，未推送远端或创建 PR。
+- **下一步**：第 2 批（首页与待办页重构）。
+
 ## 2026-11-26 CloudBase 代理 staging（待真实账号验收）
 - 接管本地 main、缓存 origin/main 及真实远端均为 Web 6 `e69c7797779f8dc615ff8477014fe37e0feaae84`，工作区干净。单模型实施，无子代理/新本地分支/worktree；没有 reset、clean、stash。
 - 新增 `workers/cloudbase-proxy/`，固定 CloudBase 上游、6 个认证端点及 3 个具名 RPC，单一 Pages Origin、严格头部白名单、1 MiB 入站、12 秒全程超时、无日志/Secret。仅部署 staging：`https://cozy-days-cloudbase-proxy-staging.yez780055.workers.dev`，最终 Worker version `e62a6d7d-e24a-4cb1-a47d-501d6da27e5e`；Secret 列表为空，无绑定，未配置 Git 自动部署。原 Cloudflare Pages 项目未修改。
-- 独立测试 63 项（含真实 workerd/合成上游）与 Wrangler dry-run 通过；真实 HTTPS 9 条预检 204、非授权/无 Origin 拒绝通过；无效登录 400、匿名空间 RPC 401 业务码与真实 CloudBase 直连一致。**这些拒绝探针不等于真实账号认证成功**。本地生产构建、2 项手机/桌面 smoke、CI 策略21、发布器13、匿名 HTTP6 通过。
+- 独立测试 63 项（含真实 workerd/合成上游）与 Wrangler dry-run 通过；真实 HTTPS 9 条预检 204、非授权/无 Origin 拒绝通过；无效登录 400、匿名空间 RPC 401 业务码与真实 CloudBase 直连一致。**这些拒绝探针不等于真实账号认证成功**。本地生产构建、2 项手机/桌面 smoke、CI 策略21、发布器13、匿名HTTP6通过。
 - Pages 公网 HTML/入口及懒加载脚本 200，build-info 仍为 e69c779；部署 `8076735885`、公开 `android-web-shell-3-web-6` 资产存在。`src/`、Android、根 package/锁、Vite、数据库/备份/离线/更新逻辑均未修改；未构建 APK，未发邮件或写生产数据库，手机登录未重测。
 - 用户明确测试邮箱和隔离空间“暂未准备”，故尚未做真实发送/校验/注册/登录/刷新/登出/已认证 RPC/双人同步/真机回归，前端环境变量选择与构建目标测试也按先后门禁尚未实施。**保持草稿 PR，不合并，不改 Pages 生产配置**；既有 Pages main 部署会自动发布 Shell 3 网页，不可误触发。
 - 详细契约、操作、缺口及 Web 6 回退边界见 [代理文档](../cloudbase-proxy.md)。本批提交/PR/适用 CI 以 Git 和本批后续交付证据为准；待测试资源就绪后继续真实验收，再最小接入 Pages，生产启用仍须具体授权。

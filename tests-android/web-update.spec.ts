@@ -89,6 +89,7 @@ test('offline keeps local content and the manual import and restore entry points
   await page.getByRole('button', { name: '检查更新' }).click();
   await expect(page.getByText('当前离线，继续使用本地网页。')).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { fixture: Fixture }).fixture.checks)).toEqual([]);
+  await page.getByRole('button', { name: /高级维护/ }).click();
   await page.evaluate(() => { (window as unknown as { fixture: Fixture }).fixture.manualError = true; });
   await page.getByRole('button', { name: '导入网页更新' }).click();
   await expect(page.getByRole('alert')).toHaveText('更新未安装。');

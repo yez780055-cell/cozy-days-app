@@ -1,3 +1,5 @@
+> **历史归档（已结束）**：本文件为 2026-10 v0.2.1 阶段目标（对应 PR #13 `593679c`），不再作为当前开发约束。当前开发规则见 [AGENTS.md](../../AGENTS.md)，进度见 [AGENT_HANDOFF.md](../architecture/AGENT_HANDOFF.md)。
+
 # Cozy Days v0.2.1 — design fidelity
 
 Scope: only the new user Goal, period and anniversary design references. v0.2.0 historical M0–M7 are not active. Todo is frozen. No main merge is authorized.

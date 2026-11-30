@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "tag": "review-evidence-archive-20261130",
+  "sourceCommit": "fbf9be40d7ac59d6891f50d267ca14cb5804ffb4",
+  "archivedAt": "2026-11-30T06:35:26.598Z",
+  "fileCount": 187,
+  "totalBytes": 50757733,
+  "directories": {
+    "anniversary-assets": {
+      "files": 2,
+      "bytes": 2321041
+    },
+    "anniversary": {
+      "files": 13,
+      "bytes": 2493607
+    },
+    "evidence": {
+      "files": 53,
+      "bytes": 19090536
+    },
+    "(root)": {
+      "files": 3,
+      "bytes": 18307
+    },
+    "m5-modal-guard": {
+      "files": 30,
+      "bytes": 5745294
+    },
+    "m5": {
+      "files": 24,
+      "bytes": 4859307
+    },
+    "period-assets": {
+      "files": 16,
+      "bytes": 2614549
+    },
+    "period": {
+      "files": 13,
+      "bytes": 1656378
+    },
+    "v021": {
+      "files": 33,
+      "bytes": 11958714
+    }
+  },
+  "archive": {
+    "file": "cozy-days-review-evidence-fbf9be4.tar.gz",
+    "bytes": 50540222,
+    "sha256": "dc8342d6358407570d990964daae9434c31bc283440d23c6af76257a2d5ffc96",
+    "url": "https://github.com/yez780055-cell/cozy-days-app/releases/download/review-evidence-archive-20261130/cozy-days-review-evidence-fbf9be4.tar.gz"
+  },
+  "checksums": {
+    "file": "SHA256SUMS.txt",
+    "bytes": 20178,
+    "sha256": "82c2689d838cecc5f9a4948716e228eddf1566f2eb58637f33489ab0f08b6735",
+    "url": "https://github.com/yez780055-cell/cozy-days-app/releases/download/review-evidence-archive-20261130/SHA256SUMS.txt"
+  },
+  "releaseUrl": "https://github.com/yez780055-cell/cozy-days-app/releases/tag/review-evidence-archive-20261130"
+}

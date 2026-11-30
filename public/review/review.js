@@ -3,54 +3,116 @@ void (async () => {
   const owner = 'yez780055-cell';
   const repository = 'cozy-days-app';
   const api = `https://api.github.com/repos/${owner}/${repository}`;
-  const screens = document.querySelector('#screens');
-  const videos = document.querySelector('#videos');
-
-  for (const size of sizes) {
-    const screenshot = document.createElement('figure');
-    const image = document.createElement('img');
-    image.src = `./evidence/screenshots/illustrations-${size}.png`;
-    image.alt = `${size.replace('x', ' × ')} 实际浏览器截图`;
-    screenshot.append(image, Object.assign(document.createElement('figcaption'), {
-      textContent: size.replace('x', ' × '),
-    }));
-    screens.append(screenshot);
-
-    const recording = document.createElement('figure');
-    const video = document.createElement('video');
-    video.controls = true;
-    video.playsInline = true;
-    video.preload = 'metadata';
-    video.src = `./evidence/videos/${size}.webm`;
-    video.setAttribute('aria-label', `${size.replace('x', ' × ')} 真实交互录屏`);
-    recording.append(video, Object.assign(document.createElement('figcaption'), {
-      textContent: `${size.replace('x', ' × ')} · Playwright`,
-    }));
-    videos.append(recording);
-  }
-
-  for(const size of sizes) for(const [type,label] of [['date','日期'],['category','分类'],['time','时间'],['undo','独立撤销'],['completed','已完成'],['empty','空状态']]) {
-    const figure=document.createElement('figure');
-    const img=Object.assign(document.createElement('img'),{src:'./evidence/screenshots/'+type+'-'+size+'.png',alt:label+'面板 '+size,loading:'lazy'});
-    figure.append(img,Object.assign(document.createElement('figcaption'),{textContent:label+' · '+size}));
-    document.querySelector('#controls').append(figure);
-  }
-  fetch('./evidence/source.json').then(response=>response.json()).then(source=>{
-    document.querySelector('#evidence-source').textContent='Playwright · 源码 '+source.sourceCommit.slice(0,12)+' · '+new Date(source.capturedAt).toLocaleString('zh-CN');
-  }).catch(()=>{});
-
-  for (const size of sizes) for (const [state,label] of [['empty','空任务'],['scrolled','多任务滚动'],['undo','三条独立撤销'],['safe-area','34px 模拟安全区']]) {
-    const figure=document.createElement('figure');
-    const img=Object.assign(document.createElement('img'),{src:`./evidence/screenshots/illustrations-${state}-${size}.png`,alt:`原创插画 · ${label} · ${size}`,loading:'lazy'});
-    figure.append(img,Object.assign(document.createElement('figcaption'),{textContent:`${label} · ${size}`}));
-    document.querySelector('#illustration-states').append(figure);
-  }
 
   const read = async (path) => {
     const response = await fetch(path);
     if (!response.ok) throw new Error(String(response.status));
     return response.json();
   };
+
+  const formatSize = (bytes) => {
+    if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  };
+
+  // Load independent SHA-256 archive manifest (always bundled in slim & full builds).
+  try {
+    const archive = await read('./archive-manifest.json');
+    const releaseLink = document.querySelector('#archive-release-link');
+    releaseLink.href = archive.releaseUrl;
+    document.querySelector('#archive-summary').textContent =
+      `历史评审媒体（共 ${archive.fileCount} 文件，${formatSize(archive.totalBytes)}）已于 ${new Date(archive.archivedAt).toLocaleString('zh-CN')} 独立归档并验证匿名 HTTPS 可取回；默认 Web/Pages 制品不再重复打包这些大文件。`;
+    document.querySelector('#archive-source').textContent = `${archive.sourceCommit.slice(0, 12)} (${archive.tag})`;
+    document.querySelector('#archive-scale').textContent = `${archive.fileCount} 文件 · ${formatSize(archive.totalBytes)}（归档包 ${formatSize(archive.archive.bytes)}）`;
+    const tarLink = document.querySelector('#archive-tar-link');
+    tarLink.href = archive.archive.url;
+    tarLink.textContent = `${archive.archive.file} ↗`;
+    document.querySelector('#archive-tar-sha').textContent = archive.archive.sha256;
+    const sumsLink = document.querySelector('#archive-sums-link');
+    sumsLink.href = archive.checksums.url;
+    sumsLink.textContent = `${archive.checksums.file} (SHA-256: ${archive.checksums.sha256.slice(0, 16)}…) ↗`;
+    const dirList = document.querySelector('#archive-dirs');
+    for (const [dir, stat] of Object.entries(archive.directories || {})) {
+      const item = document.createElement('li');
+      const code = document.createElement('code');
+      code.textContent = dir === '(root)' ? 'review/' : `review/${dir}/`;
+      const detail = document.createElement('span');
+      detail.textContent = ` · ${stat.files} 文件 · ${formatSize(stat.bytes)}`;
+      item.append(code, detail);
+      dirList.append(item);
+    }
+  } catch {
+    document.querySelector('#archive-summary').textContent = '历史归档清单暂不可用，请前往仓库 GitHub Releases 查看。';
+  }
+
+  // Only render inline historical media when bundled (dev server or COZY_INCLUDE_REVIEW_MEDIA=true).
+  try {
+    const source = await read('./evidence/source.json');
+    document.querySelector('#local-archive-links').hidden = false;
+    document.querySelector('#screens-section').hidden = false;
+    document.querySelector('#illustrations-section').hidden = false;
+    document.querySelector('#videos-section').hidden = false;
+    document.querySelector('#controls-section').hidden = false;
+    document.querySelector('#compare-section').hidden = false;
+
+    const screens = document.querySelector('#screens');
+    const videos = document.querySelector('#videos');
+    for (const size of sizes) {
+      const screenshot = document.createElement('figure');
+      const image = document.createElement('img');
+      image.src = `./evidence/screenshots/illustrations-${size}.png`;
+      image.alt = `${size.replace('x', ' × ')} 实际浏览器截图`;
+      screenshot.append(image, Object.assign(document.createElement('figcaption'), {
+        textContent: size.replace('x', ' × '),
+      }));
+      screens.append(screenshot);
+
+      const recording = document.createElement('figure');
+      const video = document.createElement('video');
+      video.controls = true;
+      video.playsInline = true;
+      video.preload = 'metadata';
+      video.src = `./evidence/videos/${size}.webm`;
+      video.setAttribute('aria-label', `${size.replace('x', ' × ')} 真实交互录屏`);
+      recording.append(video, Object.assign(document.createElement('figcaption'), {
+        textContent: `${size.replace('x', ' × ')} · Playwright`,
+      }));
+      videos.append(recording);
+    }
+
+    for (const size of sizes) {
+      for (const [type, label] of [['date', '日期'], ['category', '分类'], ['time', '时间'], ['undo', '独立撤销'], ['completed', '已完成'], ['empty', '空状态']]) {
+        const figure = document.createElement('figure');
+        const img = Object.assign(document.createElement('img'), { src: `./evidence/screenshots/${type}-${size}.png`, alt: `${label}面板 ${size}`, loading: 'lazy' });
+        figure.append(img, Object.assign(document.createElement('figcaption'), { textContent: `${label} · ${size}` }));
+        document.querySelector('#controls').append(figure);
+      }
+    }
+
+    document.querySelector('#evidence-source').textContent =
+      `Playwright · 源码 ${source.sourceCommit.slice(0, 12)} · ${new Date(source.capturedAt).toLocaleString('zh-CN')}`;
+
+    for (const size of sizes) {
+      for (const [state, label] of [['empty', '空任务'], ['scrolled', '多任务滚动'], ['undo', '三条独立撤销'], ['safe-area', '34px 模拟安全区']]) {
+        const figure = document.createElement('figure');
+        const img = Object.assign(document.createElement('img'), { src: `./evidence/screenshots/illustrations-${state}-${size}.png`, alt: `原创插画 · ${label} · ${size}`, loading: 'lazy' });
+        figure.append(img, Object.assign(document.createElement('figcaption'), { textContent: `${label} · ${size}` }));
+        document.querySelector('#illustration-states').append(figure);
+      }
+    }
+
+    const compareGrid = document.querySelector('#compare-grid');
+    for (const [src, alt, caption] of [
+      ['./evidence/reference/original-design.png', '用户提供的原始界面设计参考', '原始设计稿（用户提供）'],
+      ['./evidence/screenshots/393x852.png', '393 × 852 实际页面截图', '当前页面实际截图 · 393 × 852'],
+    ]) {
+      const fig = document.createElement('figure');
+      fig.append(Object.assign(document.createElement('img'), { src, alt }), Object.assign(document.createElement('figcaption'), { textContent: caption }));
+      compareGrid.append(fig);
+    }
+  } catch {
+    // Slim build omits inline historical media; archive section provides verified download links.
+  }
 
   const renderFiles = (files) => {
     const list = document.querySelector('#change-files');

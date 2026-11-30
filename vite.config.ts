@@ -1,8 +1,44 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
-import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pwaBuild } from './scripts/pwa-build';
+
+const REVIEW_SHELL_FILES = ['index.html', 'review.css', 'review.js', 'archive-manifest.json'];
+
+function webPublicAssets(): Plugin {
+  let root: string;
+  let outDir: string;
+  return {
+    name: 'cozy-days-web-assets',
+    apply: 'build',
+    configResolved(config) {
+      root = config.root;
+      outDir = resolve(root, config.build.outDir);
+    },
+    closeBundle() {
+      for (const folder of ['assets', 'icons']) {
+        cpSync(resolve(root, 'public', folder), resolve(outDir, folder), { recursive: true });
+      }
+      const manifest = resolve(root, 'public', 'manifest.webmanifest');
+      if (existsSync(manifest)) {
+        cpSync(manifest, resolve(outDir, 'manifest.webmanifest'));
+      }
+      const includeReviewMedia = ['1', 'true'].includes((process.env.COZY_INCLUDE_REVIEW_MEDIA || '').toLowerCase());
+      const reviewSrc = resolve(root, 'public', 'review');
+      const reviewDst = resolve(outDir, 'review');
+      if (includeReviewMedia) {
+        cpSync(reviewSrc, reviewDst, { recursive: true });
+      } else {
+        mkdirSync(reviewDst, { recursive: true });
+        for (const file of REVIEW_SHELL_FILES) {
+          const src = resolve(reviewSrc, file);
+          if (existsSync(src)) cpSync(src, resolve(reviewDst, file));
+        }
+      }
+    },
+  };
+}
 
 function reviewBuildInfo() {
   let outDir = resolve(process.cwd(), 'dist');
@@ -57,9 +93,9 @@ function androidPublicAssets(): Plugin {
   };
 }
 
-export default defineConfig(({ mode }) => ({
-  publicDir: mode === 'android' ? false : 'public',
-  plugins: [react(), ...(mode === 'android' ? [androidEntry, androidPublicAssets()] : [reviewBuildInfo(), pwaBuild()])],
+export default defineConfig(({ command, mode }) => ({
+  publicDir: command === 'build' ? false : 'public',
+  plugins: [react(), ...(mode === 'android' ? [androidEntry, androidPublicAssets()] : [webPublicAssets(), reviewBuildInfo(), pwaBuild()])],
   server: { host: '0.0.0.0', watch: process.env.COZY_E2E_NO_WATCH === '1' ? null : undefined },
 }));
 

@@ -4,8 +4,9 @@ import { Button } from '../../components/Button';
 import { Modal } from '../../components/Modal';
 import { persistPageSession } from '../../app/pageSession';
 import {
-  authenticate, CloudError, commitSession, forgetSession, lookupSpace, reauthenticate,
-  sendEmailCode, session, sessionGeneration, verifyEmailCode, watchSession, type Session,
+  authenticate, authenticateWithPassword, CloudError, commitSession, forgetSession, lookupSpace,
+  reauthenticate, reauthenticateWithPassword, sendEmailCode, session, sessionGeneration,
+  verifyEmailCode, watchSession, type Session,
 } from '../../data/cloudbase';
 import { cloudScope, openCloudDatabase } from '../../data/localDatabase';
 import { useCloudPeriodDatabase } from '../../data/periodDatabase';
@@ -42,6 +43,9 @@ function message(error: unknown) {
   if (!(error instanceof CloudError)) return '暂时无法读取本机记录，请检查浏览器的存储设置。';
   if (error.code === 'ACCOUNT_NOT_FOUND') return '这个邮箱还没有账号。可以用此邮箱注册。';
   if (error.code === 'ACCOUNT_EXISTS') return '这个邮箱已经注册。请登录后继续。';
+  if (error.code === 'INVALID_CREDENTIALS') return '邮箱或密码有误。请检查后重试，或改用邮箱验证码登录。';
+  if (error.code === 'WEAK_PASSWORD') return '密码需为 8–64 位，建议包含字母和数字。';
+  if (error.code === 'PASSWORD_UNAVAILABLE') return '当前账号尚未设置密码或云端暂未开启密码登录，请改用邮箱验证码登录。';
   if (error.code === 'COZY_INVITE_INVALID') return '邀请码无效、已使用或已过期。';
   if (error.code === 'invalid_verification_code') return '邮箱验证码有误或已过期。请检查后重试，或重新发送。';
   if (error.status === 429) return '操作太频繁，请稍后重试。';
@@ -57,7 +61,11 @@ export function CloudGate({ children }: { children: ReactNode }) {
   const [page, setPage] = useState<Page>('loading');
   const entrySurface = useRef<HTMLElement>(null);
   const [email, setEmail] = useState('');
+  const [signinMode, setSigninMode] = useState<'code' | 'password'>('code');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [verification, setVerification] = useState('');
+  const [verificationEmail, setVerificationEmail] = useState('');
   const [code, setCode] = useState('');
   const [invite, setInvite] = useState('');
   const [showInvite, setShowInvite] = useState(true);
@@ -71,8 +79,12 @@ export function CloudGate({ children }: { children: ReactNode }) {
   const [authPaused, setAuthPaused] = useState(false);
   const [authPauseReason, setAuthPauseReason] = useState('');
   const [reauthOpen, setReauthOpen] = useState(false);
+  const [reauthMode, setReauthMode] = useState<'code' | 'password'>('code');
   const [reauthEmail, setReauthEmail] = useState('');
+  const [reauthPassword, setReauthPassword] = useState('');
+  const [showReauthPassword, setShowReauthPassword] = useState(false);
   const [reauthVerification, setReauthVerification] = useState('');
+  const [reauthVerificationEmail, setReauthVerificationEmail] = useState('');
   const [reauthCode, setReauthCode] = useState('');
   const [reauthError, setReauthError] = useState('');
   const [reauthBusy, setReauthBusy] = useState(false);
@@ -103,10 +115,21 @@ export function CloudGate({ children }: { children: ReactNode }) {
 
   const resetReauthVerification = useCallback(() => {
     setReauthVerification('');
+    setReauthVerificationEmail('');
     setReauthCode('');
+    setReauthPassword('');
+    setShowReauthPassword(false);
     reauthProof.current = undefined;
     setReauthError('');
     setPendingSwitch(null);
+  }, []);
+
+  const closeReauthModal = useCallback(() => {
+    setReauthOpen(false);
+    setReauthPassword('');
+    setShowReauthPassword(false);
+    setPendingSwitch(null);
+    setReauthError('');
   }, []);
 
   const pauseAuth = useCallback((reason: CloudError, failedGeneration?: string) => {
@@ -217,7 +240,10 @@ export function CloudGate({ children }: { children: ReactNode }) {
 
   function resetVerification() {
     setVerification('');
+    setVerificationEmail('');
     setCode('');
+    setPassword('');
+    setShowPassword(false);
     proof.current = undefined;
     setError('');
     setErrorCode('');
@@ -264,6 +290,7 @@ export function CloudGate({ children }: { children: ReactNode }) {
     }
     const nextId = await sendEmailCode(target, false);
     setReauthVerification(nextId);
+    setReauthVerificationEmail(target.toLowerCase());
     setReauthCode('');
     reauthProof.current = undefined;
     startReauthCooldown(target);
@@ -294,7 +321,16 @@ export function CloudGate({ children }: { children: ReactNode }) {
     setReauthBusy(true);
     setReauthError('');
     try {
-      if (!reauthVerification) {
+      if (reauthMode === 'password') {
+        const result = await reauthenticateWithPassword(target, reauthPassword, scope.userId);
+        setReauthPassword('');
+        setShowReauthPassword(false);
+        if (result.matched) {
+          resumeFromPause(result.session.email);
+        } else {
+          setPendingSwitch({ session: result.session, expectedGeneration: result.expectedGeneration });
+        }
+      } else if (!reauthVerification || reauthVerificationEmail !== target.toLowerCase()) {
         await sendReauthCode(target);
       } else {
         const enteredCode = reauthCode.trim();
@@ -313,6 +349,10 @@ export function CloudGate({ children }: { children: ReactNode }) {
         }
       }
     } catch (reason) {
+      if (reauthMode === 'password') {
+        setReauthPassword('');
+        setShowReauthPassword(false);
+      }
       setReauthError(message(reason));
     } finally {
       reauthSubmitting.current = false;
@@ -355,6 +395,7 @@ export function CloudGate({ children }: { children: ReactNode }) {
     try {
       const nextId = await sendEmailCode(email.trim(), page === 'signup');
       setVerification(nextId);
+      setVerificationEmail(email.trim().toLowerCase());
       setCode('');
       proof.current = undefined;
       startCooldown(email);
@@ -369,6 +410,7 @@ export function CloudGate({ children }: { children: ReactNode }) {
 
   function choose(next: 'signin' | 'signup' | 'welcome') {
     resetVerification();
+    setPassword('');
     setPage(next);
   }
 
@@ -400,15 +442,23 @@ export function CloudGate({ children }: { children: ReactNode }) {
         await openAccount({ invitation, retryPage: page });
       } else if (page === 'retry') {
         await openAccount();
-      } else if (!verification) {
+      } else if (page === 'signin' && signinMode === 'password') {
+        await authenticateWithPassword(email.trim(), password);
+        setPassword('');
+        setShowPassword(false);
+        await openAccount(invitation ? { invitation, retryPage: 'invite' } : {});
+      } else if (!verification || verificationEmail !== email.trim().toLowerCase()) {
         setVerification(await sendEmailCode(email.trim(), page === 'signup'));
+        setVerificationEmail(email.trim().toLowerCase());
         startCooldown(email);
       } else {
         const enteredCode = code.trim();
         if (proof.current?.verification !== verification || proof.current.code !== enteredCode) {
           proof.current = { verification, code: enteredCode, token: await verifyEmailCode(verification, enteredCode) };
         }
-        await authenticate(email.trim(), proof.current.token, page === 'signup');
+        await authenticate(email.trim(), proof.current.token, page === 'signup', page === 'signup' && password ? password : undefined);
+        setPassword('');
+        setShowPassword(false);
         if (page === 'signup') {
           setEmailVerified(true);
           await openAccount({ invitation, retryPage: 'signup' });
@@ -417,6 +467,10 @@ export function CloudGate({ children }: { children: ReactNode }) {
         }
       }
     } catch (reason) {
+      if (page === 'signin' && signinMode === 'password') {
+        setPassword('');
+        setShowPassword(false);
+      }
       setError(message(reason));
       setErrorCode(reason instanceof CloudError ? reason.code : '');
     } finally {
@@ -456,7 +510,7 @@ export function CloudGate({ children }: { children: ReactNode }) {
     {reauthOpen && <Modal
       title={pendingSwitch ? '确认切换账号？' : '重新验证以恢复同步'}
       canClose={() => !reauthBusy}
-      onClose={() => { if (!reauthBusy) { setReauthOpen(false); setPendingSwitch(null); setReauthError(''); } }}
+      onClose={() => { if (!reauthBusy) closeReauthModal(); }}
     >
       {pendingSwitch ? <div className="cloud-reauth-form">
         <p>你验证的邮箱（<strong>{pendingSwitch.session.email}</strong>）对应另一个账号。</p>
@@ -467,13 +521,44 @@ export function CloudGate({ children }: { children: ReactNode }) {
         </div>
       </div> : <form className="cloud-reauth-form" onSubmit={submitReauth}>
         <p className="settings-intro">{authPauseReason || '登录已过期，同步已暂停。'} 重新验证当前账号后将原位恢复同步，不会丢失页面上的未提交内容。</p>
-        <label>邮箱<input type="email" autoComplete="email" required value={reauthEmail} readOnly={!!reauthVerification} disabled={reauthBusy}
-          onChange={event => setReauthEmail(event.currentTarget.value)}/></label>
-        {reauthVerification && <p role="status">验证码已发送，请查收邮件。</p>}
-        {reauthVerification && <label>邮箱验证码<input ref={reauthCodeInputRef} inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6}"
-          maxLength={6} value={reauthCode} disabled={reauthBusy} onChange={event => setReauthCode(event.currentTarget.value)}/></label>}
-        <Button type="submit" disabled={reauthBusy}>{reauthBusy ? '请稍候…' : reauthVerification ? '验证并恢复同步' : '发送验证码'}</Button>
-        {reauthVerification && <div className="cloud-actions">
+        <div className="cloud-auth-mode" role="group" aria-label="重新验证方式">
+          <button type="button" aria-pressed={reauthMode === 'code'} disabled={reauthBusy}
+            onClick={() => { setReauthMode('code'); setReauthPassword(''); setShowReauthPassword(false); setReauthError(''); }}>邮箱验证码</button>
+          <button type="button" aria-pressed={reauthMode === 'password'} disabled={reauthBusy}
+            onClick={() => { setReauthMode('password'); resetReauthVerification(); }}>密码验证</button>
+        </div>
+        <label>邮箱<input type="email" name="username" autoComplete="username" required value={reauthEmail} readOnly={reauthMode === 'code' && !!reauthVerification} disabled={reauthBusy}
+          onChange={event => {
+            const nextEmail = event.currentTarget.value;
+            setReauthEmail(nextEmail);
+            if (reauthVerification && nextEmail.trim().toLowerCase() !== reauthVerificationEmail) {
+              setReauthVerification('');
+              setReauthVerificationEmail('');
+              setReauthCode('');
+              reauthProof.current = undefined;
+            }
+          }}/></label>
+        {reauthMode === 'password' ? <div className="cloud-invite-field">
+          <div className="cloud-invite-label">
+            <label htmlFor="cloud-reauth-password">密码</label>
+            <button type="button" className="cloud-invite-toggle" onClick={() => setShowReauthPassword(show => !show)}>
+              {showReauthPassword ? '隐藏' : '显示'}
+            </button>
+          </div>
+          <input id="cloud-reauth-password" name="password" type={showReauthPassword ? 'text' : 'password'}
+            autoComplete="current-password" required minLength={8} maxLength={64}
+            value={reauthPassword} disabled={reauthBusy} onChange={event => setReauthPassword(event.currentTarget.value)}/>
+        </div> : <>
+          {reauthVerification && <p role="status">验证码已发送，请查收邮件。</p>}
+          {reauthVerification && <label>邮箱验证码<input ref={reauthCodeInputRef} inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6}"
+            maxLength={6} value={reauthCode} disabled={reauthBusy} onChange={event => setReauthCode(event.currentTarget.value)}/></label>}
+        </>}
+        <Button type="submit" disabled={reauthBusy}>{reauthBusy ? '请稍候…'
+          : reauthMode === 'password' ? '验证并恢复同步'
+            : reauthVerification ? '验证并恢复同步' : '发送验证码'}</Button>
+        {reauthMode === 'password' && <Button type="button" variant="soft" disabled={reauthBusy}
+          onClick={() => { setReauthMode('code'); setReauthPassword(''); setReauthError(''); }}>忘记密码？改用邮箱验证码</Button>}
+        {reauthMode === 'code' && reauthVerification && <div className="cloud-actions">
           <Button type="button" variant="soft" disabled={reauthBusy || reauthCooldown > 0} onClick={() => void resendReauthCode()}>
             {reauthCooldown > 0 ? `重新发送 (${reauthCooldown}s)` : '重新发送验证码'}
           </Button>
@@ -481,7 +566,7 @@ export function CloudGate({ children }: { children: ReactNode }) {
         </div>}
         {reauthError && <p className="error-message" role="alert">{reauthError}</p>}
         <div className="cloud-actions">
-          <Button type="button" variant="ghost" disabled={reauthBusy} onClick={() => setReauthOpen(false)}>稍后验证</Button>
+          <Button type="button" variant="ghost" disabled={reauthBusy} onClick={closeReauthModal}>稍后验证</Button>
           <Button type="button" variant="ghost" disabled={reauthBusy} onClick={signOut}>退出登录</Button>
         </div>
       </form>}
@@ -501,16 +586,57 @@ export function CloudGate({ children }: { children: ReactNode }) {
       </div>}
       {(page === 'signin' || registering) && <form onSubmit={submit}>
         <h2>{registering ? '注册账号' : '登录双人空间'}</h2>
+        {!registering && <div className="cloud-auth-mode" role="group" aria-label="登录方式">
+          <button type="button" aria-pressed={signinMode === 'code'} disabled={busy}
+            onClick={() => { setSigninMode('code'); setPassword(''); setShowPassword(false); setError(''); setErrorCode(''); }}>邮箱验证码</button>
+          <button type="button" aria-pressed={signinMode === 'password'} disabled={busy}
+            onClick={() => { setSigninMode('password'); resetVerification(); }}>密码登录</button>
+        </div>}
         {registering && <p>{signedUp ? '邮箱已验证。可以在这里重试加入空间。' : '用自己的邮箱接收验证码，并输入分配给你的一次性邀请码。'}</p>}
-        <label>邮箱<input type="email" autoComplete="email" required value={email} readOnly={!!verification || signedUp} disabled={busy}
-          onChange={event => setEmail(event.currentTarget.value)}/></label>
+        <label>邮箱<input type="email" name="username" autoComplete="username" required value={email}
+          readOnly={(registering || signinMode === 'code') && (!!verification || signedUp)} disabled={busy}
+          onChange={event => {
+            const nextEmail = event.currentTarget.value;
+            setEmail(nextEmail);
+            if (verification && nextEmail.trim().toLowerCase() !== verificationEmail) {
+              setVerification('');
+              setVerificationEmail('');
+              setCode('');
+              proof.current = undefined;
+            }
+          }}/></label>
+        {!registering && signinMode === 'password' && <div className="cloud-invite-field">
+          <div className="cloud-invite-label">
+            <label htmlFor="cloud-signin-password">密码</label>
+            <button type="button" className="cloud-invite-toggle" onClick={() => setShowPassword(show => !show)}>
+              {showPassword ? '隐藏' : '显示'}
+            </button>
+          </div>
+          <input id="cloud-signin-password" name="password" type={showPassword ? 'text' : 'password'}
+            autoComplete="current-password" required minLength={8} maxLength={64}
+            value={password} disabled={busy} onChange={event => setPassword(event.currentTarget.value)}/>
+        </div>}
         {registering && inviteField}
-        {verification && !signedUp && <p role="status">验证码已发送，请查收邮件。</p>}
-        {verification && <label>邮箱验证码<input ref={codeInputRef} inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6}"
+        {registering && !signedUp && <div className="cloud-invite-field">
+          <div className="cloud-invite-label">
+            <label htmlFor="cloud-signup-password">登录密码（选填，8–64 位）</label>
+            <button type="button" className="cloud-invite-toggle" onClick={() => setShowPassword(show => !show)}>
+              {showPassword ? '隐藏' : '显示'}
+            </button>
+          </div>
+          <input id="cloud-signup-password" name="new-password" type={showPassword ? 'text' : 'password'}
+            autoComplete="new-password" minLength={8} maxLength={64} placeholder="可留空，之后在设置中设置"
+            value={password} disabled={busy} onChange={event => setPassword(event.currentTarget.value)}/>
+        </div>}
+        {(registering || signinMode === 'code') && verification && !signedUp && <p role="status">验证码已发送，请查收邮件。</p>}
+        {(registering || signinMode === 'code') && verification && <label>邮箱验证码<input ref={codeInputRef} inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6}"
           maxLength={6} value={code} readOnly={signedUp} disabled={busy} onChange={event => setCode(event.currentTarget.value)}/></label>}
         <Button type="submit" disabled={busy}>{busy ? '请稍候…' : signedUp ? '重试加入空间' :
-          verification ? (registering ? '注册并加入空间' : '验证并登录') : '发送验证码'}</Button>
-        {!signedUp && verification && <div className="cloud-actions">
+          !registering && signinMode === 'password' ? '密码登录' :
+            verification ? (registering ? '注册并加入空间' : '验证并登录') : '发送验证码'}</Button>
+        {!registering && signinMode === 'password' && <Button type="button" variant="soft" disabled={busy}
+          onClick={() => { setSigninMode('code'); setPassword(''); setError(''); setErrorCode(''); }}>忘记密码？改用邮箱验证码登录</Button>}
+        {!signedUp && (registering || signinMode === 'code') && verification && <div className="cloud-actions">
           <Button type="button" variant="soft" disabled={busy || resendCooldown > 0} onClick={() => void resendCode()}>
             {resendCooldown > 0 ? `重新发送 (${resendCooldown}s)` : '重新发送验证码'}
           </Button>

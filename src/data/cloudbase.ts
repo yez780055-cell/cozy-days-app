@@ -50,7 +50,13 @@ function getDeviceId() {
   return id;
 }
 
-async function request<T>(path: string, body: object, token?: string, keepalive = false): Promise<T> {
+async function request<T>(
+  path: string,
+  body: object,
+  token?: string,
+  keepalive = false,
+  method: 'POST' | 'PATCH' = 'POST',
+): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json', 'x-device-id': getDeviceId() };
   if (publishableKey) headers.apikey = publishableKey;
   if (token) headers.Authorization = 'Bearer ' + token;
@@ -58,7 +64,7 @@ async function request<T>(path: string, body: object, token?: string, keepalive 
   const timeout = window.setTimeout(() => controller.abort(), 15000);
   try {
     const response = await fetch(gateway + path, {
-      method: 'POST', headers, body: JSON.stringify(body), signal: controller.signal,
+      method, headers, body: JSON.stringify(body), signal: controller.signal,
       cache: 'no-store', credentials: 'omit', keepalive,
     });
     const data = await response.json().catch(() => null);
@@ -71,7 +77,19 @@ async function request<T>(path: string, body: object, token?: string, keepalive 
         (providerCode === 'failed_precondition' && /账号不存在|未绑定账号|user (?:does not exist|not found)/i.test(description));
       const exists = providerCode === 'already_exists' || providerCode === 'user_already_exists' ||
         (providerCode === 'failed_precondition' && /账号已存在|已绑定账号|already (?:registered|exists)/i.test(description));
-      throw new CloudError(response.status, cozyCode || (missing ? 'ACCOUNT_NOT_FOUND' : exists ? 'ACCOUNT_EXISTS' : providerCode));
+      const badCredentials = providerCode === 'invalid_username_or_password' || providerCode === 'invalid_credentials'
+        || providerCode === 'invalid_password' || /密码错误|用户名或密码|invalid (?:username|password|credentials)/i.test(description);
+      const weakPassword = providerCode === 'weak_password' || providerCode === 'invalid_password_format'
+        || /密码强度|密码长度|password.*(?:weak|short|complexity)/i.test(description);
+      const passwordUnavailable = providerCode === 'password_not_set' || providerCode === 'proxy_path_denied'
+        || providerCode === 'proxy_method_denied' || /未设置密码|未开启密码|password.*(?:disabled|not set)/i.test(description);
+      const mapped = missing ? 'ACCOUNT_NOT_FOUND'
+        : exists ? 'ACCOUNT_EXISTS'
+        : badCredentials ? 'INVALID_CREDENTIALS'
+        : weakPassword ? 'WEAK_PASSWORD'
+        : passwordUnavailable ? 'PASSWORD_UNAVAILABLE'
+        : providerCode;
+      throw new CloudError(response.status, cozyCode || mapped);
     }
     return data as T;
   } catch (error) {
@@ -126,10 +144,27 @@ export async function verifyEmailCode(verificationId: string, code: string) {
   return verified.verification_token;
 }
 
-export async function authenticate(email: string, verificationToken: string, register: boolean) {
+export async function authenticate(email: string, verificationToken: string, register: boolean, password?: string) {
   const start = sessionGeneration(session());
-  const body = { verification_token: verificationToken, ...(register ? { email } : {}) };
+  const body = {
+    verification_token: verificationToken,
+    ...(register ? { email } : {}),
+    ...(register && password ? { password } : {}),
+  };
   const next = fromTokens(await request<TokenResponse>(register ? '/auth/v1/signup' : '/auth/v1/signin', body), email);
+  return withAuthLock(async () => {
+    if (sessionGeneration(session()) !== start) throw new CloudError(401, 'SESSION_CHANGED');
+    saveSession(next);
+    return next;
+  });
+}
+
+export async function authenticateWithPassword(email: string, password: string) {
+  const start = sessionGeneration(session());
+  const next = fromTokens(await request<TokenResponse>('/auth/v1/signin', {
+    username: email,
+    password,
+  }), email);
   return withAuthLock(async () => {
     if (sessionGeneration(session()) !== start) throw new CloudError(401, 'SESSION_CHANGED');
     saveSession(next);
@@ -156,6 +191,71 @@ export async function reauthenticate(email: string, verificationToken: string, e
     saveSession(saved);
     return { matched: true as const, session: saved };
   });
+}
+
+export async function reauthenticateWithPassword(email: string, password: string, expectedUserId: string) {
+  const start = session();
+  const startGeneration = sessionGeneration(start);
+  if (start?.userId !== expectedUserId || !startGeneration) throw new CloudError(401, 'SESSION_CHANGED');
+  const next = fromTokens(await request<TokenResponse>('/auth/v1/signin', {
+    username: email,
+    password,
+  }), email);
+  return withAuthLock(async () => {
+    const current = session();
+    if (current?.userId !== expectedUserId || sessionGeneration(current) !== startGeneration) {
+      throw new CloudError(401, 'SESSION_CHANGED');
+    }
+    if (next.userId !== expectedUserId) {
+      return { matched: false as const, session: next, expectedGeneration: startGeneration };
+    }
+    const saved: Session = { ...next, scope: current.scope };
+    saveSession(saved);
+    return { matched: true as const, session: saved };
+  });
+}
+
+export async function sendPasswordVerifyCode(userId: string) {
+  const path = '/auth/v1/user/reauthenticate';
+  const auth = await tokenFor(userId);
+  try {
+    await request(path, { verify_opt: 'email_code' }, auth.token, false, 'POST');
+  } catch (error) {
+    if (error instanceof CloudError && error.status === 401 && !error.code.startsWith('COZY_')) {
+      if (sessionGeneration(session()) !== auth.generation) throw new CloudError(401, 'SESSION_CHANGED');
+      const refreshed = await tokenFor(userId, auth.token);
+      await request(path, { verify_opt: 'email_code' }, refreshed.token, false, 'POST');
+      return;
+    }
+    throw error;
+  }
+}
+
+export async function updatePassword(userId: string, options: {
+  newPassword: string;
+  verifyCode: string;
+  oldPassword?: string;
+}) {
+  const path = '/auth/v1/user/password';
+  const body = {
+    new_password: options.newPassword,
+    confirm_password: options.newPassword,
+    verify_code: options.verifyCode,
+    ...(options.oldPassword ? { old_password: options.oldPassword } : {}),
+  };
+  const auth = await tokenFor(userId);
+  try {
+    await request(path, body, auth.token, false, 'PATCH');
+  } catch (error) {
+    if (error instanceof CloudError && error.status === 401 && !error.code.startsWith('COZY_')) {
+      // Never replay a password update across a different login generation.
+      if (sessionGeneration(session()) !== auth.generation) throw new CloudError(401, 'SESSION_CHANGED');
+      const refreshed = await tokenFor(userId, auth.token);
+      await request(path, body, refreshed.token, false, 'PATCH');
+      return;
+    }
+    throw error;
+  }
 }
 
 export async function commitSession(next: Session, expectedUserId: string, expectedGeneration: string) {

@@ -1,6 +1,24 @@
 # 当前开发检查点
 
-## 2026-11-30 UX P2-1a 认证暂停替代被动强退批次（本地 `main` 已提交，未推送）
+## 2026-11-30 UX P2-1b 账号密码登录、设密契约与重装免登安全评估批次（本地 `main` 已提交，未推送）
+- **远端 `origin/main` 已合并基线**：`dc12699`（PR #40）；本地 `main` 含 P2-1a 提交 `fe0bcd5` 及本批 P2-1b 提交。
+- **本批实施范围（P2-1b · 密码登录与设密 + 代理契约 + 重装免登评估）**：
+  - CloudBase 密码认证与二次验证设密（`src/data/cloudbase.ts`）：新增 `authenticateWithPassword()`（`POST /auth/v1/signin` `{ username, password }`）、`reauthenticateWithPassword()`（同代际锁校验 + 换号防护）、`sendPasswordVerifyCode()`（`POST /auth/v1/user/reauthenticate` `{ verify_opt: 'email_code' }`）与 `updatePassword()`（`PATCH /auth/v1/user/password` `{ new_password, confirm_password, verify_code, old_password? }`，严格禁止跨会话代际重试）；`authenticate()` 支持注册时可选附带 `password`；补齐密码错误/弱密码/未开启密码登录错误映射。
+  - 前端密码交互与系统密码库自动填充（`src/features/cloud/CloudGate.tsx`、`src/features/cloud/CloudAccount.tsx`、`src/features/cloud/cloud.css`）：登录页与原位重新验证弹窗支持「邮箱验证码 / 密码登录」切换，使用标准 `autoComplete="username"` / `"current-password"` / `"new-password"` 适配系统密码管理器一键填充，忘记密码一键回退邮箱验证码（保留已填邮箱）；注册页提供可选设密字段；账号页提供「设置或修改登录密码」面板（先发邮箱安全验证码再保存，含同步防重入锁、30 秒冷却与暂停态保护）；所有模式切换、关闭弹窗及密码失败路径统一清理内存密码态与明文显隐状态，绝不写入 `localStorage`/`sessionStorage`。
+  - Worker 代理按路径最小方法白名单（`workers/cloudbase-proxy/src/proxy.js`、`test/proxy.test.mjs`、`scripts/probe-live.mjs`、`docs/cloudbase-proxy.md`）：从 9 条扩展至 11 条精确路由（10 条 `POST` + 仅 `/auth/v1/user/password` 允许 `PATCH`），预检 CORS 与 405 `Allow` 头按路径精确匹配；**尚未重新部署线上 staging Worker**，也不改动 CloudBase 控制台配置。
+  - 重装快速免登安全评估（`docs/architecture/REINSTALL_FAST_LOGIN.md`）：严守禁止裸设备码直签会话红线，确立「阶段一：邮箱+密码+系统密码库自动填充（已落地）」与「阶段二：Android Credential Manager + Passkey（含 `assetlinks.json`、`android:apk-key-hash` 原生 Origin 校验、受控云函数验签与 `POST /auth/v1/signin/custom`）」的分层路线。
+  - Codex（`gpt-6.1-sol` + `high`）独立只读安全审查加固：无高风险，全部修复 3 中 2 低共 5 项问题（补齐官方 `reauthenticate` + `verify_code` 改密流、改密同代际防跨会话重试、验证码证明与规范化邮箱强绑定、统一清理密码敏感状态与显隐态、修正 Passkey 文档自定义登录端点为 `/auth/v1/signin/custom` 并补齐 Android 原生 Origin 校验）。
+- **验证结果**：
+  - `workers/cloudbase-proxy/test/proxy.test.mjs`：63/63 全部通过（含 11 条路由源码严格对齐与 `PATCH` 路径隔离）。
+  - `npm run test:cloudbase:gateway`：5/5 全部通过。
+  - `build`、`build:pages`、`build:android` 全部通过。
+  - `playwright.cloudbase.config.ts`：7/7 Web 用例全部 `ok`（含新增 P2-1b 密码设密/错误校验/密码登录/忘记密码回退/密码原位续登端到端用例，3 项 Android 专用预期跳过；Windows 沙箱 `webServer` teardown 仍需手动结束进程）。未构建 APK，未部署 Worker，未推送远端。
+- **待用户确认的外部步骤**：1）核实 CloudBase 控制台已开启“用户名密码登录”；2）如需同步更新 staging Worker，经确认后再执行 `wrangler deploy` 与 `probe:live`。
+- **下一步**：继续推进 **P2-2（并发协调细化与冲突归档）**，或先将 P2-1（P2-1a + P2-1b）推一次性 PR 分支验证合并。
+
+---
+
+## 2026-11-30 UX P2-1a 认证暂停替代被动强退批次（本地 `main` 已提交 `fe0bcd5`，未推送）
 - **远端 `origin/main` 已合并基线**：`dc12699`（PR #40 UX P0+P1 已以 merge commit 合并，且 `Deploy GitHub Pages` Run `46403202320` 已成功完成；本地 `main` 已 `ff-only` 同步至 `dc12699` 后开始本批提交）。
 - **本批实施范围（P2-1a · 认证暂停与原位续接）**：
   - 会话代际与锁校验（`src/data/cloudbase.ts`）：为 `Session` 引入 `generation` 代际标识与 `withAuthLock` 跨标签互斥；新增 `reauthenticate()`（按 `expectedUserId` 与代际校验，同账号保留 `scope` 原位更新，不同账号暂存候选不覆写当前会话）与 `commitSession()`（锁内校验代际后再写入并仅对确认匹配的旧会话发 `signout`）；`CloudError` 携带失败请求所属 `authGeneration`。

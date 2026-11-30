@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { ALLOWED_ORIGIN, ALLOWED_PATHS, MAX_REQUEST_BYTES, createProxy } from '../src/proxy.js';
+import { ALLOWED_ORIGIN, ALLOWED_PATHS, ALLOWED_ROUTE_METHODS, MAX_REQUEST_BYTES, createProxy } from '../src/proxy.js';
 
 const host = 'https://proxy.example.test';
 const upstreamHost = 'https://vicarious-cardinal-d6c5m0ec4d9c0.api.tcloudbasegateway.com';
@@ -36,17 +36,18 @@ test('allowlist exactly matches the current cloudbase.ts auth and named RPC call
   const rpc = [...source.matchAll(/'cozy_days_[a-z_]+'/g)]
     .map(match => '/v1/rdb/rest/rpc/' + match[0].slice(1, -1));
   assert.deepEqual([...new Set([...auth, ...rpc])].sort(), [...ALLOWED_PATHS].sort());
-  assert.equal(ALLOWED_PATHS.length, 9);
+  assert.equal(ALLOWED_PATHS.length, 11);
 });
 
 test('authorized preflight is 204 with exact CORS, cache and Vary; no upstream call', async () => {
   const { proxy, calls } = isolated();
   for (const path of ALLOWED_PATHS) {
-    const response = await proxy(preflight({}, path));
+    const method = ALLOWED_ROUTE_METHODS[path];
+    const response = await proxy(preflight({ 'Access-Control-Request-Method': method }, path));
     assert.equal(response.status, 204);
     assert.equal(await response.text(), '');
     assert.equal(response.headers.get('Access-Control-Allow-Origin'), ALLOWED_ORIGIN);
-    assert.equal(response.headers.get('Access-Control-Allow-Methods'), 'POST, OPTIONS');
+    assert.equal(response.headers.get('Access-Control-Allow-Methods'), `${method}, OPTIONS`);
     assert.equal(response.headers.get('Access-Control-Max-Age'), '600');
     for (const name of ['content-type', 'authorization', 'apikey', 'x-device-id'])
       assert.ok(response.headers.get('Access-Control-Allow-Headers').includes(name));
@@ -54,6 +55,22 @@ test('authorized preflight is 204 with exact CORS, cache and Vary; no upstream c
     assert.equal(response.headers.get('Vary'), 'Origin, Access-Control-Request-Method, Access-Control-Request-Headers');
   }
   assert.equal(calls.length, 0);
+});
+
+test('PATCH is only permitted for /auth/v1/user/password and POST is rejected on that route', async () => {
+  const { proxy, calls } = isolated();
+  const ok = await proxy(new Request(host + '/auth/v1/user/password', { method: 'PATCH', headers, body: '{}' }));
+  assert.equal(ok.status, 200);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0], upstreamHost + '/auth/v1/user/password');
+  assert.equal(calls[0][1].method, 'PATCH');
+  const wrongPost = await proxy(post('/auth/v1/user/password'));
+  assert.equal(wrongPost.status, 405);
+  assert.equal(wrongPost.headers.get('Allow'), 'PATCH, OPTIONS');
+  const wrongPreflight = await proxy(preflight({ 'Access-Control-Request-Method': 'POST' }, '/auth/v1/user/password'));
+  assert.equal(wrongPreflight.status, 405);
+  assert.equal(wrongPreflight.headers.get('Allow'), 'PATCH, OPTIONS');
+  assert.equal(calls.length, 1);
 });
 
 for (const origin of [null, 'null', 'https://evil.example', ALLOWED_ORIGIN + '.evil.example',
@@ -307,9 +324,13 @@ test('isolated synthetic verification, signup, signin, refresh, signout and all 
     }
   });
   const call = async (path, body, token) => {
-    const response = await proxy(post(path, { body: JSON.stringify(body), headers: {
-      ...headers, ...(token ? { Authorization: 'Bearer ' + token } : {}),
-    } }));
+    const response = await proxy(new Request(host + path, {
+      method: ALLOWED_ROUTE_METHODS[path],
+      body: JSON.stringify(body),
+      headers: {
+        ...headers, ...(token ? { Authorization: 'Bearer ' + token } : {}),
+      },
+    }));
     assert.equal(response.status, 200);
     return response.json();
   };
@@ -320,6 +341,8 @@ test('isolated synthetic verification, signup, signin, refresh, signout and all 
   for (const path of ['/auth/v1/signup', '/auth/v1/signin'])
     assert.equal((await call(path, verified)).access_token, 'synthetic-access');
   const tokens = await call('/auth/v1/token', { grant_type: 'refresh_token', refresh_token: 'synthetic-refresh' });
+  await call('/auth/v1/user/reauthenticate', { verify_opt: 'email_code' }, tokens.access_token);
+  await call('/auth/v1/user/password', { new_password: 'SyntheticPassword1!', verify_code: '123456' }, tokens.access_token);
   for (const path of ALLOWED_PATHS.filter(path => path.startsWith('/v1/')))
     await call(path, { p_user: 'synthetic-user' }, tokens.access_token);
   await call('/auth/v1/user/signout', {}, tokens.access_token);

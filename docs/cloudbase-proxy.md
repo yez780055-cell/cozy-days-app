@@ -12,22 +12,25 @@
 
 ## 代理契约
 
-固定上游：`https://vicarious-cardinal-d6c5m0ec4d9c0.api.tcloudbasegateway.com`。严格对齐当前 `cloudbase.ts` 的 9 个 POST 路径，测试会比较源码调用清单，新增调用必须显式审查：
+固定上游：`https://vicarious-cardinal-d6c5m0ec4d9c0.api.tcloudbasegateway.com`。严格对齐当前 `cloudbase.ts` 的 11 个路由（10 个 POST 路径 + 1 个 PATCH 路径），测试会比较源码调用清单，新增调用必须显式审查：
 
-| 类别 | 路径 |
-| --- | --- |
-| 发送验证码 | `/auth/v1/verification` |
-| 校验验证码 | `/auth/v1/verification/verify` |
-| 注册 | `/auth/v1/signup` |
-| 登录 | `/auth/v1/signin` |
-| 刷新 Token | `/auth/v1/token` |
-| 登出 | `/auth/v1/user/signout` |
-| 双人空间 | `/v1/rdb/rest/rpc/cozy_days_space` |
-| 拉取 | `/v1/rdb/rest/rpc/cozy_days_pull` |
-| 推送 | `/v1/rdb/rest/rpc/cozy_days_push` |
+| 类别 | 方法 | 路径 |
+| --- | --- | --- |
+| 发送验证码 | `POST` | `/auth/v1/verification` |
+| 校验验证码 | `POST` | `/auth/v1/verification/verify` |
+| 注册（含可选设密） | `POST` | `/auth/v1/signup` |
+| 登录（验证码 / 账号密码） | `POST` | `/auth/v1/signin` |
+| 刷新 Token | `POST` | `/auth/v1/token` |
+| 敏感操作二次验证 | `POST` | `/auth/v1/user/reauthenticate` |
+| 设置 / 修改密码 | `PATCH` | `/auth/v1/user/password` |
+| 登出 | `POST` | `/auth/v1/user/signout` |
+| 双人空间 | `POST` | `/v1/rdb/rest/rpc/cozy_days_space` |
+| 拉取 | `POST` | `/v1/rdb/rest/rpc/cozy_days_pull` |
+| 推送 | `POST` | `/v1/rdb/rest/rpc/cozy_days_push` |
 
 - 只接受 Origin `https://yez780055-cell.github.io`。无 Origin、`null`、其他域名、`https://localhost` 均返回 403，且不带 `Access-Control-Allow-Origin`；Android 继续直连。CORS 限制浏览器来源，不能替代 CloudBase 身份校验，也不能阻止脚本伪造 Origin。
-- 只接受 POST、OPTIONS。合法预检返回 204，允许 `Content-Type, Authorization, apikey, x-device-id`，缓存 600 秒；`Vary` 包含 Origin 和预检方法/头。普通响应 `Vary: Origin`，不启用凭据 Cookie。
+- 按路径执行最小方法白名单：10 个路由仅接受 `POST` 和 `OPTIONS`，`/auth/v1/user/password` 仅接受 `PATCH` 和 `OPTIONS`；跨路径方法（如对其他路径发 `PATCH` 或对密码路径发 `POST`）返回 405 与精确 `Allow` 头。合法预检返回 204，允许 `Content-Type, Authorization, apikey, x-device-id`，缓存 600 秒；`Vary` 包含 Origin 和预检方法/头。普通响应 `Vary: Origin`，不启用凭据 Cookie。
+- 注：2026-11-30 P2-1b 本地已更新 Worker 源码与 63 项单测，**尚未重新部署 staging Worker**；线上 staging 更新与 CloudBase 控制台密码登录开关核对须经用户确认后执行。
 - POST 只接受 JSON Content-Type，只转发上述四个头。Authorization、Publishable Key、设备 ID 和请求体保持原值；不注入 Worker 身份。Host、Origin、Cookie、转发头、任意管理头不会传给上游。
 - 固定主机 + 规范化后逐项匹配的路径；拒绝非空 query、fragment、编码路径和路径后缀，不接受目标 URL 参数。URL 解析器可先消解字面 dot segment，但最终只能命中固定主机上的精确白名单路径，不能走任意 RPC/管理端点。
 - 请求体按实际流字节限制 1 MiB，不能通过缺省/伪造 Content-Length 绕过；允许现有最大约 650 KB 的单条业务记录及封装。头值限制长度并拒绝控制字符。

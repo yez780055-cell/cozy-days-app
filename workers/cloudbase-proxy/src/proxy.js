@@ -1,16 +1,19 @@
 const UPSTREAM = 'https://vicarious-cardinal-d6c5m0ec4d9c0.api.tcloudbasegateway.com';
 export const ALLOWED_ORIGIN = 'https://yez780055-cell.github.io';
-export const ALLOWED_PATHS = Object.freeze([
-  '/auth/v1/verification',
-  '/auth/v1/verification/verify',
-  '/auth/v1/signup',
-  '/auth/v1/signin',
-  '/auth/v1/token',
-  '/auth/v1/user/signout',
-  '/v1/rdb/rest/rpc/cozy_days_space',
-  '/v1/rdb/rest/rpc/cozy_days_pull',
-  '/v1/rdb/rest/rpc/cozy_days_push',
-]);
+export const ALLOWED_ROUTE_METHODS = Object.freeze({
+  '/auth/v1/verification': 'POST',
+  '/auth/v1/verification/verify': 'POST',
+  '/auth/v1/signup': 'POST',
+  '/auth/v1/signin': 'POST',
+  '/auth/v1/token': 'POST',
+  '/auth/v1/user/reauthenticate': 'POST',
+  '/auth/v1/user/password': 'PATCH',
+  '/auth/v1/user/signout': 'POST',
+  '/v1/rdb/rest/rpc/cozy_days_space': 'POST',
+  '/v1/rdb/rest/rpc/cozy_days_pull': 'POST',
+  '/v1/rdb/rest/rpc/cozy_days_push': 'POST',
+});
+export const ALLOWED_PATHS = Object.freeze(Object.keys(ALLOWED_ROUTE_METHODS));
 const REQUEST_HEADERS = ['content-type', 'authorization', 'apikey', 'x-device-id'];
 export const MAX_REQUEST_BYTES = 1024 * 1024;
 // cozy_days_pull returns at most 16 records, each limited to 650,000 bytes in SQL.
@@ -31,10 +34,10 @@ function responseHeaders(authorized) {
   return headers;
 }
 
-function failure(status, code, authorized) {
+function failure(status, code, authorized, allow = 'POST, OPTIONS') {
   const headers = responseHeaders(authorized);
   headers.set('Content-Type', 'application/json');
-  if (status === 405) headers.set('Allow', 'POST, OPTIONS');
+  if (status === 405) headers.set('Allow', allow);
   return new Response(JSON.stringify({ error: code }), { status, headers });
 }
 
@@ -79,17 +82,23 @@ export function createProxy({ fetchUpstream = fetch, timeoutMs = TIMEOUT_MS } = 
     const url = new URL(request.url);
     if (url.protocol !== 'https:' || url.search || url.hash || url.username || url.password)
       return failure(400, 'PROXY_URL_DENIED', true);
-    if (!ALLOWED_PATHS.includes(url.pathname)) return failure(404, 'PROXY_PATH_DENIED', true);
-    if (!['POST', 'OPTIONS'].includes(request.method)) return failure(405, 'PROXY_METHOD_DENIED', true);
+    const allowedMethod = Object.hasOwn(ALLOWED_ROUTE_METHODS, url.pathname)
+      ? ALLOWED_ROUTE_METHODS[url.pathname]
+      : null;
+    if (!allowedMethod) return failure(404, 'PROXY_PATH_DENIED', true);
+    const allowHeader = `${allowedMethod}, OPTIONS`;
+    if (request.method !== allowedMethod && request.method !== 'OPTIONS') {
+      return failure(405, 'PROXY_METHOD_DENIED', true, allowHeader);
+    }
 
     if (request.method === 'OPTIONS') {
-      if (request.headers.get('Access-Control-Request-Method') !== 'POST')
-        return failure(405, 'PROXY_METHOD_DENIED', true);
+      if (request.headers.get('Access-Control-Request-Method') !== allowedMethod)
+        return failure(405, 'PROXY_METHOD_DENIED', true, allowHeader);
       const requested = request.headers.get('Access-Control-Request-Headers');
       if (requested !== null && requested.split(',').some(name => !REQUEST_HEADERS.includes(name.trim().toLowerCase())))
         return failure(400, 'PROXY_HEADERS_DENIED', true);
       const headers = responseHeaders(true);
-      headers.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+      headers.set('Access-Control-Allow-Methods', allowHeader);
       headers.set('Access-Control-Allow-Headers', REQUEST_HEADERS.join(', '));
       headers.set('Access-Control-Max-Age', '600');
       headers.set('Vary', 'Origin, Access-Control-Request-Method, Access-Control-Request-Headers');
@@ -127,7 +136,7 @@ export function createProxy({ fetchUpstream = fetch, timeoutMs = TIMEOUT_MS } = 
         // Only the normalized, exact allowlisted path is used. Never forward the
         // incoming Host, Origin, cookies, URL parameters or proxy headers.
         const upstream = await fetchUpstream(UPSTREAM + url.pathname, {
-          method: 'POST', headers, body, signal: controller.signal, redirect: 'manual',
+          method: allowedMethod, headers, body, signal: controller.signal, redirect: 'manual',
         });
         if (upstream.status >= 300 && upstream.status < 400) {
           void upstream.body?.cancel().catch(() => {});

@@ -50,7 +50,9 @@ async function fixture() {
   const expiredTokens = new Set<string>();
   const issuedTokens = new Map<string, string>();
   const registered = new Set<string>();
-  const requests = { verify: 0, signup: 0, signin: 0, signout: 0, rpc: 0 };
+  const passwords = new Map<string, string>();
+  const reauthCodeRequested = new Set<string>();
+  const requests = { verify: 0, signup: 0, signin: 0, signout: 0, reauthenticate: 0, password: 0, rpc: 0 };
   const resolveTokenUser = (token: string | null) => {
     if (!token) return null;
     if (expiredTokens.has(token)) return null;
@@ -75,7 +77,7 @@ async function fixture() {
     }
     await context.route(gateway, async route => {
       const req = route.request();
-      const headers = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST, OPTIONS',
+      const headers = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST, PATCH, OPTIONS',
         'access-control-allow-headers': 'content-type, authorization, x-device-id, apikey' };
       if (req.method() === 'OPTIONS') return route.fulfill({ status:204, headers });
       const body = req.postDataJSON();
@@ -104,19 +106,65 @@ async function fixture() {
               return route.fulfill({ status:503, headers, json:{ error:'unavailable' } });
             }
             registered.add(body.email);
+            if (typeof body.password === 'string' && body.password.length >= 8) {
+              passwords.set(body.email, body.password);
+            }
           }
           if (path.endsWith('/signin')) {
             requests.signin++;
-            if (!registered.has(body.verification_token)) return route.fulfill({ status:400, headers,
-              json:{ error:'failed_precondition', error_description:'账号不存在' } });
+            if (typeof body.username === 'string' && typeof body.password === 'string') {
+              if (!registered.has(body.username)) return route.fulfill({ status:400, headers,
+                json:{ error:'failed_precondition', error_description:'账号不存在' } });
+              const stored = passwords.get(body.username);
+              if (!stored) return route.fulfill({ status:400, headers, json:{ error:'password_not_set' } });
+              if (stored !== body.password) return route.fulfill({ status:400, headers, json:{ error:'invalid_username_or_password' } });
+              const sub = users.find((_, i) => email(i) === body.username);
+              if (!sub) return route.fulfill({ status:400, headers, json:{ error:'user_not_found' } });
+              data = issueTokens(sub);
+            } else {
+              if (!registered.has(body.verification_token)) return route.fulfill({ status:400, headers,
+                json:{ error:'failed_precondition', error_description:'账号不存在' } });
+              const sub = users.find((_, i) => email(i) === body.verification_token);
+              if (!sub) return route.fulfill({ status:401, headers, json:{ error:'invalid_grant' } });
+              data = issueTokens(sub);
+            }
+          } else if (path.endsWith('/token')) {
+            if (expiredTokens.has(body.refresh_token)) {
+              return route.fulfill({ status:401, headers, json:{ error:'invalid_grant' } });
+            }
+            const sub = resolveTokenUser(body.refresh_token);
+            if (!sub) return route.fulfill({ status:401, headers, json:{ error:'invalid_grant' } });
+            data = issueTokens(sub);
+          } else {
+            const sub = users.find((_, i) => email(i) === body.verification_token);
+            if (!sub) return route.fulfill({ status:401, headers, json:{ error:'invalid_grant' } });
+            data = issueTokens(sub);
           }
-          if (path.endsWith('/token') && expiredTokens.has(body.refresh_token)) {
-            return route.fulfill({ status:401, headers, json:{ error:'invalid_grant' } });
+        } else if (path.endsWith('/user/reauthenticate')) {
+          requests.reauthenticate++;
+          if (req.method() !== 'POST') return route.fulfill({ status:405, headers, json:{ error:'method_not_allowed' } });
+          if (tokenExpired || !user) return route.fulfill({ status:401, headers, json:{ error:'invalid_token' } });
+          if (body.verify_opt !== 'email_code') return route.fulfill({ status:400, headers, json:{ error:'invalid_argument' } });
+          reauthCodeRequested.add(user);
+          data = { sent: true };
+        } else if (path.endsWith('/user/password')) {
+          requests.password++;
+          if (req.method() !== 'PATCH') return route.fulfill({ status:405, headers, json:{ error:'method_not_allowed' } });
+          if (tokenExpired || !user) return route.fulfill({ status:401, headers, json:{ error:'invalid_token' } });
+          if (!reauthCodeRequested.has(user) || body.verify_code !== '123456') {
+            return route.fulfill({ status:400, headers, json:{ error:'invalid_verification_code' } });
           }
-          const sub = users.find((_, i) => email(i) === body.verification_token)
-            ?? resolveTokenUser(body.refresh_token);
-          if (!sub) return route.fulfill({ status:401, headers, json:{ error:'invalid_grant' } });
-          data = issueTokens(sub);
+          const userEmail = users.map((_, i) => email(i))[users.indexOf(user)];
+          const existing = passwords.get(userEmail);
+          if (existing && body.old_password && body.old_password !== existing) {
+            return route.fulfill({ status:400, headers, json:{ error:'invalid_password' } });
+          }
+          if (typeof body.new_password !== 'string' || body.new_password.length < 8) {
+            return route.fulfill({ status:400, headers, json:{ error:'weak_password' } });
+          }
+          reauthCodeRequested.delete(user);
+          passwords.set(userEmail, body.new_password);
+          data = { updated: true };
         } else if (path.endsWith('/signout')) { requests.signout++; data = {}; }
         else if (path.endsWith('cozy_days_space')) {
           requests.rpc++;
@@ -635,6 +683,78 @@ test('expired auth pauses sync in place, preserves drafts, resumes on same-accou
     await expect(page.getByLabel('想做些什么？')).toHaveValue('A 的未提交待办草稿');
   } finally {
     await context.close();
+    await f.db.close();
+  }
+});
+
+test('email password login, password setup/update, forgot-password OTP fallback, and password reauth work end-to-end', async ({ page, context }) => {
+  const f = await fixture();
+  try {
+    await f.install(context);
+    await join(page, 0, f.invitations[0].code);
+
+    // Set login password from CloudAccount settings (with CloudBase reauthenticate verify_code flow).
+    await page.getByRole('button', { name: '打开应用设置' }).click();
+    await page.getByRole('button', { name: /账号与同步/ }).click();
+    await page.getByRole('button', { name: '设置或修改登录密码' }).click();
+    await page.getByRole('button', { name: '发送邮箱验证码' }).click();
+    await expect(page.getByText(/安全验证码已发送/)).toBeVisible();
+    await page.getByLabel('邮箱安全验证码').fill('123456');
+    await page.getByLabel('新密码（8–64 位）').fill('CozyPass2026');
+    await page.getByLabel('确认新密码').fill('Mismatch2026');
+    await page.getByRole('button', { name: '保存登录密码' }).click();
+    await expect(page.getByRole('alert')).toContainText('两次输入的新密码不一致');
+    await page.getByLabel('确认新密码').fill('CozyPass2026');
+    await page.getByRole('button', { name: '保存登录密码' }).click();
+    await expect(page.getByText(/登录密码已保存/)).toBeVisible();
+    expect(f.requests.reauthenticate).toBe(1);
+    expect(f.requests.password).toBe(1);
+
+    // Sign out and sign back in with password (verifying standard autoComplete attributes & forgot-password fallback).
+    await page.getByRole('button', { name: '退出登录', exact: true }).click();
+    await page.getByRole('button', { name: '确认退出', exact: true }).click();
+    await expect(page.getByRole('heading', { name: '欢迎来到双人空间' })).toBeVisible();
+    await page.getByRole('button', { name: '已有账号，登录' }).click();
+    await page.getByRole('button', { name: '密码登录' }).click();
+    const emailInput = page.getByLabel('邮箱', { exact: true });
+    const passwordInput = page.getByLabel('密码', { exact: true });
+    await expect(emailInput).toHaveAttribute('autocomplete', 'username');
+    await expect(passwordInput).toHaveAttribute('autocomplete', 'current-password');
+    await emailInput.fill(email(0));
+    await passwordInput.fill('WrongPass123');
+    await page.getByRole('button', { name: '密码登录', exact: true }).last().click();
+    await expect(page.getByRole('alert')).toContainText('邮箱或密码有误');
+
+    // Forgot password switches back to email OTP while preserving entered email.
+    await page.getByRole('button', { name: '忘记密码？改用邮箱验证码登录' }).click();
+    await expect(page.getByLabel('邮箱', { exact: true })).toHaveValue(email(0));
+    await expect(page.getByRole('button', { name: '发送验证码' })).toBeVisible();
+
+    // Switch back to password mode and sign in cleanly.
+    await page.getByRole('button', { name: '密码登录' }).click();
+    await page.getByLabel('密码', { exact: true }).fill('CozyPass2026');
+    await page.getByRole('button', { name: '密码登录', exact: true }).last().click();
+    await expect(page.getByRole('button', { name: '打开应用设置' })).toBeVisible();
+
+    // Token expiry -> in-place password reauth resumes without reload or draft loss.
+    await page.evaluate(() => { (window as unknown as { __p21bAlive?: boolean }).__p21bAlive = true; });
+    await page.getByRole('button', { name: '快速记一条待办' }).click();
+    await page.getByLabel('快速待办内容').fill('密码续登期间的草稿');
+    f.expireTokens();
+    await kick(page);
+    await expect(page.locator('.auth-paused-banner')).toBeVisible();
+    await page.locator('.auth-paused-banner').getByRole('button', { name: '重新验证' }).click();
+    const modal = page.getByRole('dialog', { name: '重新验证以恢复同步' });
+    await modal.getByRole('button', { name: '密码验证' }).click();
+    await expect(modal.getByLabel('邮箱', { exact: true })).toHaveAttribute('autocomplete', 'username');
+    await expect(modal.getByLabel('密码', { exact: true })).toHaveAttribute('autocomplete', 'current-password');
+    await modal.getByLabel('密码', { exact: true }).fill('CozyPass2026');
+    await modal.getByRole('button', { name: '验证并恢复同步' }).click();
+    await expect(modal).toHaveCount(0);
+    await expect(page.locator('.auth-paused-banner')).toHaveCount(0);
+    await expect(page.getByLabel('快速待办内容')).toHaveValue('密码续登期间的草稿');
+    expect(await page.evaluate(() => (window as unknown as { __p21bAlive?: boolean }).__p21bAlive)).toBe(true);
+  } finally {
     await f.db.close();
   }
 });

@@ -5,7 +5,6 @@ import { Button } from '../../components/Button';
 import { DEFAULT_CATEGORY, canonicalTime } from '../../data/categories';
 import { anniversaryRepository, todoBaseline, todoRepository, type Todo } from '../../data/database';
 import { cloudChanged } from '../../data/cloudTypes';
-import { dataChangedEvent } from '../../data/storageAccess';
 import { useWebUpdate } from '../../native/webUpdate';
 import { getUpdateState, subscribeToUpdate } from '../../pwa';
 import { nextImportantDate, type Anniversary } from '../anniversary/model';
@@ -82,13 +81,11 @@ export function HomePage({ onNavigate, onSettings, startup, onInitialReady }: {
     window.addEventListener('focus', refresh);
     const changed = () => read();
     window.addEventListener(cloudChanged, changed);
-    window.addEventListener(dataChangedEvent, changed);
     return () => {
       alive = false;
       clearInterval(timer);
       window.removeEventListener('focus', refresh);
       window.removeEventListener(cloudChanged, changed);
-      window.removeEventListener(dataChangedEvent, changed);
     };
   }, [startup]);
 

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, mkdirSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import https from 'node:https';
 import { verifyRelease } from './android-web-auto.mjs';
 
 // Fixed destination: credentials cannot redirect signed assets to another environment.
@@ -21,34 +22,61 @@ const prefix = `shell-3/web-${plan.web}/`;
 const evidence = [];
 mkdirSync('artifacts/cloudbase-update-evidence', { recursive: true });
 
-async function inspect(name, expected, allowMissing) {
-  const response = await fetch(root + prefix + name, {
-    redirect: 'error', signal: AbortSignal.timeout(120_000),
-    headers: { 'Cache-Control': 'no-cache' },
+// Native HTTPS with an explicit direct agent ignores HTTP(S)_PROXY; TLS verification stays enabled.
+const direct = new https.Agent({ keepAlive: true, maxSockets: 4 });
+function readRange(url, start, end) {
+  return new Promise((done, reject) => {
+    const request = https.get(url, { agent: direct, headers: {
+      Range: `bytes=${start}-${end}`, 'Cache-Control': 'no-cache',
+    } }, response => {
+      const chunks = [];
+      let length = 0;
+      response.on('data', chunk => {
+        length += chunk.length;
+        if (length > end - start + 1) response.destroy(new Error('Oversize range response'));
+        else chunks.push(chunk);
+      });
+      response.on('error', reject);
+      response.on('end', () => done({ status: response.statusCode, headers: response.headers, bytes: Buffer.concat(chunks) }));
+    });
+    const timer = setTimeout(() => request.destroy(new Error('Range request timed out')), 45_000);
+    request.on('close', () => clearTimeout(timer));
+    request.on('error', reject);
   });
-  if (response.status === 404 && allowMissing) { await response.body?.cancel(); return false; }
-  assert.equal(response.status, 200, `Public object unavailable: ${name}`);
-  const declared = response.headers.get('content-length');
-  if (declared !== null) assert.equal(Number(declared), expected.length, `Object length differs: ${name}`);
+}
+async function inspect(name, expected, allowMissing) {
+  console.log(`Checking ${name}: ${expected.length} bytes (direct HTTPS)`);
   const hash = createHash('sha256');
-  let received = 0;
-  for await (const chunk of response.body) {
-    received += chunk.length;
-    assert.ok(received <= expected.length, `Oversize object: ${name}`);
-    hash.update(chunk);
+  for (let start = 0; start < expected.length; start += 1024 * 1024) {
+    const end = Math.min(expected.length - 1, start + 1024 * 1024 - 1);
+    let response;
+    for (let attempt = 0; ; attempt++) {
+      try { response = await readRange(root + prefix + name, start, end); break; }
+      catch (error) {
+        if (attempt === 2) throw error;
+        console.log(`Retry transport ${name} offset=${start}: ${error.message}`);
+        await new Promise(done => setTimeout(done, 2000 * (attempt + 1)));
+      }
+    }
+    if (response.status === 404 && allowMissing && start === 0) return false;
+    assert.equal(response.status, 206, `Range download unavailable: ${name}`);
+    assert.equal(response.headers['content-range'], `bytes ${start}-${end}/${expected.length}`, `Incorrect range: ${name}`);
+    assert.equal(response.bytes.length, end - start + 1, `Truncated range: ${name}`);
+    hash.update(response.bytes);
+    if ((end + 1) % (8 * 1024 * 1024) === 0) console.log(`Received ${name}: ${end + 1}/${expected.length}`);
   }
-  assert.equal(received, expected.length, `Truncated object: ${name}`);
   assert.equal(hash.digest('hex'), sha(expected), `Public object hash differs: ${name}`);
-  evidence.push({ name, bytes: received, sha256: sha(expected), status: 200 });
-  console.log(`PASS ${name} (${received} bytes)`);
+  evidence.push({ name, bytes: expected.length, sha256: sha(expected), status: 206 });
+  console.log(`PASS ${name} (${expected.length} bytes)`);
   return true;
 }
 
 try {
-  for (const name of readdirSync(dir).sort()) {
+  const names = readdirSync(dir).sort();
+  async function processObject(name) {
     assert.match(name, /^[A-Za-z0-9][A-Za-z0-9._-]*$/);
     const bytes = readFileSync(join(dir, name));
-    if (await inspect(name, bytes, mode === 'upload')) continue;
+    if (await inspect(name, bytes, mode === 'upload')) return;
     // No upsert: an existing object with different bytes is a hard stop.
     const result = spawnSync('tcb', ['storage', 'objects', 'upload', join(dir, name), prefix + name,
       '-b', bucket, '-e', env, '--resumable', '--cache-control', '31536000'],
@@ -56,8 +84,16 @@ try {
     assert.equal(result.status, 0, `Upload failed: ${name}`);
     await inspect(name, bytes, false);
   }
+  // Uploads stay sequential; read-only verification uses four bounded download workers.
+  const workers = Array.from({ length: mode === 'verify' ? 4 : 1 }, async () => {
+    while (names.length) await processObject(names.shift());
+  });
+  const outcomes = await Promise.allSettled(workers);
+  const failure = outcomes.find(outcome => outcome.status === 'rejected');
+  if (failure) throw failure.reason;
   console.log(`Verified ${evidence.length} immutable version assets; no shell/latest.json was written.`);
 } finally {
+  direct.destroy();
   writeFileSync('artifacts/cloudbase-update-evidence/objects.json', JSON.stringify({
     source: plan.source, shell: plan.shell, web: plan.web, root, mode, evidence,
   }, null, 2) + '\n');

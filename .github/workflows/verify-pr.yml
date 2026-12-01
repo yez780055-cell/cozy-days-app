@@ -100,16 +100,18 @@ jobs:
   verify:
     name: verify
     if: always()
-    needs: [validation, native-delta]
+    needs: [validation, native-delta, cloudbase-mirror-check]
     runs-on: ubuntu-latest
     steps:
       - name: Require every applicable validation job to succeed
         env:
           VALIDATION_RESULT: ${{ needs.validation.result }}
           NATIVE_RESULT: ${{ needs.native-delta.result }}
+          CLOUDBASE_MIRROR_RESULT: ${{ needs.cloudbase-mirror-check.result }}
         run: |
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
           assert.equal(process.env.VALIDATION_RESULT, 'success', 'Affected checks did not succeed');
           assert.equal(process.env.NATIVE_RESULT, 'success', 'Native scope and applicable ART checks did not succeed');
+          assert.equal(process.env.CLOUDBASE_MIRROR_RESULT, 'success', 'Applicable CloudBase mirror verification did not succeed');
           JS

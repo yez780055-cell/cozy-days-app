@@ -25,3 +25,5 @@ PR 的 CloudBase signed mirror verification 在镜像实现变化时，从已有
 新 APK 需要递增 versionCode，并用原证书签名；其 shell 数与包内签名 shell 必须一致，因此 shell 3 制品不能直接给 shell 4 使用。现有自动规划器和打包流程锁定 shell 3，本批保持其协议，尚未声明 shell 4 可发布。
 
 正式迁移另批处理：先批准新的 shell 和兼容发布规则，扩展现有打包/验证/ART 流程，配置 HTTPS 更新源，远端构建并完成设备升级与增量/完整包/失败回滚验收，然后才批准活动入口。不能把本批镜像完成当成现有 APK 已切换云端下载。
+
+网络核验采用原生 HTTPS 直连（忽略代理环境变量），1 MiB Range 分段、每段 45 秒和最多三次传输尝试、四个只读下载 worker。严格要求 206、精确 Content-Range、段长度及完整 SHA-256；TLS 校验保持开启。CI 首轮网络中断记录见台账。

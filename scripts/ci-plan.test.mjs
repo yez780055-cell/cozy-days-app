@@ -169,12 +169,12 @@ function gatePasses(script, env) {
 test('final verify fails for every non-success dependency', () => {
   const path = '.github/workflows/verify-pr.yml';
   const text = readFileSync(path, 'utf8');
-  assert.match(text, /verify:\s+name: verify\s+if: always\(\)\s+needs: \[validation, native-delta\]/);
+  assert.match(text, /verify:\s+name: verify\s+if: always\(\)\s+needs: \[validation, native-delta, cloudbase-mirror-check\]/);
   const script = gateScript(path, 'verify');
   const statuses = ['success', 'failure', 'cancelled', 'skipped', ''];
-  for (const validation of statuses) for (const native of statuses)
-    assert.equal(gatePasses(script, { VALIDATION_RESULT: validation, NATIVE_RESULT: native }),
-      validation === 'success' && native === 'success', `${validation}/${native}`);
+  for (const validation of statuses) for (const native of statuses) for (const mirror of statuses)
+    assert.equal(gatePasses(script, { VALIDATION_RESULT: validation, NATIVE_RESULT: native, CLOUDBASE_MIRROR_RESULT: mirror }),
+      validation === 'success' && native === 'success' && mirror === 'success', `${validation}/${native}/${mirror}`);
 });
 test('reusable ART gate only permits an explicit inapplicable skip', () => {
   const path = '.github/workflows/android-delta-tests.yml';

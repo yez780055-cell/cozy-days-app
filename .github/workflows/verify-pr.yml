@@ -9,6 +9,39 @@ concurrency:
   group: pr-validation-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
+  cloudbase-mirror-check:
+    name: CloudBase signed mirror verification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if ! git diff --quiet "$BASE_SHA" HEAD -- scripts/cloudbase-update-mirror.mjs .github/workflows/cloudbase-update-mirror.yml; then
+            echo 'check=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        if: steps.scope.outputs.check == 'true'
+        with:
+          node-version: '22'
+      - name: Verify existing cloud bytes against original signed release (no cloud credentials)
+        if: steps.scope.outputs.check == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download android-web-shell-3-web-13 --dir mirror-baseline
+          node scripts/cloudbase-update-mirror.mjs verify mirror-baseline
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always() && steps.scope.outputs.check == 'true'
+        with:
+          name: cloudbase-update-evidence
+          path: artifacts/cloudbase-update-evidence/
+          if-no-files-found: warn
   native-delta:
     uses: ./.github/workflows/android-delta-tests.yml
   validation:
@@ -67,16 +100,18 @@ jobs:
   verify:
     name: verify
     if: always()
-    needs: [validation, native-delta]
+    needs: [validation, native-delta, cloudbase-mirror-check]
     runs-on: ubuntu-latest
     steps:
       - name: Require every applicable validation job to succeed
         env:
           VALIDATION_RESULT: ${{ needs.validation.result }}
           NATIVE_RESULT: ${{ needs.native-delta.result }}
+          CLOUDBASE_MIRROR_RESULT: ${{ needs.cloudbase-mirror-check.result }}
         run: |
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
           assert.equal(process.env.VALIDATION_RESULT, 'success', 'Affected checks did not succeed');
           assert.equal(process.env.NATIVE_RESULT, 'success', 'Native scope and applicable ART checks did not succeed');
+          assert.equal(process.env.CLOUDBASE_MIRROR_RESULT, 'success', 'Applicable CloudBase mirror verification did not succeed');
           JS

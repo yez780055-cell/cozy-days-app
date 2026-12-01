@@ -123,3 +123,13 @@
 ## 本轮治理整理（2026-11-23）
 
 仅重写 AGENTS、更新本台账和精简交接；保留全部 22 项编号、优先级、依赖、审计证据及有效授权。检查文档一致性、完整 Diff、暂存范围和其他文件内容哈希后单独提交，不实施业务修复，不运行无关应用回归，不发布。当前交接及下一批见 [AGENT_HANDOFF.md](AGENT_HANDOFF.md)。
+## 2026-12-01 CloudBase 更新镜像接入（本批实施中）
+- 起点：本地 main 与真实远端 main 均为 500f5adb13d4452aa782a89b4d750990e9f0c215，工作区原本干净。
+- 用户批准云端核对、镜像流水线及远端 CI；禁止本地验证；正式入口与新 APK 另行批准。
+- 已按 46 项本机制品清单逐一匿名 HEAD 核对：45 项 HTTP 200 且大小一致；file-3dd6ee3b6fbe40ead16d6a13174573cd6c7abe17774a060f9bb855d694c36d83 尚缺，已弹窗请用户补传。完整包 43,221,941 字节已存在。脱敏证据 artifacts/cloudbase-updates-mirror/head-evidence.json（忽略目录）。HEAD 不代表字节或签名校验通过。
+- 新增固定环境/桶的镜像脚本，复用原证书、COZ1、Manifest 校验；补传只写缺失版本对象，禁止覆盖与活动入口写入；PR 增加远端全字节匿名校验。
+- 自动镜像由现有 GitHub 发布成功后调用，需显式变量 CLOUDBASE_UPDATE_MIRROR_ENABLED=true 与 cloudbase-updates Environment 的 CLOUDBASE_UPDATES_API_KEY；当前未配置/启用，凭证需用户后续批准并配置。
+- 已有原生 HTTPS 更新源分支可复用；新 APK 版本码与签名包 shell 绑定，后续需单独设计新 shell 的发布，不能给 shell 4 直接用 shell 3 制品。未构建 APK、未切换入口、未操作生产数据库；正式网页继续 Pages。
+- 细节见 docs/cloudbase-updates.md。提交、远端 CI 与字节验收结果待追加，不把实现完成当成验收完成。
+- 远端首轮 run 46550836518：构建/影响集/原生 ART 及既有 verify 通过；CloudBase 完整包下载在约 11 MB 时被对端关闭（UND_ERR_SOCKET），未发生签名/哈希不一致。现场 artifact 15441995743 保留。补传文件国内直连 HEAD 200、大小 11,827,616；标准 Range 探针返回 206。改为原生 HTTPS 直连、1 MiB 分段、传输有限重试和四个只读下载 worker，仍逐完整文件计算 SHA-256；新增 CloudBase 结果纳入最终 verify，不降低原有门禁。后续复测结果待更新。
+- 第二轮 run 46552216736 的既有 CI 契约用例仍断言最终 verify 仅有两个依赖，因此策略用例失败；已同步扩展为三依赖状态矩阵（含 CloudBase failure/cancelled/skipped/缺失均拒绝），保留原有断言强度。未在本地运行用例，随 PR 远端复测。

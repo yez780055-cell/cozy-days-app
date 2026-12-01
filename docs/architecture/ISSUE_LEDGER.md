@@ -132,3 +132,4 @@
 - 已有原生 HTTPS 更新源分支可复用；新 APK 版本码与签名包 shell 绑定，后续需单独设计新 shell 的发布，不能给 shell 4 直接用 shell 3 制品。未构建 APK、未切换入口、未操作生产数据库；正式网页继续 Pages。
 - 细节见 docs/cloudbase-updates.md。提交、远端 CI 与字节验收结果待追加，不把实现完成当成验收完成。
 - 远端首轮 run 46550836518：构建/影响集/原生 ART 及既有 verify 通过；CloudBase 完整包下载在约 11 MB 时被对端关闭（UND_ERR_SOCKET），未发生签名/哈希不一致。现场 artifact 15441995743 保留。补传文件国内直连 HEAD 200、大小 11,827,616；标准 Range 探针返回 206。改为原生 HTTPS 直连、1 MiB 分段、传输有限重试和四个只读下载 worker，仍逐完整文件计算 SHA-256；新增 CloudBase 结果纳入最终 verify，不降低原有门禁。后续复测结果待更新。
+- 第二轮 run 46552216736 的既有 CI 契约用例仍断言最终 verify 仅有两个依赖，因此策略用例失败；已同步扩展为三依赖状态矩阵（含 CloudBase failure/cancelled/skipped/缺失均拒绝），保留原有断言强度。未在本地运行用例，随 PR 远端复测。

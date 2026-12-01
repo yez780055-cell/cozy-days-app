@@ -133,3 +133,7 @@
 - 细节见 docs/cloudbase-updates.md。提交、远端 CI 与字节验收结果待追加，不把实现完成当成验收完成。
 - 远端首轮 run 46550836518：构建/影响集/原生 ART 及既有 verify 通过；CloudBase 完整包下载在约 11 MB 时被对端关闭（UND_ERR_SOCKET），未发生签名/哈希不一致。现场 artifact 15441995743 保留。补传文件国内直连 HEAD 200、大小 11,827,616；标准 Range 探针返回 206。改为原生 HTTPS 直连、1 MiB 分段、传输有限重试和四个只读下载 worker，仍逐完整文件计算 SHA-256；新增 CloudBase 结果纳入最终 verify，不降低原有门禁。后续复测结果待更新。
 - 第二轮 run 46552216736 的既有 CI 契约用例仍断言最终 verify 仅有两个依赖，因此策略用例失败；已同步扩展为三依赖状态矩阵（含 CloudBase failure/cancelled/skipped/缺失均拒绝），保留原有断言强度。未在本地运行用例，随 PR 远端复测。
+- PR #43 (a236bc1 head) 全部门禁在 run 46552558389 通过：46个CloudBase资产完整SHA-256、原证书/COZ1/Manifest、ART与最终verify；用户补传缺项后验收完成。PR merge 6cf6c0c已同步。Pages与GitHub web-14发布成功（46553708696 attempt1）。
+- 用户明确批准180天环境级凭证独立配置，CLI捕获返回值仅在内存中经stdin写GitHub cloudbase-updates Environment的CLOUDBASE_UPDATES_API_KEY，到期2027-05-30 09:37（北京时间）；自动审批先拒绝包含DPAPI持久化回退的命令，该命令未执行；移除回退后通过并执行成功，无密钥值落盘/输出。
+- 用户批准开启自动镜像并同步web-14；变量已设true。46553708696 attempt2及新运行46555826955均在镜像Secret非空检查失败，尚未上传。排除旧运行快照后，依据GitHub当前官方文档补齐每层具名Secret传递，维持环境级存储和镜像独占，未新增凭证或放宽存储权限。后续结果待追加。
+- 增加镜像工作流的手动 upload=false 默认开关与明确来源输入：手动模式从指定已有公开 Release 恢复字节，自动模式从本次已签 artifact 恢复；用于用户批准的web-14定点补传，避免反复重跑Pages及创建额外修订。所有上传仍只写缺失版本对象、不写活动入口。

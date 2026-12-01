@@ -2,17 +2,27 @@ name: CloudBase immutable update mirror
 
 on:
   workflow_call:
+    secrets:
+      CLOUDBASE_UPDATES_API_KEY:
+        required: false
     inputs:
+      from_artifact:
+        type: boolean
+        default: true
       upload:
         type: boolean
         default: false
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing public shell 3 release to verify (no upload)
+        description: Existing public shell 3 release to verify or mirror
         required: true
         default: android-web-shell-3-web-13
         type: string
+      upload:
+        description: Upload missing immutable version objects (never changes active feed)
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -34,13 +44,13 @@ jobs:
         with:
           node-version: '22'
       - name: Restore signed assets from the preceding publisher
-        if: inputs.upload == true
+        if: inputs.from_artifact == true
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
           name: deployed-signed-android-web
           path: signed
       - name: Download the existing public release for read-only verification
-        if: inputs.upload != true
+        if: inputs.from_artifact != true
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag }}

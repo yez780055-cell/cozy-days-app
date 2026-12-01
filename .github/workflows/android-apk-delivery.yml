@@ -1,0 +1,73 @@
+name: Deliver verified CloudBase APK 4
+on:
+  push:
+    branches: [release/android-cloudbase-4-20261201]
+    paths: [.github/workflows/android-apk-delivery.yml]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: android-apk-4-delivery
+  cancel-in-progress: false
+jobs:
+  deliver:
+    if: github.repository == 'yez780055-cell/cozy-days-app'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: yez780055-cell/cozy-days-app
+    steps:
+      - name: Require the exact successful signed candidate and device run
+        run: |
+          gh api repos/$GH_REPO/actions/runs/46630373590 > source-run.json
+          python3 - <<'PY'
+          import json
+          r=json.load(open('source-run.json'))
+          assert r['head_sha']=='224770e41b49054478d99e2c7e88c2c335921bb3'
+          assert r['conclusion']=='success' and r['path']=='.github/workflows/android-apk.yml'
+          PY
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: formal-apk
+          path: delivery
+          run-id: 46630373590
+          github-token: ${{ github.token }}
+      - name: Verify original artifact and resume missing asset only
+        run: |
+          set -euo pipefail
+          (cd delivery && sha256sum --check SHA256SUMS)
+          gh api repos/$GH_REPO/releases/464640797 > draft.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          r=json.load(open('draft.json')); m=json.load(open('delivery/release.json'))
+          assert r['draft'] and r['tag_name']=='v0.2.3-android.4'
+          assert r['target_commitish']=='224770e41b49054478d99e2c7e88c2c335921bb3'
+          assert m['sourceSha']==r['target_commitish'] and m['versionCode']==4
+          assert m['applicationId']=='com.littledays.app' and m['webUpdateShell']==3
+          assert m['certificateSha256']=='c85fe70fff2425ad2b95d3dfa8f28ef7173027e744b03f57b721896fca40d3d8'
+          assert m['sha256']=='f9d37e0b5bb947f300a573c2804a45f0ba79bcf06d4a60e59a5f936a8a00d935'
+          apk=Path('delivery/Cozy-Days-Android-0.2.3-4.apk')
+          assert apk.stat().st_size==46619855
+          allowed={'Cozy-Days-Android-0.2.3-4.apk','SHA256SUMS','certificate.txt','release.json','aapt-badging.txt'}
+          assert all(a['name'] in allowed for a in r['assets'])
+          existing=[a for a in r['assets'] if a['name']==apk.name]
+          if existing:
+              assert len(existing)==1 and existing[0]['state']=='uploaded'
+              assert existing[0]['size']==46619855 and existing[0]['digest']=='sha256:'+m['sha256']
+              Path('already-uploaded').touch()
+          PY
+          if [[ ! -f already-uploaded ]]; then
+            gh release upload v0.2.3-android.4 delivery/Cozy-Days-Android-0.2.3-4.apk --repo "$GH_REPO"
+          fi
+          gh api repos/$GH_REPO/releases/464640797 > delivery-remote.json
+          python3 - <<'PY'
+          import json
+          r=json.load(open('delivery-remote.json'))
+          a=next(a for a in r['assets'] if a['name']=='Cozy-Days-Android-0.2.3-4.apk')
+          assert r['draft'] and len(r['assets'])==5
+          assert a['state']=='uploaded' and a['size']==46619855
+          assert a['digest']=='sha256:f9d37e0b5bb947f300a573c2804a45f0ba79bcf06d4a60e59a5f936a8a00d935'
+          print('PASS exact original APK uploaded, draft preserved; no rebuild or signing')
+          PY

@@ -72,7 +72,7 @@ jobs:
           set -euo pipefail
           test -n "$CLOUDBASE_UPDATES_API_KEY"
           tcb login --cloudbase-api-key "$CLOUDBASE_UPDATES_API_KEY" -e vicarious-cardinal-d6c5m0ec4d9c0
-      - name: Verify signatures and every anonymous cloud object; upload missing immutable objects only
+      - name: Verify signer; reuse SHA-256 objects; upload changed objects and version metadata only
         env:
           MIRROR_MODE: ${{ inputs.upload != true && 'verify' || 'upload' }}
         run: |

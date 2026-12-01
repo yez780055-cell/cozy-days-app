@@ -29,13 +29,24 @@ final class OnlineWebUpdates {
         final String sha256;
         final URL url;
         final boolean githubAsset;
+        final URL metadataBase;
+        final URL objectBase;
+        final boolean deltaGitHubAsset;
 
         Release(int web, long bytes, String sha256, URL url, boolean githubAsset) {
+            this(web, bytes, sha256, url, githubAsset, url, url, githubAsset);
+        }
+
+        Release(int web, long bytes, String sha256, URL url, boolean githubAsset,
+                URL metadataBase, URL objectBase, boolean deltaGitHubAsset) {
             this.web = web;
             this.bytes = bytes;
             this.sha256 = sha256;
             this.url = url;
             this.githubAsset = githubAsset;
+            this.metadataBase = metadataBase;
+            this.objectBase = objectBase;
+            this.deltaGitHubAsset = deltaGitHubAsset;
         }
     }
 
@@ -70,11 +81,21 @@ final class OnlineWebUpdates {
         String payload = read(catalog.resolve("latest.json").toURL(), MAX_CATALOG, false, true);
         if (payload == null) return new CheckResult(null, false, 0, false);
         JSONObject json = new JSONObject(payload);
-        long web = integer(json, "web");
-        URL url = catalog.resolve("web-" + web + "/" + packageName(shell, web)).toURL();
-        Release release = parseCatalog(json, shell, url, false);
+        Release release = cloudRelease(json, shell, root);
         Release eligible = release.web <= current || release.web == failed ? null : release;
         return new CheckResult(eligible, false, 0, false);
+    }
+
+    static Release cloudRelease(JSONObject json, int shell, URI root) throws Exception {
+        long web = integer(json, "web");
+        // The fallback is fixed by repository/shell/revision, never supplied by cloud metadata.
+        URL full = GitHubWebReleases.packageUrl(shell, web);
+        Release identity = parseCatalog(json, shell, full, true);
+        URL metadata = root.resolve("shell-" + shell + "/web-" + identity.web + "/").toURL();
+        String layout = json.optString("objectLayout", "");
+        if (!layout.isEmpty() && !layout.equals("sha256-v1")) throw new IOException("Unknown object layout");
+        URL objects = layout.equals("sha256-v1") ? root.resolve("objects/").toURL() : metadata;
+        return new Release(identity.web, identity.bytes, identity.sha256, full, true, metadata, objects, false);
     }
 
     static String packageName(int shell, long web) {
@@ -149,12 +170,12 @@ final class OnlineWebUpdates {
 
     DeltaWebUpdates.Transport files(Release release) {
         return new DeltaWebUpdates.Transport() {
-            private URL url(String name) throws Exception {
+            private URL url(String name, boolean object) throws Exception {
                 // Names are fixed protocol names or file-<SHA256>; never manifest-supplied URLs.
-                return new URL(release.url, name);
+                return new URL(object ? release.objectBase : release.metadataBase, name);
             }
             public byte[] metadata(String name, int limit) throws Exception {
-                HttpsURLConnection connection = response(url(name), 8_000, release.githubAsset);
+                HttpsURLConnection connection = response(url(name, false), 8_000, release.deltaGitHubAsset);
                 long start = SystemClock.elapsedRealtime();
                 try {
                     if (connection.getResponseCode() != 200) throw new IOException("Incremental metadata unavailable");
@@ -173,7 +194,7 @@ final class OnlineWebUpdates {
             public void download(WebFileManifest.Entry entry, File target, Progress progress) throws Exception {
                 // Same HTTPS redirect, byte limits, identity encoding and SHA-256 checks as full packages.
                 OnlineWebUpdates.this.download(new Release(release.web, entry.bytes, entry.sha256,
-                    url(entry.objectName()), release.githubAsset), target, progress, () -> {});
+                    url(entry.objectName(), true), release.deltaGitHubAsset), target, progress, () -> {});
             }
         };
     }

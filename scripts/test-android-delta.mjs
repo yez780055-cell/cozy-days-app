@@ -52,5 +52,12 @@ try {
   const changed = manifest.files.find(file => file.path === 'assets/app.js');
   assert.deepEqual(requests.filter(path => path.startsWith('/normal/file-')), [`/normal/file-${changed.sha256}`]);
   assert.equal(requests.filter(path => path.startsWith('/normal/') && path.endsWith('.cozyupdate')).length, 0);
+  assert.deepEqual(requests.filter(path => path.startsWith('/cloud-normal/objects/')), [`/cloud-normal/objects/file-${changed.sha256}`]);
+  assert.equal(requests.filter(path => path.startsWith('/cloud-normal/') && path.endsWith('.cozyupdate')).length, 0);
+  for (const mode of ['missing', 'signature', 'hash', 'cut', 'fullfail', 'redirect', 'fullhash']) {
+    assert.equal(requests.filter(path => path === `/cloud-${mode}/github/Cozy-Days-Web-3-3.cozyupdate`).length, 1);
+    assert.equal(requests.filter(path => path.startsWith(`/cloud-${mode}/metadata/`) && path.endsWith('.cozyupdate')).length, 0);
+  }
+  console.log('PASS shared cloud object requests and separate GitHub fallback transport for all preparation failures');
   console.log('PASS request log proves unchanged HTML/font were never downloaded and normal update skipped full package');
 } finally { server.kill(); }

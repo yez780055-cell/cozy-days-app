@@ -1,5 +1,12 @@
 # 当前开发检查点
 
+## 2026-12-01 当前：轻量CloudBase对象池与手机GitHub兜底改造
+- 基线1526546；旧自动镜像开关已按用户新要求临时关闭。web14/15完整包TUS上传失败现场保留，未通过镜像验收。
+- 当前改造：共享objects/file-SHA256去重，版本独立manifest/签名/latest/provenance；完整.cozyupdate只留GitHub。首批优先服务端复制已校验旧对象，报告真实确认上传量。
+- 手机原生已分离CloudBase增量与固定GitHub完整包地址，保留旧布局/旧GitHub路径、全部签名与激活回滚保护；未来需新APK才能设备生效，本批不构建APK。
+- PR远端用例与ART待执行，不做本地验证；通过后按已授权流程补传web14，实际字节和CI结果再更新。
+
+
 ## 2026-12-01 CloudBase 更新镜像（凭证接线修复中）
 - PR #43 已 merge commit 合并为 6cf6c0c；本地 main 已 ff-only 同步。无本地验证、APK 构建或活动入口切换。
 - shell-3/web-13 的46项原始资产已全部匿名下载比对，原证书/COZ1/Manifest通过；CI 46552558389 全绿（含 ART 和最终 verify）。证据 artifacts/cloudbase-updates-mirror/verified-ci-a236bc1/objects.json；首轮网络中断记录保留。

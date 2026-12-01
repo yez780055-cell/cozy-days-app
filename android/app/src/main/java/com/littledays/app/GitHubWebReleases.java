@@ -18,6 +18,12 @@ final class GitHubWebReleases {
 
     interface Read { String get(URL url, int limit, boolean githubAsset, boolean optional) throws Exception; }
 
+    static URL packageUrl(int shell, long web) throws Exception {
+        if (shell < 1 || web < 2 || web > Integer.MAX_VALUE) throw new IOException("Invalid fallback identity");
+        return new URL(ASSETS + "android-web-shell-" + shell + "-web-" + web + "/"
+            + OnlineWebUpdates.packageName(shell, web));
+    }
+
     private final int shell;
     private final boolean prerelease;
     private final Pattern tagPattern;

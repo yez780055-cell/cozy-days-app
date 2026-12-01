@@ -6,7 +6,7 @@ on:
       version_code:
         description: Android candidate versionCode
         required: true
-        default: '3'
+        default: '4'
         type: string
       sign_qa_fixtures:
         description: Include signed fixture bundles for isolated device QA
@@ -138,6 +138,7 @@ jobs:
     env:
       ANDROID_VERSION_CODE: ${{ inputs.version_code }}
       SIGN_QA_FIXTURES: ${{ inputs.sign_qa_fixtures }}
+      COZY_ANDROID_WEB_UPDATE_ROOT: 'https://vicarious-cardinal-d6c5m0ec4d9c0.api.tcloudbasegateway.com/v1/storages/object/public/cozy-days-updates/'
       APK_VALIDATION: ${{ inputs.full_regression && 'full' || 'focused' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -172,7 +173,11 @@ jobs:
           export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/little-days-release.jks"
           trap 'rm -f -- "$ANDROID_KEYSTORE_PATH"' EXIT
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
-          unset ANDROID_KEYSTORE_BASE64 COZY_ANDROID_WEB_UPDATE_ROOT COZY_ANDROID_WEB_UPDATE_QA_CA
+          unset ANDROID_KEYSTORE_BASE64 COZY_ANDROID_WEB_UPDATE_QA_CA
+          if COZY_ANDROID_WEB_UPDATE_ROOT=https://untrusted.invalid/ bash android/gradlew -p android --no-daemon --console=plain :app:assembleRelease --dry-run > "$RUNNER_TEMP/rejected-root.log" 2>&1; then
+            echo 'Untrusted formal update root was accepted' >&2; exit 1
+          fi
+          grep -q 'Formal release requires GitHub or the pinned CloudBase' "$RUNNER_TEMP/rejected-root.log"
           bash android/gradlew -p android --no-daemon --console=plain :app:assembleRelease :app:assembleReleaseAndroidTest
           mkdir -p artifacts/formal-apk artifacts/formal-fixtures
           cp android/app/build/outputs/apk/release/app-release.apk "artifacts/formal-apk/Cozy-Days-Android-0.2.3-${ANDROID_VERSION_CODE}.apk"
@@ -182,13 +187,13 @@ jobs:
           for revision in 2 3; do
             cp dist-android/index.html "$RUNNER_TEMP/fixture-web/index.html"
             printf '\n<!-- isolated delta QA revision %s -->\n' "$revision" >> "$RUNNER_TEMP/fixture-web/index.html"
-            java scripts/PackAndroidWeb.java "$RUNNER_TEMP/fixture-web" "$ANDROID_VERSION_CODE" "$revision" \
-              "artifacts/formal-fixtures/Cozy-Days-Web-${ANDROID_VERSION_CODE}-${revision}.cozyupdate" artifacts/formal-fixtures/releases
+            java scripts/PackAndroidWeb.java "$RUNNER_TEMP/fixture-web" 3 "$revision" \
+              "artifacts/formal-fixtures/Cozy-Days-Web-3-${revision}.cozyupdate" artifacts/formal-fixtures/releases
           done
           mkdir -p "$RUNNER_TEMP/unready"/{assets,icons}
           printf '<!doctype html><title>QA</title><p>Trial without a startup handshake</p>' > "$RUNNER_TEMP/unready/index.html"
-          java scripts/PackAndroidWeb.java "$RUNNER_TEMP/unready" "$ANDROID_VERSION_CODE" 4 artifacts/formal-fixtures/local-web-4.cozyupdate
-          java scripts/PackAndroidWeb.java dist-android "$ANDROID_VERSION_CODE" 5 artifacts/formal-fixtures/local-web-5.cozyupdate
+          java scripts/PackAndroidWeb.java "$RUNNER_TEMP/unready" 3 4 artifacts/formal-fixtures/local-web-4.cozyupdate
+          java scripts/PackAndroidWeb.java dist-android 3 5 artifacts/formal-fixtures/local-web-5.cozyupdate
       - name: Verify formal certificate, offline bundle, package and checksum
         run: |
           python3 scripts/android-verify-apk.py "artifacts/formal-apk/Cozy-Days-Android-0.2.3-${ANDROID_VERSION_CODE}.apk" --output artifacts/formal-apk
@@ -215,3 +220,71 @@ jobs:
           path: artifacts/formal-fixtures/app-release-androidTest.apk
           if-no-files-found: error
           retention-days: 1
+
+
+  upgrade-device:
+    needs: signed-apk
+    if: inputs.sign_qa_fixtures
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: formal-apk
+          path: candidate
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: formal-device-fixtures
+          path: fixtures
+      - name: In-place original APK upgrade, signed delta/full fallback, startup rollback and offline data
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ANDROID_VERSION_CODE: ${{ inputs.version_code }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/apk-upgrade
+          gh release download v0.2.3-android.3 --pattern Cozy-Days-Android-0.2.3-3.apk --pattern SHA256SUMS --dir baseline
+          (cd baseline && sha256sum --check SHA256SUMS)
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'system-images;android-35;default;x86_64'
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs baseline/*.apk | tee artifacts/apk-upgrade/baseline-cert.txt
+          grep -qi 'c85fe70fff2425ad2b95d3dfa8f28ef7173027e744b03f57b721896fca40d3d8' artifacts/apk-upgrade/baseline-cert.txt
+          echo no | avdmanager create avd --name upgrade --package 'system-images;android-35;default;x86_64'
+          sudo chmod 666 /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -avd upgrade -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > artifacts/apk-upgrade/emulator.log 2>&1 &
+          export ANDROID_SERIAL=emulator-5554
+          adb wait-for-device
+          timeout 180 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 2; done'
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell cmd connectivity airplane-mode enable
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb install baseline/*.apk
+          test_apk="$(find fixtures -name app-release-androidTest.apk)"
+          test -n "$test_apk"
+          adb install "$test_apk"
+          adb shell am instrument -w -e class com.littledays.app.AndroidDeltaSeedTest com.littledays.app.test/androidx.test.runner.AndroidJUnitRunner | tee artifacts/apk-upgrade/seed.txt
+          grep -q 'OK (1 test)' artifacts/apk-upgrade/seed.txt
+          adb install -r "candidate/Cozy-Days-Android-0.2.3-${ANDROID_VERSION_CODE}.apk"
+          adb shell mkdir -p /sdcard/Android/data/com.littledays.app/files/delta-fixtures
+          adb push fixtures/. /sdcard/Android/data/com.littledays.app/files/delta-fixtures/
+          adb shell am instrument -w -e class com.littledays.app.AndroidDeltaReleaseTest com.littledays.app.test/androidx.test.runner.AndroidJUnitRunner | tee artifacts/apk-upgrade/upgrade.txt
+          grep -q 'OK (1 test)' artifacts/apk-upgrade/upgrade.txt
+          adb shell dumpsys package com.littledays.app | grep versionCode | tee artifacts/apk-upgrade/package.txt
+          adb logcat -d > artifacts/apk-upgrade/logcat.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: formal-apk-upgrade-evidence
+          path: artifacts/apk-upgrade/
+          if-no-files-found: warn
+          retention-days: 7

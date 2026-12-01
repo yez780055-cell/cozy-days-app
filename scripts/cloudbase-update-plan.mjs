@@ -15,30 +15,59 @@ export function mirrorPlan(manifest, plan) {
     .map(name => ({ name, key: `shell-3/web-${plan.web}/${name}`, object: false }))];
 }
 
-export async function synchronize(items, { mode, inspect, upload, copy, legacyPrefixes = [] }, stats) {
+export function feedDecision(previous, next) {
+  assert.equal(next.schema, 1); assert.equal(next.shell, 3);
+  assert.ok(Number.isSafeInteger(next.web) && next.web >= 2);
+  assert.equal(next.objectLayout, 'sha256-v1');
+  if (!previous) return 'create';
+  assert.equal(previous.schema, 1); assert.equal(previous.shell, next.shell);
+  assert.ok(Number.isSafeInteger(previous.web) && previous.web >= 2);
+  assert.ok(previous.web <= next.web, 'Active feed cannot move backwards');
+  if (previous.web === next.web) {
+    for (const key of ['bytes', 'sha256', 'objectLayout'])
+      assert.equal(previous[key], next[key], 'Active revision identity differs');
+    return 'reuse';
+  }
+  return 'advance';
+}
+
+export async function synchronize(items, { mode, inspect, upload, copy, legacyPrefixes = [],
+  maxNewBytes = 16 * 1024 * 1024, maxMetadataBytes = 64 * 1024,
+  maxCopyBytes = 48 * 1024 * 1024, beforeWrite = async () => {} }, stats) {
   Object.assign(stats, { uploadedObjects: 0, uploadedObjectBytes: 0, uploadedMetadata: 0, uploadedMetadataBytes: 0,
     reusedObjects: 0, reusedObjectBytes: 0, copiedObjects: 0, copiedObjectBytes: 0, reusedMetadata: 0 });
+  // Validate the entire allowlist before network access or any mutation.
   for (const item of items) {
-    // No directory enumeration: full packages cannot enter this allowlist.
     assert.ok(item.object ? /^objects\/file-[a-f0-9]{64}$/.test(item.key)
       : /^shell-3\/web-[1-9][0-9]*\/(web-manifest\.json|web-manifest\.sig|latest\.json|provenance\.json)$/.test(item.key));
     assert.equal(item.data.length, item.bytes);
+  }
+  const pending = [];
+  for (const item of items) {
     if (await inspect(item.key, item.data, mode === 'upload')) {
       if (item.object) { stats.reusedObjects++; stats.reusedObjectBytes += item.bytes; }
       else stats.reusedMetadata++;
       continue;
     }
     assert.equal(mode, 'upload', 'Missing object in verification mode');
-    let copied = false;
+    let source;
     if (item.object) for (const prefix of legacyPrefixes) {
       assert.match(prefix, /^shell-3\/web-[1-9][0-9]*\/$/);
-      if (await inspect(prefix + item.name, item.data, true)) {
-        await copy(prefix + item.name, item.key);
-        stats.copiedObjects++; stats.copiedObjectBytes += item.bytes;
-        copied = true; break;
-      }
+      if (await inspect(prefix + item.name, item.data, true)) { source = prefix + item.name; break; }
     }
-    if (!copied) {
+    pending.push({ item, source });
+  }
+  const total = predicate => pending.filter(predicate).reduce((n, p) => n + p.item.bytes, 0);
+  stats.preflight = { newObjectBytes: total(p => p.item.object && !p.source),
+    metadataBytes: total(p => !p.item.object), copyBytes: total(p => !!p.source), writes: pending.length };
+  assert.ok(stats.preflight.newObjectBytes <= maxNewBytes, 'New object storage/upload budget exceeded');
+  assert.ok(stats.preflight.metadataBytes <= maxMetadataBytes, 'Metadata budget exceeded');
+  assert.ok(stats.preflight.copyBytes <= maxCopyBytes, 'Server copy/storage budget exceeded');
+  await beforeWrite(pending, stats.preflight);
+  for (const { item, source } of pending) {
+    if (source) {
+      await copy(source, item.key); stats.copiedObjects++; stats.copiedObjectBytes += item.bytes;
+    } else {
       await upload(item);
       if (item.object) { stats.uploadedObjects++; stats.uploadedObjectBytes += item.bytes; }
       else { stats.uploadedMetadata++; stats.uploadedMetadataBytes += item.bytes; }

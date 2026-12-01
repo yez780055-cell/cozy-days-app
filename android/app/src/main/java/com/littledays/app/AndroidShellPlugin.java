@@ -68,7 +68,7 @@ public class AndroidShellPlugin extends Plugin {
     @PluginMethod
     public void updateInfo(PluginCall call) {
         var activity = (MainActivity) getActivity();
-        var info = new JSObject().put("shell", BuildConfig.VERSION_CODE).put("web", activity.bundles().activeRevision())
+        var info = new JSObject().put("shell", BuildConfig.WEB_UPDATE_SHELL).put("web", activity.bundles().activeRevision())
             .put("outcome", activity.bundles().takeOutcome())
             .put("supportsTwoStage", true);
         var ready = stagedReady;

@@ -5,7 +5,7 @@ import { resolve, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import https from 'node:https';
 import { verifyRelease } from './android-web-auto.mjs';
-import { mirrorPlan, synchronize } from './cloudbase-update-plan.mjs';
+import { mirrorPlan, synchronize, feedDecision } from './cloudbase-update-plan.mjs';
 
 // Fixed destination: credentials cannot redirect signed assets to another environment.
 const env = 'vicarious-cardinal-d6c5m0ec4d9c0';
@@ -22,11 +22,27 @@ verifyRelease(dir, readFileSync(join(dir, 'signer.cer')), plan, undefined, plan.
 const prefix = `shell-3/web-${plan.web}/`;
 const evidence = [];
 const stats = {};
+const activate = process.env.CLOUDBASE_ACTIVATE_FEED === 'true';
+assert.ok(!activate || mode === 'upload', 'Activation requires verified upload mode');
+const limits = { readBytes: 160 * 1024 * 1024, requests: 400, cliOperations: 64,
+  newObjectBytes: 16 * 1024 * 1024, metadataBytes: 64 * 1024, copyBytes: 48 * 1024 * 1024 };
+const usage = { reservedReadBytes: 0, responseBytes: 0, requests: 0, cliOperations: 0, feedUploadBytes: 0 };
+const started = Date.now();
+function budget(bytes = 0, cli = false) {
+  assert.ok(Date.now() - started < 35 * 60_000, 'Mirror elapsed time budget exceeded');
+  if (cli) assert.ok(++usage.cliOperations <= limits.cliOperations, 'Cloud operation budget exceeded');
+  else {
+    assert.ok(++usage.requests <= limits.requests, 'Read request budget exceeded');
+    usage.reservedReadBytes += Math.max(bytes, 4096);
+    assert.ok(usage.reservedReadBytes <= limits.readBytes, 'Cloud read/retry budget exceeded');
+  }
+}
 mkdirSync('artifacts/cloudbase-update-evidence', { recursive: true });
 
 // Native HTTPS with an explicit direct agent ignores HTTP(S)_PROXY; TLS verification stays enabled.
 const direct = new https.Agent({ keepAlive: true, maxSockets: 4 });
 function readRange(url, start, end) {
+  budget(Math.max(0, end - start + 1));
   return new Promise((done, reject) => {
     const request = https.get(url, { agent: direct, method: end < start ? 'HEAD' : 'GET', headers: {
       ...(end < start ? {} : { Range: `bytes=${start}-${end}` }), 'Accept-Encoding': 'identity', 'Cache-Control': 'no-cache',
@@ -34,7 +50,7 @@ function readRange(url, start, end) {
       const chunks = [];
       let length = 0;
       response.on('data', chunk => {
-        length += chunk.length;
+        length += chunk.length; usage.responseBytes += chunk.length;
         if (length > Math.max(end - start + 1, 4096)) response.destroy(new Error('Oversize range response'));
         else chunks.push(chunk);
       });
@@ -88,6 +104,7 @@ try {
     return { ...item, data, path, bytes: data.length };
   });
   function cli(args) {
+    budget(0, true);
     const directEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
       !['http_proxy', 'https_proxy', 'all_proxy', 'tcb_test_proxy'].includes(key.toLowerCase())));
     directEnv.NO_PROXY = '*';
@@ -102,15 +119,43 @@ try {
     const legacyPrefixes = [...new Set([plan.web, base, ...(plan.web >= 13 ? [13] : [])].filter(Boolean))]
       .map(web => `shell-3/web-${web}/`);
     await synchronize(items, { mode, inspect, legacyPrefixes,
+      maxNewBytes: limits.newObjectBytes, maxMetadataBytes: limits.metadataBytes, maxCopyBytes: limits.copyBytes,
+      beforeWrite: async (pending, preflight) => {
+        // Reserve all post-write verification (including transport retries) before the first write.
+        const reads = pending.reduce((n, {item}) => n + Math.max(item.bytes, 4096), 0) * 3;
+        const requests = pending.reduce((n, {item}) => n + Math.max(1, Math.ceil(item.bytes / (1024 * 1024))), 0) * 3;
+        assert.ok(usage.reservedReadBytes + reads + 32768 <= limits.readBytes, 'Post-write read budget exceeded');
+        assert.ok(usage.requests + requests + 8 <= limits.requests, 'Post-write request budget exceeded');
+        console.log('RESOURCE PREFLIGHT ' + JSON.stringify({ preflight, usage, limits,
+          additionalStorageBytes: preflight.newObjectBytes + preflight.metadataBytes + preflight.copyBytes,
+          otherResources: 'PG compute/shared quota, CLI internal API requests, CI/emulator minutes, artifacts, logs/cache; no free-cost assumption' }));
+      },
       copy: async (source, target) => cli(['storage', 'objects', 'cp', source, target]),
       upload: async item => cli(['storage', 'objects', 'upload', item.path, item.key, '--cache-control', '31536000']),
     }, stats);
   }
   console.log(JSON.stringify(stats));
-  console.log('No complete package or active shell/latest.json was uploaded.');
+  if (activate) {
+    // Immutable assets have all passed exact anonymous hashes before the single mutable pointer is touched.
+    const nextBytes = items.find(item => item.name === 'latest.json').data;
+    const next = JSON.parse(nextBytes);
+    const response = await readRange(root + 'shell-3/latest.json', 0, 8191);
+    assert.ok([200, 206, 404].includes(response.status), 'Cannot inspect existing active feed');
+    const previous = response.status === 404 ? null : JSON.parse(response.bytes.toString('utf8'));
+    const decision = feedDecision(previous, next);
+    writeFileSync('artifacts/cloudbase-update-evidence/feed-before.json', JSON.stringify(previous, null, 2) + '\n');
+    if (decision !== 'reuse') {
+      cli(['storage', 'objects', 'upload', 'artifacts/cloudbase-upload-input/latest.json',
+        'shell-3/latest.json', '--cache-control', '0', ...(previous ? ['--upsert'] : [])]);
+      usage.feedUploadBytes = nextBytes.length;
+    }
+    await inspect('shell-3/latest.json', nextBytes, false);
+    stats.activeFeed = { decision, web: next.web, bytes: nextBytes.length };
+  }
+  console.log('Complete package upload bytes: 0; active feed: ' + (activate ? 'verified' : 'unchanged'));
 } finally {
   direct.destroy();
   writeFileSync('artifacts/cloudbase-update-evidence/objects.json', JSON.stringify({
-    source: plan.source, shell: plan.shell, web: plan.web, root, mode, stats, evidence,
+    source: plan.source, shell: plan.shell, web: plan.web, root, mode, stats, usage, limits, evidence,
   }, null, 2) + '\n');
 }

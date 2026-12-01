@@ -25,7 +25,7 @@ const server = fork('tests-android/delta-network-server.mjs', [temp], { stdio: [
 const [{ port }] = await once(server, 'message');
 const pem = readFileSync(join(temp, 'test.pem'), 'utf8');
 try {
-  writeFileSync(join(out, 'BuildConfig.java'), `package com.littledays.app; public final class BuildConfig { public static final int VERSION_CODE=3; public static final String WEB_UPDATE_ROOT="https://127.0.0.1:${port}/", WEB_UPDATE_QA_CA=${JSON.stringify(pem)}; }`);
+  writeFileSync(join(out, 'BuildConfig.java'), `package com.littledays.app; public final class BuildConfig { public static final int VERSION_CODE=4, WEB_UPDATE_SHELL=3; public static final String WEB_UPDATE_ROOT="https://127.0.0.1:${port}/", WEB_UPDATE_QA_CA=${JSON.stringify(pem)}; }`);
   const source = resolve('android/app/src/main/java', pkg);
   const android = join(sdk, 'platforms/android-35/android.jar');
   run(bin('javac'), ['-encoding', 'UTF-8', '--release', '17', '-cp', android, '-d', classes,

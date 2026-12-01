@@ -16,6 +16,8 @@ import { backFromAndroidHome, resetAndroidExit, useAndroidBack } from '../native
 import { UndoToast } from '../features/todo/UndoToast';
 import { useCloudAccount } from '../features/cloud/CloudAccount';
 import { clearTodoUndoError, expireTodoUndo, performTodoUndo, useTodoUndo } from './todoUndo';
+import { WorldFocusShell } from '../world/WorldFocusShell';
+import { useWorldSummary } from '../world/useWorldSummary';
 
 const PreviewStates = import.meta.env.DEV ? lazy(() => import('../dev/PreviewStates')) : null;
 // Share only concurrent startup reads for the same account database, including
@@ -65,6 +67,10 @@ export default function App() {
   const [device, setDevice] = useState<typeof devices[number]>();
   const todoUndo = useTodoUndo();
   const cloudAccount = useCloudAccount();
+  const worldSummary = useWorldSummary(
+    Boolean(cloudAccount?.scope.members && cloudAccount.scope.members >= 2),
+    restoreEpoch,
+  );
   function navigateTo(next: 'home' | 'todo' | 'period' | 'anniversary' | 'settings') {
     if (next === page) return;
     if (next === 'settings') {
@@ -166,7 +172,7 @@ export default function App() {
     <div ref={phone} className={`phone${page === 'settings' ? ' phone--no-nav' : ''}`} style={previewDevice && { '--device-width': `${previewDevice.width}px`, '--device-height': `${previewDevice.height}px` } as React.CSSProperties}>
       <main className="app-content">
         <div key={preview ? 'preview' : page} className={`view-stage${!preview && viewTransition ? ` view-stage--${viewTransition}` : ''}`}>
-          {preview && PreviewStates ? <Suspense fallback={<p>载入预览…</p>}><PreviewStates/></Suspense> : page === 'home' ? <HomePage key={`home-${restoreEpoch}`} startup={initialHome.current ? startup : undefined} onInitialReady={setHomeReady} onSettings={openSettings} onNavigate={(next,add,all) => {setQuickAdd(!!add);setShowAllTodos(!!all);navigateTo(next);}}/> : page === 'todo' ? <TodoPage key={`todo-${restoreEpoch}`} initialDialog={quickAdd?'add':undefined} initialAll={showAllTodos}/> : page === 'period' ? <PeriodPage key={`period-${restoreEpoch}`}/> : page === 'anniversary' ? <AnniversaryPage key={`anniversary-${restoreEpoch}`} initialAdd={quickAdd}/> : <SettingsPage fontId={fontId} pendingFontId={pendingFontId} failedFontId={failedFontId} onSelect={id => void selectFont(id)} onBack={() => navigateTo(returnPage)}/>}
+          {preview && PreviewStates ? <Suspense fallback={<p>载入预览…</p>}><PreviewStates/></Suspense> : page === 'home' ? <HomePage key={`home-${restoreEpoch}`} startup={initialHome.current ? startup : undefined} onInitialReady={setHomeReady} onSettings={openSettings} onNavigate={(next,add,all) => {setQuickAdd(!!add);setShowAllTodos(!!all);navigateTo(next);}}/> : page === 'todo' ? <WorldFocusShell zone="todo" summary={worldSummary} onBackHome={() => navigateTo('home')} onSwitchZone={next => {setQuickAdd(false);setShowAllTodos(false);navigateTo(next);}}><TodoPage key={`todo-${restoreEpoch}`} initialDialog={quickAdd?'add':undefined} initialAll={showAllTodos}/></WorldFocusShell> : page === 'period' ? <WorldFocusShell zone="period" summary={worldSummary} onBackHome={() => navigateTo('home')} onSwitchZone={next => {setQuickAdd(false);setShowAllTodos(false);navigateTo(next);}}><PeriodPage key={`period-${restoreEpoch}`}/></WorldFocusShell> : page === 'anniversary' ? <WorldFocusShell zone="anniversary" summary={worldSummary} onBackHome={() => navigateTo('home')} onSwitchZone={next => {setQuickAdd(false);setShowAllTodos(false);navigateTo(next);}}><AnniversaryPage key={`anniversary-${restoreEpoch}`} initialAdd={quickAdd}/></WorldFocusShell> : <SettingsPage fontId={fontId} pendingFontId={pendingFontId} failedFontId={failedFontId} onSelect={id => void selectFont(id)} onBack={() => navigateTo(returnPage)}/>}
         </div>
       </main>
       {reloadRequired && <div className="restore-reload" role="alert">本机数据已恢复。<Button variant="soft" onClick={() => location.reload()}>重新打开以继续</Button></div>}

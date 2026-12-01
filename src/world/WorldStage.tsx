@@ -48,7 +48,21 @@ export function WorldStage({
     period: null,
   });
 
-  const use3D = prefs.renderMode === '3d' && !webglFailed && !prefersReducedMotion();
+  const [shortViewport, setShortViewport] = useState(
+    () => typeof window !== 'undefined' && window.innerHeight <= 540,
+  );
+
+  useEffect(() => {
+    const onResize = () => setShortViewport(window.innerHeight <= 540);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const use3D =
+    prefs.renderMode === '3d' &&
+    !webglFailed &&
+    !prefersReducedMotion() &&
+    !(compact && shortViewport);
 
   // Defer WebGL mount by 1 micro-tick so the instant warm-paper startup surface commits immediately
   useEffect(() => {

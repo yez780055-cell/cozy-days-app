@@ -111,7 +111,32 @@ export function SettingsPage({ fontId, pendingFontId, failedFontId, onSelect, on
     : undefined;
 
   return <div key="root" className={stageClass}><section className="settings-page" aria-label="应用设置">
-    <SettingsHeader title="设置" eyebrow="小饱日常" backLabel="返回上一页" onBack={onBack}/>
+    <SettingsHeader title="设置" eyebrow="小饱日常 · 2.0" backLabel="返回上一页" onBack={onBack}/>
+    {account && cloudStatus ? (
+      <button type="button" className="settings-identity-card settings-identity-card--interactive" onClick={() => openSection('cloud')}>
+        <div className="settings-identity-left">
+          <span className="settings-identity-avatar" aria-hidden="true"><Cloud size={21}/></span>
+          <div className="settings-identity-copy">
+            <strong>{account.email}</strong>
+            <small>{account.scope.members >= 2 ? '双人共享微缩空间 · 已配对' : '个人云端微缩空间'}</small>
+          </div>
+        </div>
+        <div className="settings-identity-right">
+          <small className={`settings-status-pill settings-status-pill--${cloudStatus.tone}`}>{cloudStatus.text}</small>
+          <ChevronRight size={17} aria-hidden="true"/>
+        </div>
+      </button>
+    ) : (
+      <div className="settings-identity-card">
+        <div className="settings-identity-left">
+          <span className="settings-identity-avatar" aria-hidden="true"><Sparkles size={20}/></span>
+          <div className="settings-identity-copy">
+            <strong>浮空微缩生态岛</strong>
+            <small>本机离线优先 · 记录安全保存在当前设备</small>
+          </div>
+        </div>
+      </div>
+    )}
     <section aria-labelledby="settings-preferences">
       <h2 id="settings-preferences" className="settings-section-title">偏好与记录</h2>
       <div className="settings-group">
@@ -126,12 +151,6 @@ export function SettingsPage({ fontId, pendingFontId, failedFontId, onSelect, on
         </button>
       </div>
     </section>
-    {!account && (
-      <div className="settings-group" style={{ padding: '12px 14px', display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
-        <Sparkles size={18} aria-hidden="true" />
-        <small style={{ color: 'var(--muted)' }}>Cozy Days 2.0 浮空微缩生态岛 · 本机离线优先模式</small>
-      </div>
-    )}
     <section aria-labelledby="settings-space-data">
       <h2 id="settings-space-data" className="settings-section-title">{account ? '双人空间与数据' : '数据'}</h2>
       <div className="settings-group">

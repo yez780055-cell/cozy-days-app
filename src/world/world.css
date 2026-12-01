@@ -21,8 +21,8 @@
 }
 
 .world-stage--compact {
-  min-height: 185px;
-  height: 190px;
+  min-height: 0;
+  height: 100%;
   border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
 }
 

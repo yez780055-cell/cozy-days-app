@@ -157,7 +157,7 @@ export function FloatingIslandScene({
         intensity={sunIntensity}
         color={sunColor}
         castShadow
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={[512, 512]}
         shadow-camera-near={1}
         shadow-camera-far={16}
         shadow-camera-left={-3.4}

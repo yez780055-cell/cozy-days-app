@@ -122,7 +122,12 @@ try {
       maxNewBytes: limits.newObjectBytes, maxMetadataBytes: limits.metadataBytes, maxCopyBytes: limits.copyBytes,
       beforeWrite: async (pending, preflight) => {
         // Reserve all post-write verification (including transport retries) before the first write.
-        const reads = pending.reduce((n, {item}) => n + Math.max(item.bytes, 4096), 0) * 3;
+        const reads = pending.reduce((n, {item}) => {
+          const range = 1024 * 1024, tail = item.bytes % range;
+          return n + Math.floor(item.bytes / range) * range + (tail ? Math.max(tail, 4096) : item.bytes ? 0 : 4096);
+        }, 0) * 3;
+        assert.ok(usage.cliOperations + pending.length + (activate ? 1 : 0) <= limits.cliOperations,
+          'Planned cloud operation budget exceeded');
         const requests = pending.reduce((n, {item}) => n + Math.max(1, Math.ceil(item.bytes / (1024 * 1024))), 0) * 3;
         assert.ok(usage.reservedReadBytes + reads + 32768 <= limits.readBytes, 'Post-write read budget exceeded');
         assert.ok(usage.requests + requests + 8 <= limits.requests, 'Post-write request budget exceeded');

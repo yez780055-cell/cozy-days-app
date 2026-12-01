@@ -71,6 +71,9 @@ gradle.taskGraph.whenReady { graph ->
         if (Integer.parseInt(releaseCodeText) <= 1) {
             throw new GradleException('Formal upgrade requires Android versionCode > 1')
         }
+        if (webUpdateRoot == officialUpdateRoot && Integer.parseInt(releaseCodeText) < 4) {
+            throw new GradleException('CloudBase migration requires an upgrade installation code >= 4')
+        }
         if (qaCa || (webUpdateRoot && webUpdateRoot != officialUpdateRoot)) {
             throw new GradleException('Formal release requires GitHub or the pinned CloudBase HTTPS source; no test CA')
         }

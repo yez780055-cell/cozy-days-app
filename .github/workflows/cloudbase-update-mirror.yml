@@ -1,0 +1,78 @@
+name: CloudBase immutable update mirror
+
+on:
+  workflow_call:
+    inputs:
+      upload:
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing public shell 3 release to verify (no upload)
+        required: true
+        default: android-web-shell-3-web-13
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudbase-update-mirror
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: cloudbase-updates
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '22'
+      - name: Restore signed assets from the preceding publisher
+        if: inputs.upload == true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: deployed-signed-android-web
+          path: signed
+      - name: Download the existing public release for read-only verification
+        if: inputs.upload != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^android-web-shell-3-web-[1-9][0-9]*$ ]]
+          test "$(gh release view "$RELEASE_TAG" --json isDraft,isPrerelease --jq '[.isDraft,.isPrerelease]|any')" = false
+          mkdir -p signed/version
+          gh release download "$RELEASE_TAG" --dir signed/version
+      - name: Install the official pinned CLI for opt-in automatic mirroring
+        if: inputs.upload == true
+        run: npm install --global @cloudbase/cli@3.9.5
+      - name: Authenticate only for opt-in uploads
+        if: inputs.upload == true
+        env:
+          CLOUDBASE_UPDATES_API_KEY: ${{ secrets.CLOUDBASE_UPDATES_API_KEY }}
+        run: |
+          set +x
+          set -euo pipefail
+          test -n "$CLOUDBASE_UPDATES_API_KEY"
+          tcb login --cloudbase-api-key "$CLOUDBASE_UPDATES_API_KEY" -e vicarious-cardinal-d6c5m0ec4d9c0
+      - name: Verify signatures and every anonymous cloud object; upload missing immutable objects only
+        env:
+          MIRROR_MODE: ${{ inputs.upload != true && 'verify' || 'upload' }}
+        run: |
+          set -euo pipefail
+          mapfile -t directories < <(find signed -name provenance.json -printf '%h\n')
+          test "${#directories[@]}" = 1
+          node scripts/cloudbase-update-mirror.mjs "$MIRROR_MODE" "${directories[0]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: cloudbase-update-evidence
+          path: artifacts/cloudbase-update-evidence/
+          if-no-files-found: warn

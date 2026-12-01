@@ -30,7 +30,7 @@ public class AndroidDeltaReleaseTest {
         start();
         assertEquals("synthetic-old-apk", evaluate("localStorage.getItem('cozy-delta-upgrade-qa')"));
         checkData();
-        File fixtures = new File(instrumentation.getTargetContext().getExternalFilesDir(null), "delta-fixtures");
+        File fixtures = new File(instrumentation.getTargetContext().getFilesDir(), "delta-fixtures");
         for (int revision : new int[]{2, 3}) {
             File version = new File(fixtures, "releases/shell-3/web-" + revision);
             File archive = new File(version, OnlineWebUpdates.packageName(3, revision));

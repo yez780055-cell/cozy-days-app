@@ -263,6 +263,8 @@ jobs:
           export ANDROID_SERIAL=emulator-5554
           adb wait-for-device
           timeout 180 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 2; done'
+          adb root
+          adb wait-for-device
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell cmd connectivity airplane-mode enable
@@ -275,8 +277,13 @@ jobs:
           adb shell am instrument -w -e class com.littledays.app.AndroidDeltaSeedTest com.littledays.app.test/androidx.test.runner.AndroidJUnitRunner | tee artifacts/apk-upgrade/seed.txt
           grep -q 'OK (1 test)' artifacts/apk-upgrade/seed.txt
           adb install -r "candidate/Cozy-Days-Android-0.2.3-${ANDROID_VERSION_CODE}.apk"
-          adb shell mkdir -p /sdcard/Android/data/com.littledays.app/files/delta-fixtures
-          adb push fixtures/. /sdcard/Android/data/com.littledays.app/files/delta-fixtures/
+          fixture_dir=/data/user/0/com.littledays.app/files/delta-fixtures
+          app_uid="$(adb shell stat -c %u /data/user/0/com.littledays.app | tr -d '\r')"
+          [[ "$app_uid" =~ ^[0-9]+$ ]]
+          adb shell mkdir -p "$fixture_dir"
+          adb push fixtures/. "$fixture_dir/"
+          adb shell chown -R "$app_uid:$app_uid" "$fixture_dir"
+          adb shell restorecon -R "$fixture_dir"
           adb shell am instrument -w -e class com.littledays.app.AndroidDeltaReleaseTest com.littledays.app.test/androidx.test.runner.AndroidJUnitRunner | tee artifacts/apk-upgrade/upgrade.txt
           grep -q 'OK (1 test)' artifacts/apk-upgrade/upgrade.txt
           adb shell dumpsys package com.littledays.app | grep versionCode | tee artifacts/apk-upgrade/package.txt

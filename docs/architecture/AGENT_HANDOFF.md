@@ -1,11 +1,12 @@
 # 当前开发检查点
 
-## 2026-12-01 CloudBase 更新镜像当前批次
-- 基线 500f5ad，用户批准核对上传、版本镜像流水线及远端 CI；不做本地验证，不发布新 APK 或切换活动入口。
-- 云端 46 项 HEAD 核对 45 项大小通过，缺 file-3dd6ee3b6fbe40ead16d6a13174573cd6c7abe17774a060f9bb855d694c36d83（11,827,616 字节），已弹窗请用户补传。
-- 镜像脚本/默认关闭的自动流水线/PR 远端字节校验已实现待 CI；凭证未配置。当前 APK 更新源未改变，新 shell 发布另批批准。
-- 详情 docs/cloudbase-updates.md；CI 与提交状态以本批 Git/后续记录为准。
-
+## 2026-12-01 CloudBase 更新镜像（凭证接线修复中）
+- PR #43 已 merge commit 合并为 6cf6c0c；本地 main 已 ff-only 同步。无本地验证、APK 构建或活动入口切换。
+- shell-3/web-13 的46项原始资产已全部匿名下载比对，原证书/COZ1/Manifest通过；CI 46552558389 全绿（含 ART 和最终 verify）。证据 artifacts/cloudbase-updates-mirror/verified-ci-a236bc1/objects.json；首轮网络中断记录保留。
+- 用户批准180天环境级 Key，在内存中直接写入 GitHub cloudbase-updates Environment Secret CLOUDBASE_UPDATES_API_KEY；到期北京时间2027-05-30 09:37。未打印或本机持久化密钥值。
+- 用户已批准启用 CLOUDBASE_UPDATE_MIRROR_ENABLED=true 并同步web-14。Pages及GitHub web-14已公开成功；镜像两次运行因嵌套调用未显式传递 Secret 而在非空检查处失败（46553708696 attempt2、46555826955），未开始云端上传。
+- 当前修复每层具名传递，保留专用Environment与仅镜像作业使用凭证；同步扩展契约检查，待PR远端验证和合并后继续补传web-14。新APK及活动入口仍需单独审批。
+- 详情 docs/cloudbase-updates.md 与 ISSUE_LEDGER.md。
 
 ## 2026-11-30 UX P2-4 Android 两阶段静默更新与版本发现修复批次（本地 `main` 已提交，未推送）
 - **远端 `origin/main` 已合并基线**：`dc12699`（PR #40）；本地 `main` 含 P2-1a (`fe0bcd5`)、P2-1b (`9d1d5cc`)、P2-2 (`2269a0e`)、P2-3 (`3daa901`) 及本批 P2-4 提交（P2 全部 5 个子批次已在本地 `main` 独立提交闭环）。

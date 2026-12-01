@@ -2,6 +2,9 @@ name: CloudBase immutable update mirror
 
 on:
   workflow_call:
+    secrets:
+      CLOUDBASE_UPDATES_API_KEY:
+        required: false
     inputs:
       upload:
         type: boolean

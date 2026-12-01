@@ -133,27 +133,34 @@ test('automatic publisher is gated by Pages success and credentials stay in sign
   const workflow = readFileSync('.github/workflows/android-web-auto.yml', 'utf8');
   assert.match(workflow, /workflow_call:/); assert.doesNotMatch(workflow, /pull_request_target:|assembleRelease|cap sync/);
   const [verify, rest] = workflow.split(/\n  sign:\n/);
-  const [sign, publish] = rest.split(/\n  publish:\n/);
+  const [sign, publishAndMirror] = rest.split(/\n  publish:\n/);
+  const [publish, mirror] = publishAndMirror.split(/\n  cloudbase-mirror:\n/);
   assert.doesNotMatch(verify, /secrets\./); assert.doesNotMatch(publish, /secrets\./);
   assert.match(sign, /environment: android-release/); assert.match(sign, /trap .*EXIT/);
   assert.match(publish, /contents: write/);
+  assert.match(mirror, /CLOUDBASE_UPDATES_API_KEY: \$\{\{ secrets\.CLOUDBASE_UPDATES_API_KEY \}\}/);
+  assert.doesNotMatch(mirror, /secrets\.ANDROID_/);
 });
 
 const signingSecrets = ['ANDROID_KEYSTORE_BASE64', 'ANDROID_KEYSTORE_PASSWORD', 'ANDROID_KEY_ALIAS', 'ANDROID_KEY_PASSWORD'];
 const workflowText = path => readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
 
-test('caller passes exactly four named signing Secrets and callee requires all four', () => {
+test('caller passes four required signing Secrets and one optional mirror Secret by name', () => {
   const deploy = workflowText('.github/workflows/deploy-pages.yml');
   const caller = deploy.split('\n  android-web:\n')[1];
   assert.ok(caller); assert.doesNotMatch(caller, /secrets:\s*inherit/);
   const mappings = [...caller.matchAll(/^      (\w+): \$\{\{ secrets\.(\w+) \}\}$/gm)];
-  assert.deepEqual(mappings.map(m => m[1]).sort(), [...signingSecrets].sort());
+  assert.deepEqual(mappings.map(m => m[1]).sort(), [...signingSecrets, 'CLOUDBASE_UPDATES_API_KEY'].sort());
   for (const [, key, value] of mappings) assert.equal(key, value, 'Secret must map to its original name');
   const workflow = workflowText('.github/workflows/android-web-auto.yml');
   const declaration = workflow.split('\n  workflow_call:\n')[1]?.split('\npermissions:')[0];
   assert.ok(declaration);
   const required = [...declaration.matchAll(/^      (\w+):\n        required: true$/gm)].map(m => m[1]);
   assert.deepEqual(required.sort(), [...signingSecrets].sort());
+  assert.match(declaration, /CLOUDBASE_UPDATES_API_KEY:\n        required: false/);
+  const mirrorWorkflow = workflowText('.github/workflows/cloudbase-update-mirror.yml');
+  assert.match(mirrorWorkflow, /secrets:\n      CLOUDBASE_UPDATES_API_KEY:\n        required: false/);
+  assert.match(mirrorWorkflow, /environment: cloudbase-updates/);
   assert.doesNotMatch(workflow, /secrets:\s*inherit/);
   assert.match(workflow, /\npermissions:\n  contents: read\n/);
   const verifyPR = workflowText('.github/workflows/verify-pr.yml');

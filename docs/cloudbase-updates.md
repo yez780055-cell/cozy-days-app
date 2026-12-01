@@ -27,3 +27,5 @@ PR 的 CloudBase signed mirror verification 在镜像实现变化时，从已有
 正式迁移另批处理：先批准新的 shell 和兼容发布规则，扩展现有打包/验证/ART 流程，配置 HTTPS 更新源，远端构建并完成设备升级与增量/完整包/失败回滚验收，然后才批准活动入口。不能把本批镜像完成当成现有 APK 已切换云端下载。
 
 网络核验采用原生 HTTPS 直连（忽略代理环境变量），1 MiB Range 分段、每段 45 秒和最多三次传输尝试、四个只读下载 worker。严格要求 206、精确 Content-Range、段长度及完整 SHA-256；TLS 校验保持开启。CI 首轮网络中断记录见台账。
+
+2026-12-01 进展：web-13 的46项完整字节/签名已通过远端验收（46552558389）；PR #43 已合并6cf6c0c。用户已批准并开启镜像变量，配置180天环境Key（2027-05-30 09:37北京时间到期），原始密钥只经进程内存写GitHub Secret。web-14在GitHub已公开；镜像在Secret注入处失败，当前补齐每一层workflow_call声明与具名传递，尚未宣称web-14镜像成功。官方嵌套规则：https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows 。

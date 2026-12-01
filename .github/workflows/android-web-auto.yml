@@ -4,6 +4,8 @@ name: Publish deployed Android web
 on:
   workflow_call:
     secrets:
+      CLOUDBASE_UPDATES_API_KEY:
+        required: false
       ANDROID_KEYSTORE_BASE64:
         required: true
       ANDROID_KEYSTORE_PASSWORD:
@@ -181,5 +183,7 @@ jobs:
     needs: publish
     if: vars.CLOUDBASE_UPDATE_MIRROR_ENABLED == 'true'
     uses: ./.github/workflows/cloudbase-update-mirror.yml
+    secrets:
+      CLOUDBASE_UPDATES_API_KEY: ${{ secrets.CLOUDBASE_UPDATES_API_KEY }}
     with:
       upload: true

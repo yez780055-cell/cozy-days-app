@@ -1,16 +1,20 @@
 /* Cozy Days 2.0 — In-World Focus Stage & Craft Workspaces */
 
 .world-focus-shell {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
-  min-height: 100%;
+  overflow: hidden;
   background: var(--canvas);
 }
 
 .world-focus-hero {
   position: relative;
-  height: clamp(118px, 21vh, 182px);
-  flex-shrink: 0;
+  flex: 0 0 auto;
+  width: 100%;
+  height: clamp(168px, 25dvh, 210px);
   overflow: hidden;
 }
 
@@ -101,7 +105,11 @@
   position: relative;
   z-index: 2;
   flex: 1;
-  margin-top: -16px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  margin-top: -14px;
   border-radius: 24px 24px 0 0;
   background: var(--canvas);
   box-shadow: 0 -8px 24px rgba(60, 46, 38, 0.09);

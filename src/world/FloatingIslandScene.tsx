@@ -16,10 +16,10 @@ const CAMERA_PRESETS: Record<
   WorldFocus,
   { pos: [number, number, number]; look: [number, number, number]; targetYaw?: number }
 > = {
-  overview: { pos: [0, 2.55, 5.95], look: [0, 0.25, 0] },
-  todo: { pos: [-0.35, 1.65, 3.15], look: [-0.88, -0.15, 0.45], targetYaw: -0.28 },
-  anniversary: { pos: [0, 1.68, 3.25], look: [0, 0.35, -0.78], targetYaw: 0 },
-  period: { pos: [0.35, 1.62, 3.1], look: [0.85, 0.05, 0.35], targetYaw: 0.3 },
+  overview: { pos: [0, 2.35, 6.75], look: [0, 0.08, 0] },
+  todo: { pos: [-0.3, 1.55, 3.05], look: [-0.88, 0.02, 0.45], targetYaw: -0.26 },
+  anniversary: { pos: [0, 1.55, 3.15], look: [0, 0.48, -0.78], targetYaw: 0 },
+  period: { pos: [0.3, 1.52, 3.0], look: [0.86, 0.18, 0.35], targetYaw: 0.28 },
 };
 
 function FloatingCloud({
@@ -141,16 +141,16 @@ export function FloatingIslandScene({
     }
   });
 
-  const skyAmbient = evening ? '#6d6b8e' : morning ? '#fff0dc' : '#fff6e8';
-  const sunColor = evening ? '#ffd199' : morning ? '#ffddb0' : '#fff3db';
-  const sunIntensity = evening ? 0.85 : morning ? 1.85 : 1.7;
-  const cloudColor = evening ? '#c9bfd6' : '#fffaf2';
+  const skyAmbient = evening ? '#a8a2cc' : morning ? '#fff0dc' : '#fff6e8';
+  const sunColor = evening ? '#ffd8a8' : morning ? '#ffddb0' : '#fff3db';
+  const sunIntensity = evening ? 1.25 : morning ? 1.85 : 1.7;
+  const cloudColor = evening ? '#dcd4eb' : '#fffaf2';
 
   return (
     <>
-      <ambientLight intensity={evening ? 0.55 : 0.85} color={skyAmbient} />
+      <ambientLight intensity={evening ? 0.92 : 0.88} color={skyAmbient} />
       <hemisphereLight
-        args={[evening ? '#8e8bb8' : '#fff9f0', evening ? '#46384d' : '#a88967', evening ? 0.55 : 0.75]}
+        args={[evening ? '#bcb6e0' : '#fff9f0', evening ? '#665370' : '#a88967', evening ? 0.82 : 0.78]}
       />
       <directionalLight
         position={morning ? [-4, 6.5, 4.5] : [4.2, 7, 4.8]}

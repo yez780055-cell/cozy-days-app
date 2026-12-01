@@ -17,7 +17,7 @@
 }
 
 .world-stage--evening {
-  background: radial-gradient(circle at 50% 30%, #4b476b 0%, #34304c 58%, #252238 100%);
+  background: radial-gradient(circle at 50% 34%, #645e8c 0%, #443f66 56%, #2f2b49 100%);
 }
 
 .world-stage--compact {
@@ -230,16 +230,23 @@
 }
 
 /* World-Integrated Home Layout */
-.world-home {
+.home-page.world-home {
   display: flex;
   flex-direction: column;
-  min-height: 100%;
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
   background: var(--canvas);
 }
 
 .world-hero-shell {
   position: relative;
-  height: clamp(440px, 64vh, 560px);
+  flex: 0 0 auto;
+  width: 100%;
+  height: clamp(450px, 64dvh, 560px);
+  min-height: 450px;
   border-radius: 0 0 28px 28px;
   overflow: hidden;
   box-shadow: 0 12px 30px rgba(60, 46, 38, 0.1);
@@ -325,7 +332,8 @@
 
 /* Tactile Quick-Peek Dock below the Floating Island */
 .world-dock {
-  padding: 14px var(--page-gutter) 24px;
+  flex: 0 0 auto;
+  padding: 14px var(--page-gutter) 28px;
   display: flex;
   flex-direction: column;
   gap: 12px;

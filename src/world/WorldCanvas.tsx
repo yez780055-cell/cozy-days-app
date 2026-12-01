@@ -59,7 +59,7 @@ export default function WorldCanvas({
       <Canvas
         shadows
         dpr={[1, 1.5]}
-        camera={{ position: [0, 2.55, 5.95], fov: 38, near: 0.1, far: 40 }}
+        camera={{ position: [0, 2.35, 6.75], fov: 38, near: 0.1, far: 40 }}
         gl={{ antialias: true, alpha: true, powerPreference: 'default' }}
         onCreated={({ gl }) => {
           canvasEl.current = gl.domElement;

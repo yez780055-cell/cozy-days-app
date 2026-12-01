@@ -1,0 +1,383 @@
+/* Cozy Days 2.0 — Floating Terrarium Island (Proposal B+) */
+
+.world-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 410px;
+  overflow: hidden;
+  touch-action: pan-y;
+  user-select: none;
+  background: radial-gradient(circle at 50% 34%, #fffaf0 0%, #f7ebd8 58%, #eddcc3 100%);
+  transition: background 480ms var(--ease-standard);
+}
+
+.world-stage--morning {
+  background: radial-gradient(circle at 38% 28%, #fff8eb 0%, #f8e7ce 56%, #ebd5b9 100%);
+}
+
+.world-stage--evening {
+  background: radial-gradient(circle at 50% 30%, #4b476b 0%, #34304c 58%, #252238 100%);
+}
+
+.world-stage--compact {
+  min-height: 185px;
+  height: 190px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+}
+
+.world-webgl-canvas {
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+}
+
+/* 2.5D Instant Base / Lite Fallback */
+.world-lite-scene {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 0 36px;
+}
+
+.world-stage--compact .world-lite-scene {
+  padding: 0;
+}
+
+.world-lite-svg {
+  width: 100%;
+  height: 100%;
+  max-width: 420px;
+  object-fit: contain;
+}
+
+.world-lite-hotspot {
+  cursor: pointer;
+}
+
+/* High-Readability Diegetic Warm-Paper Callout Pins */
+.world-callouts {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.world-callout {
+  position: absolute;
+  pointer-events: auto;
+  transform: translate(-50%, -50%);
+  min-width: 112px;
+  max-width: 164px;
+  min-height: 44px;
+  padding: 7px 11px;
+  border-radius: 14px;
+  border: 1px solid rgba(180, 150, 114, 0.45);
+  background: rgba(255, 253, 248, 0.93);
+  color: var(--ink);
+  box-shadow: 0 8px 20px rgba(60, 46, 38, 0.13), 0 1px 0 rgba(255, 255, 255, 0.85) inset;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  cursor: pointer;
+  transition: box-shadow 180ms var(--ease-standard), border-color 180ms var(--ease-standard);
+}
+
+.world-callout:hover,
+.world-callout:focus-visible {
+  border-color: var(--brand);
+  box-shadow: 0 10px 24px rgba(125, 75, 45, 0.2);
+}
+
+.world-callout:active {
+  box-shadow: 0 4px 12px rgba(60, 46, 38, 0.16);
+}
+
+.world-callout-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  line-height: 1.2;
+}
+
+.world-callout-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--badge-dot);
+  display: inline-block;
+}
+
+.world-callout-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.world-callout-main strong {
+  font-weight: 700;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.world-callout-badge {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.world-callout-badge--ann {
+  background: var(--ann-bg);
+  color: var(--ann-ink);
+}
+
+.world-callout-track {
+  width: 100%;
+  height: 4px;
+  margin-top: 3px;
+  border-radius: 999px;
+  background: var(--subtle);
+  overflow: hidden;
+  display: block;
+}
+
+.world-callout-track i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--success);
+  transition: width 260ms var(--ease-standard);
+}
+
+/* Bottom Island Compass */
+.world-compass {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 35;
+}
+
+.world-compass-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.world-compass-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(180, 150, 114, 0.42);
+  background: rgba(255, 253, 248, 0.88);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(60, 46, 38, 0.09);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: pointer;
+}
+
+.world-compass-pill--reset {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--on-primary);
+}
+
+.world-drag-hint {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--muted);
+  background: rgba(255, 253, 248, 0.72);
+  padding: 2px 10px;
+  border-radius: 999px;
+}
+
+.world-stage--evening .world-drag-hint {
+  color: #efe7dc;
+  background: rgba(37, 34, 56, 0.62);
+}
+
+/* World-Integrated Home Layout */
+.world-home {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  background: var(--canvas);
+}
+
+.world-hero-shell {
+  position: relative;
+  height: clamp(440px, 64vh, 560px);
+  border-radius: 0 0 28px 28px;
+  overflow: hidden;
+  box-shadow: 0 12px 30px rgba(60, 46, 38, 0.1);
+}
+
+.world-topbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 14px 16px 8px;
+  pointer-events: none;
+}
+
+.world-topbar-left,
+.world-topbar-right {
+  pointer-events: auto;
+}
+
+.world-brand-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 13px;
+  border-radius: 16px;
+  background: rgba(255, 253, 248, 0.86);
+  border: 1px solid rgba(180, 150, 114, 0.36);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 6px 16px rgba(60, 46, 38, 0.08);
+}
+
+.world-brand-eyebrow {
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 0.03em;
+}
+
+.world-brand-pill h1 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.25;
+  font-family: var(--heading-font-family);
+}
+
+.world-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.world-icon-badge {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  border: 1px solid rgba(180, 150, 114, 0.42);
+  background: rgba(255, 253, 248, 0.9);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 16px rgba(60, 46, 38, 0.09);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: pointer;
+}
+
+.world-icon-badge-dot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--badge-dot);
+  border: 1.5px solid #fffdf8;
+}
+
+/* Tactile Quick-Peek Dock below the Floating Island */
+.world-dock {
+  padding: 14px var(--page-gutter) 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* World-Focus Header Strip when inside Todo / Anniversary / Period */
+.world-focus-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  background: rgba(255, 253, 248, 0.92);
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(8px);
+}
+
+.world-focus-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.world-focus-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.world-focus-switch button {
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.world-focus-switch button[aria-current='page'] {
+  background: var(--brand-soft);
+  border-color: color-mix(in srgb, var(--brand) 25%, transparent);
+  color: var(--brand);
+}

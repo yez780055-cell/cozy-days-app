@@ -103,6 +103,17 @@ export default defineConfig(({ command, mode }) => {
     define: {
       'import.meta.env.VITE_CLOUDBASE_API_BASE': JSON.stringify(cloudbaseApiBase),
     },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules/three') || id.includes('node_modules/@react-three')) {
+              return 'three-world';
+            }
+          },
+        },
+      },
+    },
     plugins: [react(), ...(mode === 'android' ? [androidEntry, androidPublicAssets()] : [webPublicAssets(), reviewBuildInfo(), pwaBuild()])],
     server: { host: '0.0.0.0', watch: process.env.COZY_E2E_NO_WATCH === '1' ? null : undefined },
   };

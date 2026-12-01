@@ -1,6 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { Check, ChevronRight, Plus, SlidersHorizontal, Star } from 'lucide-react';
-import { Asset } from '../../components/Asset';
 import { Button } from '../../components/Button';
 import { DEFAULT_CATEGORY, canonicalTime } from '../../data/categories';
 import { anniversaryRepository, TodoConflictError, todoBaseline, todoRepository, type Todo } from '../../data/database';
@@ -9,10 +8,13 @@ import { getPageSession, setPageSession } from '../../app/pageSession';
 import { recordTodoUndo, todoUndoChangedEvent } from '../../app/todoUndo';
 import { useWebUpdate } from '../../native/webUpdate';
 import { getUpdateState, subscribeToUpdate } from '../../pwa';
+import { useCloudAccount } from '../cloud/CloudAccount';
 import { nextImportantDate, type Anniversary } from '../anniversary/model';
 import { cycleStats, dateStatus, emptyData, type PeriodData } from '../period/model';
 import { periodRepository } from '../period/repository';
 import { todayKey, weekday } from '../todo/dates';
+import { WorldStage } from '../../world/WorldStage';
+import { buildWorldSummary } from '../../world/summary';
 import './home.css';
 
 type Destination = 'todo' | 'period' | 'anniversary';
@@ -53,11 +55,17 @@ export function HomePage({ onNavigate, onSettings, startup, onInitialReady }: {
   const quickAddInFlight = useRef(false);
   const reloadRef = useRef<(() => void) | null>(null);
 
+  const cloudAccount = useCloudAccount();
   const webUpdate = useWebUpdate();
   const pwaState = useSyncExternalStore(subscribeToUpdate, getUpdateState);
   const hasPendingUpdate = import.meta.env.MODE === 'android'
     ? Boolean(webUpdate.release) || webUpdate.status === 'available'
     : pwaState === 'available' || pwaState === 'error';
+  const hasSettingsAlert =
+    hasPendingUpdate ||
+    Boolean(cloudAccount?.authPaused) ||
+    Boolean(cloudAccount?.status.conflicts.length) ||
+    cloudAccount?.status.phase === 'error';
 
   const refreshAll = async (initial?: HomeStartup) => {
     const [[tasks, dates], period] = await Promise.all([
@@ -213,41 +221,55 @@ export function HomePage({ onNavigate, onSettings, startup, onInitialReady }: {
     : '';
   const upcomingDay = upcoming ? upcoming.occurrence.slice(8, 10) : '';
 
-  return <section className="home-page" aria-label="首页">
-    <header className="home-header">
-      <span className="home-brand">Cozy Days</span>
-      <div className="home-header-actions">
-        <button type="button" className="home-quickadd-btn icon-button"
-          aria-label="快速记一条待办" aria-expanded={quickAddOpen}
-          onClick={() => { setQuickAddOpen(open => !open); setQuickAddError(''); }}>
-          <Plus size={19} strokeWidth={2.1} />
-        </button>
-        <button type="button" className="home-settings icon-button" aria-label="打开应用设置" onClick={onSettings}>
-          <SlidersHorizontal size={20} />
-          {hasPendingUpdate && <span className="home-settings-badge" aria-hidden="true" />}
-        </button>
-      </div>
-    </header>
+  const worldSummary = useMemo(
+    () =>
+      buildWorldSummary({
+        todos,
+        anniversaries,
+        periodData,
+        today,
+        isPairedSpace: Boolean(cloudAccount?.scope.members && cloudAccount.scope.members >= 2),
+      }),
+    [todos, anniversaries, periodData, today, cloudAccount?.scope.members],
+  );
 
-    <div className="home-scene">
-      <div className="home-scene-copy">
-        <div>
-          <p>{date.getFullYear()} 年 {date.getMonth() + 1} 月 · {weekday(today)}</p>
-          <h1>
-            <button type="button" className="home-greeting-btn" title="点击切换问候语"
-              onClick={() => { setGreetingSwitched(true); setGreetingIdx(idx => (idx + 1) % GREETINGS.length); }}>
-              <span key={greetingIdx} className={greetingSwitched ? 'home-greeting-text' : undefined}>{GREETINGS[greetingIdx]}</span>
-            </button>
-          </h1>
+  return <section className="home-page world-home" aria-label="首页">
+    <div className="world-hero-shell">
+      <header className="world-topbar">
+        <div className="world-topbar-left">
+          <div className="world-brand-pill">
+            <span className="world-brand-eyebrow">
+              Cozy Days · {date.getMonth() + 1}月{date.getDate()}日 {weekday(today)}
+            </span>
+            <h1>
+              <button type="button" className="home-greeting-btn" title="点击切换问候语"
+                onClick={() => { setGreetingSwitched(true); setGreetingIdx(idx => (idx + 1) % GREETINGS.length); }}>
+                <span key={greetingIdx} className={greetingSwitched ? 'home-greeting-text' : undefined}>{GREETINGS[greetingIdx]}</span>
+              </button>
+            </h1>
+          </div>
         </div>
-        <time className="home-stamp" dateTime={today}>{date.getDate()}<span>{month}</span></time>
-      </div>
-      <div className="home-scene-art">
-        <Asset name="hero" className="home-room" position="50% 62%" />
-        <Asset name="cat" className="home-cats" />
-      </div>
+        <div className="world-topbar-right">
+          <button type="button" className="home-quickadd-btn world-icon-badge"
+            aria-label="快速记一条待办" aria-expanded={quickAddOpen}
+            onClick={() => { setQuickAddOpen(open => !open); setQuickAddError(''); }}>
+            <Plus size={19} strokeWidth={2.1} />
+          </button>
+          <button type="button" className="home-settings world-icon-badge" aria-label="打开应用设置" onClick={onSettings}>
+            <SlidersHorizontal size={19} />
+            {hasSettingsAlert && <span className="world-icon-badge-dot home-settings-badge" aria-hidden="true" />}
+          </button>
+        </div>
+      </header>
+
+      <WorldStage
+        summary={worldSummary}
+        focus="overview"
+        onSelectZone={zone => onNavigate(zone)}
+      />
     </div>
 
+    <div className="world-dock">
     {quickAddOpen && (
       <form className="home-quickadd-form" onSubmit={event => void handleQuickAdd(event)}>
         <input ref={quickInputRef} type="text" value={quickAddText} disabled={quickAddBusy}
@@ -348,5 +370,6 @@ export function HomePage({ onNavigate, onSettings, startup, onInitialReady }: {
         )}
       </section>
     </>}
+    </div>
   </section>;
 }

@@ -9,13 +9,13 @@ test.beforeEach(async ({page})=>{
 for(const [width,height] of [[360,740],[393,852],[430,932]]) test('首页导航 '+width,async({page})=>{
  await page.setViewportSize({width,height});
  const nav=page.getByRole('navigation',{name:'应用模块'});
- const scene=page.locator('.home-scene');
+ const world=page.locator('.world-stage');
  await expect(nav.getByRole('button')).toHaveCount(4);
  await expect(nav).toHaveCSS('height','66px');
- await expect(scene).toHaveCSS('height',width===360?'195px':'220px');
- await expect(scene).toHaveCSS('border-top-left-radius','52px');
- await expect(page.locator('.home-room')).toHaveCSS('object-position','50% 62%');
- await expect(page.locator('.home-stamp')).toHaveAttribute('datetime','2026-11-19');
+ await expect(world).toBeVisible();
+ await expect(page.locator('.world-callout--todo')).toBeVisible();
+ await expect(page.locator('.world-callout--anniversary')).toBeVisible();
+ await expect(page.locator('.world-callout--period')).toBeVisible();
  await expect(page.getByText('今天还没有待办')).toBeVisible();
  await page.getByRole('button',{name:'快速记一条待办',exact:true}).click();
  await page.getByRole('textbox',{name:'快速待办内容'}).fill('首页测试');

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CalendarDays, ChevronRight, Cloud, DatabaseBackup, Type } from 'lucide-react';
+import { CalendarDays, ChevronRight, Cloud, DatabaseBackup, Sparkles, Type } from 'lucide-react';
 import { CloudAccount, useCloudAccount } from '../cloud/CloudAccount';
 import { Button } from '../../components/Button';
 import { CycleInfoPage } from '../period/CycleInfoPage';
@@ -7,6 +7,8 @@ import { BackupPage } from './BackupPage';
 import { SettingsHeader } from './SettingsHeader';
 import { DEFAULT_HEADING_FONT_STACK, fontRegistry, getFontOption, type FontId } from '../../styles/fontRegistry';
 import { AndroidWebUpdate } from '../../native/AndroidWebUpdate';
+import { updateWorldPreferences, useWorldPreferences } from '../../world/worldPreferences';
+import type { WorldLightingMode, WorldRenderMode } from '../../world/types';
 
 export function SettingsPage({ fontId, pendingFontId, failedFontId, onSelect, onBack }: {
   fontId: FontId; pendingFontId: FontId | null; failedFontId: FontId | null;
@@ -15,6 +17,7 @@ export function SettingsPage({ fontId, pendingFontId, failedFontId, onSelect, on
   const [section, setSection] = useState<'appearance' | 'cycle' | 'backup' | 'cloud'>();
   const [navDir, setNavDir] = useState<'' | 'forward' | 'backward'>('');
   const account = useCloudAccount();
+  const worldPrefs = useWorldPreferences();
   const openSection = (next: 'appearance' | 'cycle' | 'backup' | 'cloud') => {
     setNavDir('forward');
     setSection(next);
@@ -52,6 +55,45 @@ export function SettingsPage({ fontId, pendingFontId, failedFontId, onSelect, on
       <p>字体加载失败，当前字体选择没有更改。</p>
       <Button variant="soft" onClick={() => onSelect(failedFontId)}>重试加载{getFontOption(failedFontId).name}</Button>
     </div>}
+
+    <h2 className="settings-section-title">微缩生态岛光影</h2>
+    <div className="settings-group font-options" role="radiogroup" aria-label="微缩生态岛光影">
+      {([
+        { id: 'auto', name: '随真实时间变化', desc: '清晨杏仁阳光 · 午后暖金 · 夜晚暖灯' },
+        { id: 'morning', name: '恒定晨光', desc: '始终保持明亮通透的暖杏色晨光' },
+        { id: 'evening', name: '恒定暖夜', desc: '柔和暮色夜空与台灯花园微光' },
+      ] as { id: WorldLightingMode; name: string; desc: string }[]).map(opt => (
+        <label key={opt.id} className="font-option">
+          <span><strong>{opt.name}</strong><small>{opt.desc}</small></span>
+          <input
+            type="radio"
+            name="world-lighting"
+            aria-label={`光影：${opt.name}`}
+            checked={worldPrefs.lighting === opt.id}
+            onChange={() => updateWorldPreferences({ lighting: opt.id })}
+          />
+        </label>
+      ))}
+    </div>
+
+    <h2 className="settings-section-title">微缩世界渲染模式</h2>
+    <div className="settings-group font-options" role="radiogroup" aria-label="微缩世界渲染模式">
+      {([
+        { id: '3d', name: '3D 浮空生态岛', desc: '支持 360° 拖拽旋转与实时光影材质' },
+        { id: 'lite', name: '轻量 2.5D 省电模式', desc: '极速零耗电，适合低电量或偏爱静态手绘' },
+      ] as { id: WorldRenderMode; name: string; desc: string }[]).map(opt => (
+        <label key={opt.id} className="font-option">
+          <span><strong>{opt.name}</strong><small>{opt.desc}</small></span>
+          <input
+            type="radio"
+            name="world-render-mode"
+            aria-label={`渲染模式：${opt.name}`}
+            checked={worldPrefs.renderMode === opt.id}
+            onChange={() => updateWorldPreferences({ renderMode: opt.id })}
+          />
+        </label>
+      ))}
+    </div>
   </section></div>;
 
   const cloudStatus = account
@@ -75,7 +117,7 @@ export function SettingsPage({ fontId, pendingFontId, failedFontId, onSelect, on
       <div className="settings-group">
         <button type="button" className="settings-row" onClick={() => openSection('appearance')}>
           <Type size={20} aria-hidden="true"/><span>外观与字体</span>
-          <small>{selected.name}</small>
+          <small>{selected.name} · {worldPrefs.renderMode === '3d' ? '3D 岛屿' : '轻量 2.5D'}</small>
           <ChevronRight size={18} aria-hidden="true"/>
         </button>
         <button type="button" className="settings-row" onClick={() => openSection('cycle')}>
@@ -84,6 +126,12 @@ export function SettingsPage({ fontId, pendingFontId, failedFontId, onSelect, on
         </button>
       </div>
     </section>
+    {!account && (
+      <div className="settings-group" style={{ padding: '12px 14px', display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
+        <Sparkles size={18} aria-hidden="true" />
+        <small style={{ color: 'var(--muted)' }}>Cozy Days 2.0 浮空微缩生态岛 · 本机离线优先模式</small>
+      </div>
+    )}
     <section aria-labelledby="settings-space-data">
       <h2 id="settings-space-data" className="settings-section-title">{account ? '双人空间与数据' : '数据'}</h2>
       <div className="settings-group">

@@ -103,7 +103,7 @@ public final class DeltaNetworkProbe {
         String base = "https://github.com/yez780055-cell/cozy-days-app/releases/download/android-web-shell-3-web-3/";
         var assets = new JSONArray();
         for (String name : List.of("latest.json", "Cozy-Days-Web-3-3.cozyupdate"))
-            assets.put(new JSONObject().put("name", name).put("browser_download_url", base + name)
+            assets.put(new JSONObject().put("name", name).put("state", "uploaded").put("browser_download_url", base + name)
                 .put("size", name.equals("latest.json") ? 200 : 135));
         var record = new JSONObject().put("tag_name", "android-web-shell-3-web-3").put("draft", false)
             .put("prerelease", false).put("assets", assets);
@@ -129,6 +129,13 @@ public final class DeltaNetworkProbe {
             DeltaUpdateProbe.require(OnlineWebUpdates.checkSources(cloud, 3, 2, 3, false, reader).release == null,
                 mode + " failed revision filtered");
         }
+        var stale = OnlineWebUpdates.checkSources(cloud, 3, 2, 0, false, (url, limit, asset, optional) -> {
+            if (url.getHost().equals("cloud-fixture.invalid"))
+                return new JSONObject(catalog.toString()).put("web", 2).toString();
+            return asset ? catalog.toString() : record.toString();
+        });
+        DeltaUpdateProbe.require(stale.release.web == 3 && stale.release.deltaGitHubAsset,
+            "valid but stale CloudBase feed does not hide a newer GitHub release");
         boolean failed = false;
         try { OnlineWebUpdates.checkSources(cloud, 3, 2, 0, false,
             (url, limit, asset, optional) -> { throw new IOException("both unavailable"); }); }

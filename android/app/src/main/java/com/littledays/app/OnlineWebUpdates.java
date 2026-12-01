@@ -81,21 +81,21 @@ final class OnlineWebUpdates {
         URI root = new URI(value.endsWith("/") ? value : value + "/");
         if (!"https".equals(root.getScheme()) || root.getHost() == null || root.getUserInfo() != null
                 || root.getRawQuery() != null || root.getRawFragment() != null) throw new IOException("Invalid update root");
+        Exception cloudFailure = null;
         try {
             URI catalog = root.resolve("shell-" + shell + "/");
             String payload = reader.get(catalog.resolve("latest.json").toURL(), MAX_CATALOG, false, true);
             if (payload == null) throw new IOException("Cloud catalog missing");
             Release release = cloudRelease(new JSONObject(payload), shell, root);
             Release eligible = release.web <= current || release.web == failed ? null : release;
-            return new CheckResult(eligible, false, 0, false);
-        } catch (Exception cloudFailure) {
-            // Discovery failures must not strand the phone before delta/full fallback is available.
-            // The independent GitHub path applies the same shell, failed revision and identity limits.
-            try { return new GitHubWebReleases(shell, prerelease).checkWithStatus(current, failed, reader); }
-            catch (Exception githubFailure) {
-                githubFailure.addSuppressed(cloudFailure);
-                throw githubFailure;
-            }
+            if (eligible != null) return new CheckResult(eligible, false, 0, false);
+        } catch (Exception error) { cloudFailure = error; }
+        // Also consult GitHub when the valid cloud feed offers no eligible update:
+        // an interrupted/budget-stopped mirror must not hide newer published releases.
+        try { return new GitHubWebReleases(shell, prerelease).checkWithStatus(current, failed, reader); }
+        catch (Exception githubFailure) {
+            if (cloudFailure != null) githubFailure.addSuppressed(cloudFailure);
+            throw githubFailure;
         }
     }
 

@@ -15,7 +15,13 @@ function run(command, args) {
   if (result.stdout) process.stdout.write(result.stdout);
   if (result.stderr) process.stderr.write(result.stderr);
   if (result.error) throw result.error;
-  if (result.status !== 0) throw new Error(`${command} failed (${result.status})`);
+  if (result.status !== 0) {
+    if (command.endsWith('adb') || command.endsWith('adb.exe')) {
+      const diagnostic = spawnSync(command, ['-s', process.env.ANDROID_SERIAL, 'logcat', '-d', '-s', 'AndroidRuntime:E'], {encoding:'utf8'});
+      if (diagnostic.stdout) process.stderr.write(diagnostic.stdout);
+    }
+    throw new Error(`${command} failed (${result.status})`);
+  }
   return result.stdout;
 }
 const pkg = 'com/littledays/app';

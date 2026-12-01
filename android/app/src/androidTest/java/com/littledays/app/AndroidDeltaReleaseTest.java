@@ -22,12 +22,15 @@ public class AndroidDeltaReleaseTest {
     MainActivity activity;
 
     @Test public void signedCandidateUpdatesRollbackAndOfflineData() throws Exception {
-        assertEquals(3, instrumentation.getTargetContext().getPackageManager()
+        assertEquals(BuildConfig.VERSION_CODE, instrumentation.getTargetContext().getPackageManager()
             .getPackageInfo(instrumentation.getTargetContext().getPackageName(), 0).versionCode);
+        assertEquals(3, BuildConfig.WEB_UPDATE_SHELL);
+        assertEquals("https://vicarious-cardinal-d6c5m0ec4d9c0.api.tcloudbasegateway.com/v1/storages/object/public/cozy-days-updates/", BuildConfig.WEB_UPDATE_ROOT);
+        assertEquals("", BuildConfig.WEB_UPDATE_QA_CA);
         start();
         assertEquals("synthetic-old-apk", evaluate("localStorage.getItem('cozy-delta-upgrade-qa')"));
         checkData();
-        File fixtures = new File(instrumentation.getTargetContext().getExternalFilesDir(null), "delta-fixtures");
+        File fixtures = new File(instrumentation.getTargetContext().getFilesDir(), "delta-fixtures");
         for (int revision : new int[]{2, 3}) {
             File version = new File(fixtures, "releases/shell-3/web-" + revision);
             File archive = new File(version, OnlineWebUpdates.packageName(3, revision));

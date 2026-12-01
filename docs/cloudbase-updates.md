@@ -42,3 +42,15 @@ GitHub保留完整包及全部原始资产，既有Pages→验证→签名→公
 报告 artifacts/cloudbase-update-evidence/objects.json 分列 uploadedObjectBytes、uploadedMetadataBytes、reusedObjectBytes、copiedObjectBytes（服务端复制），以及每个已核验对象身份。上传字节统计为CLI已确认成功的制品有效载荷，不含HTTP头或失败重试流量；失败报告不能算上传验收完成。完整包上传量必须为0。
 
 历史CI与传输失败、用户授权及后续实际结果见 ISSUE_LEDGER.md；不得把源码实现或模拟器通过称为已有手机已升级。
+
+## 2026-12-01 正式迁移批次
+
+用户授权完成整批迁移，以远端正式 main 629a477 为基线，排除本机 3D 提交 bcc61ed/025559a，不切换本机分支。迁移提交直接建立在正式远端树上；不运行本地测试或构建。
+
+安装 versionCode=4 与网页协议 WEB_UPDATE_SHELL=3 分离：本批未改变 COZ1/网页兼容协议，继续使用 shell-3 标签、活动版本、已安装网页目录和回滚目录。不是将 shell-4 签名包冒充 shell-3。原生 ART 使用 APK4/shell3 组合，正式同证书覆盖升级仍需设备验收。未来网页不兼容改动必须显式更换协议常量，不能随意复用 shell3。
+
+正式构建仅允许既有 GitHub 或固定 CloudBase HTTPS 根，禁止自定义域名和 QA CA。CloudBase 发现失败（404、网络、隔离、损坏清单）有界回退 GitHub 发现；CloudBase 增量准备失败仍使用 GitHub 同 shell/web 完整包。两端均失败报告错误并保留稳定版本，不能误报已更新。
+
+镜像先完整核对全部对象，生成资源预检，之后才写入：默认新增对象有效载荷/新增存储上限16MiB、小元数据64KiB、服务端复制48MiB；读取含重试预留160MiB、请求400次、CLI操作64次、总时限35分钟、单CLI3分钟、单Range45秒最多3次。超过停止，不自动扩预算或付费。CLI内部请求、PG计算/共享配额、HTTP开销、CI与模拟器时长、制品、日志缓存也会消耗资源，以上字节不是账单费用上限。失败与旧版遗留资产不擅自删除。
+
+活动入口写入是独立显式参数 activate，默认false。只在全部不可变字节验证后推进 shell-3/latest.json；先保存旧指针证据，禁止版本倒退/同版换身份，仅此指针允许upsert且cache-control=0。自动发布分别由 CLOUDBASE_UPDATE_MIRROR_ENABLED 和 CLOUDBASE_UPDATE_FEED_ENABLED 控制；发布串行防并发。完整包永不传CloudBase。真实上传、读取/复用与入口结果记录在objects.json，设备验收另记，不以CI代替。

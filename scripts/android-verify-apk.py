@@ -74,6 +74,12 @@ def main():
         native_abis = sorted({name.split("/")[1] for name in names if name.startswith("lib/")})
         require(not native_abis or {"arm64-v8a", "armeabi-v7a", "x86", "x86_64"}.issubset(native_abis),
                 f"Incomplete ABI coverage: {native_abis}")
+        expected_root = os.environ.get("COZY_ANDROID_WEB_UPDATE_ROOT", "")
+        require(expected_root in ("", "https://vicarious-cardinal-d6c5m0ec4d9c0.api.tcloudbasegateway.com/v1/storages/object/public/cozy-days-updates/"), "Unexpected update root")
+        dex = b"".join(archive.read(name) for name in names if re.fullmatch(r"classes[0-9]*\.dex", name))
+        if expected_root:
+            require(expected_root.encode() in dex, "Pinned CloudBase root missing from compiled APK")
+        require(b"BEGIN CERTIFICATE" not in dex, "Test CA must not be compiled into the release APK")
     source = run("git", "rev-parse", "HEAD").strip()
     args.output.mkdir(parents=True, exist_ok=True)
     digest = hashlib.sha256(args.apk.read_bytes()).hexdigest()
@@ -86,6 +92,8 @@ def main():
         "permissions": permissions, "nativeAbis": native_abis,
         "buildTools": "35.0.0", "githubRunId": os.environ.get("GITHUB_RUN_ID"),
         "deviceSmokeTest": "not performed",
+        "webUpdateShell": 3, "webUpdateRoot": expected_root or "GitHub",
+        "fullPackageFallback": "GitHub Release (same shell/web)",
         "validation": os.environ.get("APK_VALIDATION", "focused"),
     }, indent=2) + "\n", encoding="utf-8")
     print(f"Verified {args.apk.name}: {package[1]} {package[3]} ({code}), source {source}")

@@ -13,6 +13,7 @@ public final class DeltaNetworkProbe {
     public static void main(String[] args) throws Exception {
         File root = new File("/data/local/tmp/cozy-delta-network-" + UUID.randomUUID());
         if (!root.mkdir()) throw new IOException("test root");
+        checkDiscovery();
         var online = new OnlineWebUpdates();
         String base = BuildConfig.WEB_UPDATE_ROOT;
         var signer = CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(
@@ -93,4 +94,54 @@ public final class DeltaNetworkProbe {
             System.out.println("PASS HTTPS delta transport, legacy inventory, signed full fallback and double-failure preservation");
         } finally { DeltaUpdateProbe.remove(root); }
     }
+    private static void checkDiscovery() throws Exception {
+        DeltaUpdateProbe.require(BuildConfig.VERSION_CODE == 4 && BuildConfig.WEB_UPDATE_SHELL == 3,
+            "APK 4 preserves shell 3 protocol, installed directories and rollback identity");
+        String cloud = "https://cloud-fixture.invalid/";
+        JSONObject catalog = new JSONObject().put("schema", 1).put("shell", 3).put("web", 3)
+            .put("bytes", 135).put("sha256", "a".repeat(64)).put("objectLayout", "sha256-v1");
+        String base = "https://github.com/yez780055-cell/cozy-days-app/releases/download/android-web-shell-3-web-3/";
+        var assets = new JSONArray();
+        for (String name : List.of("latest.json", "Cozy-Days-Web-3-3.cozyupdate"))
+            assets.put(new JSONObject().put("name", name).put("state", "uploaded").put("browser_download_url", base + name)
+                .put("size", name.equals("latest.json") ? 200 : 135));
+        var record = new JSONObject().put("tag_name", "android-web-shell-3-web-3").put("draft", false)
+            .put("prerelease", false).put("assets", assets);
+        for (String mode : List.of("good", "missing", "isolated", "malformed", "wrong-shell", "layout")) {
+            int[] github = {0};
+            GitHubWebReleases.Read reader = (url, limit, asset, optional) -> {
+                if (url.getHost().equals("cloud-fixture.invalid")) {
+                    if (mode.equals("missing")) return null;
+                    if (mode.equals("isolated")) throw new IOException("500 resource isolated");
+                    if (mode.equals("malformed")) return "{";
+                    if (mode.equals("wrong-shell")) return new JSONObject(catalog.toString()).put("shell", 4).toString();
+                    if (mode.equals("layout")) return new JSONObject(catalog.toString()).put("objectLayout", "bad").toString();
+                    return catalog.toString();
+                }
+                github[0]++;
+                return asset ? catalog.toString() : record.toString();
+            };
+            var found = OnlineWebUpdates.checkSources(cloud, 3, 2, 0, false, reader);
+            DeltaUpdateProbe.require(found.release != null && found.release.web == 3, mode + " discovery");
+            DeltaUpdateProbe.require(github[0] == (mode.equals("good") ? 0 : 2), mode + " bounded independent fallback");
+            DeltaUpdateProbe.require(OnlineWebUpdates.checkSources(cloud, 3, 3, 0, false, reader).release == null,
+                mode + " installed revision filtered");
+            DeltaUpdateProbe.require(OnlineWebUpdates.checkSources(cloud, 3, 2, 3, false, reader).release == null,
+                mode + " failed revision filtered");
+        }
+        var stale = OnlineWebUpdates.checkSources(cloud, 3, 2, 0, false, (url, limit, asset, optional) -> {
+            if (url.getHost().equals("cloud-fixture.invalid"))
+                return new JSONObject(catalog.toString()).put("web", 2).toString();
+            return asset ? catalog.toString() : record.toString();
+        });
+        DeltaUpdateProbe.require(stale.release.web == 3 && stale.release.deltaGitHubAsset,
+            "valid but stale CloudBase feed does not hide a newer GitHub release");
+        boolean failed = false;
+        try { OnlineWebUpdates.checkSources(cloud, 3, 2, 0, false,
+            (url, limit, asset, optional) -> { throw new IOException("both unavailable"); }); }
+        catch (IOException expected) { failed = expected.getSuppressed().length == 1; }
+        DeltaUpdateProbe.require(failed, "both discovery failures remain an error, never up-to-date");
+        System.out.println("PASS CloudBase discovery fallback and APK4/shell3 compatibility");
+    }
+
 }

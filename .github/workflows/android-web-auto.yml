@@ -187,3 +187,4 @@ jobs:
       CLOUDBASE_UPDATES_API_KEY: ${{ secrets.CLOUDBASE_UPDATES_API_KEY }}
     with:
       upload: true
+      activate: ${{ vars.CLOUDBASE_UPDATE_FEED_ENABLED == 'true' }}

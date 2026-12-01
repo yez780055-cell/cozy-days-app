@@ -6,6 +6,7 @@ if (!(releaseCodeText ==~ /[1-9][0-9]*/) || new BigInteger(releaseCodeText) > 21
 }
 def signingEnvironment = ['ANDROID_KEYSTORE_PATH', 'ANDROID_KEYSTORE_PASSWORD', 'ANDROID_KEY_ALIAS', 'ANDROID_KEY_PASSWORD']
 def hasReleaseSigning = signingEnvironment.every { System.getenv(it)?.trim() }
+def officialUpdateRoot = 'https://vicarious-cardinal-d6c5m0ec4d9c0.api.tcloudbasegateway.com/v1/storages/object/public/cozy-days-updates/'
 def webUpdateRoot = System.getenv('COZY_ANDROID_WEB_UPDATE_ROOT')?.trim() ?: ''
 def qaCaPath = System.getenv('COZY_ANDROID_WEB_UPDATE_QA_CA')?.trim()
 if (qaCaPath && !(webUpdateRoot ==~ /https:\/\/127\.0\.0\.1:[0-9]+\/.*/)) {
@@ -24,6 +25,7 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode Integer.parseInt(releaseCodeText)
         versionName "0.2.3"
+        buildConfigField 'int', 'WEB_UPDATE_SHELL', '3'
         buildConfigField 'String', 'WEB_UPDATE_ROOT', groovy.json.JsonOutput.toJson(webUpdateRoot)
         buildConfigField 'String', 'WEB_UPDATE_QA_CA', groovy.json.JsonOutput.toJson(qaCa)
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -69,8 +71,11 @@ gradle.taskGraph.whenReady { graph ->
         if (Integer.parseInt(releaseCodeText) <= 1) {
             throw new GradleException('Formal upgrade requires Android versionCode > 1')
         }
-        if (webUpdateRoot || qaCa) {
-            throw new GradleException('Formal release builds must use the default GitHub HTTPS source')
+        if (webUpdateRoot == officialUpdateRoot && Integer.parseInt(releaseCodeText) < 4) {
+            throw new GradleException('CloudBase migration requires an upgrade installation code >= 4')
+        }
+        if (qaCa || (webUpdateRoot && webUpdateRoot != officialUpdateRoot)) {
+            throw new GradleException('Formal release requires GitHub or the pinned CloudBase HTTPS source; no test CA')
         }
         def signer = android.signingConfigs.release
         def store = java.security.KeyStore.getInstance(signer.storeFile, signer.storePassword.toCharArray())

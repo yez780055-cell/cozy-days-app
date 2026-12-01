@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mirrorPlan, synchronize } from './cloudbase-update-plan.mjs';
+import { mirrorPlan, synchronize, feedDecision } from './cloudbase-update-plan.mjs';
 
 const hash = data => createHash('sha256').update(data).digest('hex');
 function release(web, files) {
@@ -63,4 +63,20 @@ test('malformed hashes and conflicting lengths are rejected by the plan', () => 
   assert.throws(() => mirrorPlan({ files: [{ sha256: '../escape', bytes: 1 }] }, { shell: 3, web: 14 }));
   const sha256 = 'a'.repeat(64);
   assert.throws(() => mirrorPlan({ files: [{ sha256, bytes: 1 }, { sha256, bytes: 2 }] }, { shell: 3, web: 14 }));
+});
+
+test('resource preflight stops all writes even when a large missing object appears last', async () => {
+  const {items} = release(17, [['index.html', 'small'], ['assets/new', 'large-new-code']]);
+  const remote = cloud();
+  await assert.rejects(synchronize(items, {...remote, maxNewBytes: 5}, {}), /budget/);
+  assert.equal(remote.uploads.length + remote.copies.length, 0);
+});
+test('feed activation is monotonic and the same revision cannot change identity', () => {
+  const next = {schema: 1, shell: 3, web: 17, bytes: 135, sha256: 'a'.repeat(64), objectLayout: 'sha256-v1'};
+  assert.equal(feedDecision(null, next), 'create');
+  assert.equal(feedDecision({...next, web: 16}, next), 'advance');
+  assert.equal(feedDecision(next, next), 'reuse');
+  assert.throws(() => feedDecision({...next, web: 18}, next), /backwards/);
+  assert.throws(() => feedDecision({...next, sha256: 'b'.repeat(64)}, next), /identity/);
+  assert.throws(() => feedDecision({...next, shell: 4}, next));
 });

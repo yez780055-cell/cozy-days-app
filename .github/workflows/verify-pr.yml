@@ -35,8 +35,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           node --test scripts/cloudbase-update-plan.test.mjs
-          gh release download android-web-shell-3-web-13 --dir mirror-baseline
-          node scripts/cloudbase-update-mirror.mjs verify-legacy mirror-baseline
+          gh release download android-web-shell-3-web-14 --dir mirror-baseline
+          node scripts/cloudbase-update-mirror.mjs verify mirror-baseline
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always() && steps.scope.outputs.check == 'true'
         with:

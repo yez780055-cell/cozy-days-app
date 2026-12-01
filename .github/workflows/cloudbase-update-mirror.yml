@@ -9,6 +9,9 @@ on:
       from_artifact:
         type: boolean
         default: true
+      activate:
+        type: boolean
+        default: false
       upload:
         type: boolean
         default: false
@@ -19,6 +22,10 @@ on:
         required: true
         default: android-web-shell-3-web-13
         type: string
+      activate:
+        description: Advance shell 3 active feed only after all assets verify
+        type: boolean
+        default: false
       upload:
         description: Upload missing immutable version objects (never changes active feed)
         default: false
@@ -74,6 +81,7 @@ jobs:
           tcb login --cloudbase-api-key "$CLOUDBASE_UPDATES_API_KEY" -e vicarious-cardinal-d6c5m0ec4d9c0
       - name: Verify signer; reuse SHA-256 objects; upload changed objects and version metadata only
         env:
+          CLOUDBASE_ACTIVATE_FEED: ${{ inputs.activate == true && 'true' || 'false' }}
           MIRROR_MODE: ${{ inputs.upload != true && 'verify' || 'upload' }}
         run: |
           set -euo pipefail

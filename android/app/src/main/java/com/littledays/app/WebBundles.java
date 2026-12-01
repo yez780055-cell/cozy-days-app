@@ -155,7 +155,7 @@ final class WebBundles {
         remove(staged);
         if (!staged.mkdir()) throw new IOException("Staging directory unavailable");
         final File active = activeRevision() == BUNDLED_REVISION ? null : directory(activeRevision());
-        DeltaWebUpdates.assemble(staged, BuildConfig.VERSION_CODE, release, verifier(), new DeltaWebUpdates.Source() {
+        DeltaWebUpdates.assemble(staged, BuildConfig.WEB_UPDATE_SHELL, release, verifier(), new DeltaWebUpdates.Source() {
             public List<WebFileManifest.Entry> inventory() throws Exception { return WebBundles.this.inventory(active); }
             public InputStream open(String path) throws Exception {
                 return active == null ? context.getAssets().open("public/" + path)
@@ -245,7 +245,7 @@ final class WebBundles {
     }
 
     private SharedPreferences.Editor versionState(int revision) {
-        return state.edit().putInt("shell", BuildConfig.VERSION_CODE).putInt("web", revision);
+        return state.edit().putInt("shell", BuildConfig.WEB_UPDATE_SHELL).putInt("web", revision);
     }
 
     private static void commit(SharedPreferences.Editor editor) {
@@ -255,7 +255,7 @@ final class WebBundles {
     }
 
     private boolean isCurrentShell() {
-        return state.getInt("shell", 0) == BuildConfig.VERSION_CODE;
+        return state.getInt("shell", 0) == BuildConfig.WEB_UPDATE_SHELL;
     }
 
     private boolean hasBundle(int revision) {
@@ -263,7 +263,7 @@ final class WebBundles {
     }
 
     private File directory(int revision) {
-        return new File(root, BuildConfig.VERSION_CODE + "-" + revision);
+        return new File(root, BuildConfig.WEB_UPDATE_SHELL + "-" + revision);
     }
 
     @SuppressWarnings("deprecation")
@@ -318,7 +318,7 @@ final class WebBundles {
             }
             var manifest = new JSONObject(new String(bytes.toByteArray(), StandardCharsets.UTF_8));
             int revision = manifest.getInt("web");
-            if (manifest.getInt("shell") != BuildConfig.VERSION_CODE || revision <= activeRevision()
+            if (manifest.getInt("shell") != BuildConfig.WEB_UPDATE_SHELL || revision <= activeRevision()
                     || (expectedRevision != null && revision != expectedRevision)) {
                 throw new IOException("Incompatible shell or older web revision");
             }

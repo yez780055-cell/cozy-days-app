@@ -69,21 +69,34 @@ final class OnlineWebUpdates {
     }
 
     CheckResult checkWithStatus(int current, int failed, boolean prerelease) throws Exception {
-        String value = BuildConfig.WEB_UPDATE_ROOT;
-        int shell = BuildConfig.VERSION_CODE;
+        return checkSources(BuildConfig.WEB_UPDATE_ROOT, BuildConfig.WEB_UPDATE_SHELL,
+            current, failed, prerelease, OnlineWebUpdates::read);
+    }
+
+    static CheckResult checkSources(String value, int shell, int current, int failed, boolean prerelease,
+            GitHubWebReleases.Read reader) throws Exception {
         if (value.isEmpty()) {
-            return new GitHubWebReleases(shell, prerelease).checkWithStatus(current, failed, OnlineWebUpdates::read);
+            return new GitHubWebReleases(shell, prerelease).checkWithStatus(current, failed, reader);
         }
         URI root = new URI(value.endsWith("/") ? value : value + "/");
         if (!"https".equals(root.getScheme()) || root.getHost() == null || root.getUserInfo() != null
                 || root.getRawQuery() != null || root.getRawFragment() != null) throw new IOException("Invalid update root");
-        URI catalog = root.resolve("shell-" + shell + "/");
-        String payload = read(catalog.resolve("latest.json").toURL(), MAX_CATALOG, false, true);
-        if (payload == null) return new CheckResult(null, false, 0, false);
-        JSONObject json = new JSONObject(payload);
-        Release release = cloudRelease(json, shell, root);
-        Release eligible = release.web <= current || release.web == failed ? null : release;
-        return new CheckResult(eligible, false, 0, false);
+        Exception cloudFailure = null;
+        try {
+            URI catalog = root.resolve("shell-" + shell + "/");
+            String payload = reader.get(catalog.resolve("latest.json").toURL(), MAX_CATALOG, false, true);
+            if (payload == null) throw new IOException("Cloud catalog missing");
+            Release release = cloudRelease(new JSONObject(payload), shell, root);
+            Release eligible = release.web <= current || release.web == failed ? null : release;
+            if (eligible != null) return new CheckResult(eligible, false, 0, false);
+        } catch (Exception error) { cloudFailure = error; }
+        // Also consult GitHub when the valid cloud feed offers no eligible update:
+        // an interrupted/budget-stopped mirror must not hide newer published releases.
+        try { return new GitHubWebReleases(shell, prerelease).checkWithStatus(current, failed, reader); }
+        catch (Exception githubFailure) {
+            if (cloudFailure != null) githubFailure.addSuppressed(cloudFailure);
+            throw githubFailure;
+        }
     }
 
     static Release cloudRelease(JSONObject json, int shell, URI root) throws Exception {

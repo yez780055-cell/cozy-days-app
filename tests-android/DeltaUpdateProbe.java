@@ -17,7 +17,7 @@ public final class DeltaUpdateProbe {
     static KeyPair keys;
     static File root;
     static int passed;
-    static final int SHELL = BuildConfig.VERSION_CODE;
+    static final int SHELL = BuildConfig.WEB_UPDATE_SHELL;
     static final byte[] HTML = "<html>offline</html>".getBytes(StandardCharsets.UTF_8);
     static final byte[] OLD = "unchanged font".getBytes(StandardCharsets.UTF_8);
     static final byte[] NEW = "new js".getBytes(StandardCharsets.UTF_8);

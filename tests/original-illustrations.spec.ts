@@ -17,16 +17,15 @@ async function drag(page:Page,card:Locator,dx:number) {
   await page.mouse.move(x+dx,y,{steps:12});await page.mouse.up();
 }
 async function checkHomeScene(page: Page) {
-  const scene = page.locator('.home-scene');
-  for (const selector of ['.home-room', '.home-cats']) {
-    const art = scene.locator(selector);
-    await expect(art).toBeVisible();
-    const bounds = await scene.boundingBox();
-    const image = await art.boundingBox();
-    expect(image!.x).toBeGreaterThanOrEqual(bounds!.x);
-    expect(image!.x + image!.width).toBeLessThanOrEqual(bounds!.x + bounds!.width);
-    expect(image!.y + image!.height).toBeLessThanOrEqual(bounds!.y + bounds!.height);
-  }
+  const scene = page.locator('.world-hero-shell');
+  const art = scene.locator('canvas, svg.world-lite-svg');
+  await expect(art).toHaveCount(1);
+  await expect(art).toBeVisible();
+  const bounds = await scene.boundingBox();
+  const image = await art.boundingBox();
+  expect(image!.x).toBeGreaterThanOrEqual(bounds!.x);
+  expect(image!.x + image!.width).toBeLessThanOrEqual(bounds!.x + bounds!.width);
+  expect(image!.y + image!.height).toBeLessThanOrEqual(bounds!.y + bounds!.height);
   await page.getByRole('button', {name:'快速记一条待办',exact:true}).click({trial:true});
 }
 
@@ -63,7 +62,9 @@ for(const [width,height] of [[360,740],[393,852],[430,932]]) {
     await expect(page.getByRole('button',{name:'已完成 1',exact:true})).toBeVisible();
     await page.getByRole('button',{name:'撤销',exact:true}).last().click();await expect(first).toBeVisible();
     await expect(page.locator('.undo-toast')).toHaveCount(0);
-    await page.clock.install();await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1000));
+    const clockStart = await page.evaluate(() => { const date = new Date(); date.setHours(12, 0, 0, 0); return date.getTime(); });
+    await page.clock.install({ time: clockStart });
+    await page.clock.pauseAt(clockStart + 60_000);
     await taskAction(page,'准备明天的设计稿','complete');await taskAction(page,'喝够八杯水','complete');await taskAction(page,'整理房间','delete');
     await expect(page.locator('.undo-toast')).toHaveCount(3);
     for(const toast of await page.locator('.undo-toast').all()){

@@ -87,7 +87,7 @@ test('guards run before draft mutation and public transition, while read-only re
   assert.match(publishing, /const freshReleases = list\('releases'\);\s+assertNoNewerPublicRevision\(freshReleases, plan.web\);\s+releaseSourceEvidence\(plan.source, freshReleases\)/);
   const recovery = script.split('async function verifyPublished(')[1].split('async function restore(')[0];
   assert.doesNotMatch(recovery, /releaseSourceEvidence|assertNormalReleaseSource/);
-  const workflow = readFileSync('.github/workflows/android-web-auto.yml', 'utf8');
+  const workflow = workflowText('.github/workflows/android-web-auto.yml');
   assert.equal((workflow.match(/deployments: read/g) ?? []).length, 2);
   assert.match(readFileSync('.github/workflows/deploy-pages.yml', 'utf8'), /android-web:[\s\S]*deployments: read/);
 });
@@ -130,7 +130,7 @@ test('draft asset gate rejects missing, extra, incomplete and altered uploads', 
 test('automatic publisher is gated by Pages success and credentials stay in signing job', () => {
   const deploy = readFileSync('.github/workflows/deploy-pages.yml', 'utf8');
   assert.match(deploy, /android-web:\s+needs: deploy/);
-  const workflow = readFileSync('.github/workflows/android-web-auto.yml', 'utf8');
+  const workflow = workflowText('.github/workflows/android-web-auto.yml');
   assert.match(workflow, /workflow_call:/); assert.doesNotMatch(workflow, /pull_request_target:|assembleRelease|cap sync/);
   const [verify, rest] = workflow.split(/\n  sign:\n/);
   const [sign, publishAndMirror] = rest.split(/\n  publish:\n/);

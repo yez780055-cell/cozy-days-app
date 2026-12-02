@@ -10,22 +10,22 @@ async function addTodo(page: Page, text: string) {
 }
 
 for (const [width, height] of [[360, 740], [393, 852], [430, 932]]) {
-  test(`正式首页素材、长待办和模拟安全区 ${width}×${height}`, async ({ page }) => {
+  test(`生态岛首页、长待办和模拟安全区 ${width}×${height}`, async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.setViewportSize({ width, height });
     await page.goto('/');
     await expect(page.getByText('今天还没有待办')).toBeVisible();
-    const scene = page.locator('.home-scene');
-    await expect(scene.locator('img')).toHaveCount(2);
-    await scene.locator('img').evaluateAll(images => Promise.all(
-      images.map(image => (image as HTMLImageElement).decode()),
-    ));
-    await expect(scene.locator('.home-room')).toHaveCSS('object-fit', 'cover');
-    const catRatio = await scene.locator<HTMLImageElement>('.home-cats').evaluate(image =>
-      Math.abs(image.width / image.height - image.naturalWidth / image.naturalHeight),
-    );
-    expect(catRatio).toBeLessThan(.08);
+    const scene = page.locator('.world-hero-shell');
+    // 2.0 replaces the old room/cat image pair with a real scene or its SVG fallback.
+    await expect(scene.locator('canvas, svg.world-lite-svg')).toHaveCount(1);
+    await expect(scene.locator('canvas, svg.world-lite-svg')).toBeVisible();
+    const sceneBox = await scene.boundingBox();
+    expect(sceneBox!.width).toBe(width);
+    expect(sceneBox!.height).toBeGreaterThanOrEqual(410);
+    for (const name of ['书桌待办', '记忆拱门', '植物翻牌']) {
+      await expect(scene.getByRole('button', { name, exact: true })).toBeVisible();
+    }
 
     await openTodos(page);
     await expect(page.getByText('这一天还没有未完成的小事，慢慢休息吧')).toBeVisible();

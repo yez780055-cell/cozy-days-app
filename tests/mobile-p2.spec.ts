@@ -47,7 +47,8 @@ for (const width of [360, 390, 430]) test(`mobile information and targets ${widt
   await page.getByRole('button',{name:'打开应用设置'}).click();
   await expect(page.getByRole('heading',{name:'设置',exact:true})).toBeVisible();
   await expect(page.getByText(/记录保存在本机/)).toBeVisible();
-  expect(await page.locator('.phone').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  // A forward view transition briefly translates the settings surface by 14px.
+  await expect.poll(() => page.locator('.phone').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
 });
 
 test('anniversary dates distinguish origin and next occurrence', async ({page}) => {

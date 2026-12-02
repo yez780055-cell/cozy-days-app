@@ -27,7 +27,9 @@ for (const [width, height] of sizes) {
     const page = await context.newPage();
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.clock.install();
+    const clockStart = new Date();
+    clockStart.setHours(12, 0, 0, 0);
+    await page.clock.install({ time: clockStart });
     await page.goto('/');
     await openTodos(page);
     await page.getByRole('button', { name: '新增待办', exact: true }).click();
@@ -60,7 +62,8 @@ for (const [width, height] of sizes) {
     // Keep the real ten-second product window intact while CI captures the multi-toast evidence.
     await page.clock.runFor(10_500);
     await expect(page.locator('.undo-toast')).toHaveCount(0);
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000));
+    // The future point stays ahead of this bounded recording and on the same test date.
+    await page.clock.pauseAt(clockStart.getTime() + 10 * 60_000);
     await taskAction(page,'准备明天的工作报告','restore');
     await expect(page.locator('.task-list').getByTestId('todo-card')).toHaveCount(5);
     await taskAction(page,'午后读几页喜欢的书','complete');
@@ -75,6 +78,7 @@ for (const [width, height] of sizes) {
     await expect(page.getByTestId('todo-card')).toHaveCount(5);
     expect(errors).toEqual([]);
     const video = page.video();
+    await page.clock.resume();
     await context.close();
     if (video) await video.saveAs(resolve(videoDir, `${width}x${height}.webm`));
     const emptyContext=await browser.newContext({viewport:{width,height},deviceScaleFactor:1});

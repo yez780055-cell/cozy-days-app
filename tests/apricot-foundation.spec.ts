@@ -13,7 +13,9 @@ for (const viewport of [
     await expect(nav).toHaveCSS('height', '66px');
     await expect(nav).toHaveCSS('background-color', 'rgb(255, 253, 248)');
     await expect(page.locator('.phone')).toHaveCSS('background-image', 'none');
-    await expect(page.locator('.home-page')).toHaveCSS('padding-left', viewport.width === 360 ? '16px' : '20px');
+    // The 2.0 island fills the shell; the business dock retains the page gutter.
+    await expect(page.locator('.home-page')).toHaveCSS('padding-left', '0px');
+    await expect(page.locator('.world-dock')).toHaveCSS('padding-left', viewport.width === 360 ? '16px' : '20px');
     expect((await nav.boundingBox())!.y + 66).toBe(viewport.height);
     const widths = await nav.getByRole('button').evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().width));
     expect(widths).toEqual(Array(4).fill(viewport.width / 4));

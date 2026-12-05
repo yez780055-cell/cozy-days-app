@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { createPolaroidTexture } from '../textures';
+import { createPolaroidTexture, createWoodTagTexture, getWoodTextures } from '../textures';
 import type { WorldAnniversarySummary } from '../types';
 
 export function AnniversaryArchObject({
@@ -9,17 +9,38 @@ export function AnniversaryArchObject({
   anniversary,
   focused,
   onSelect,
+  onSelectSecondary,
 }: {
   position: [number, number, number];
   anniversary: WorldAnniversarySummary;
   focused: boolean;
   onSelect: () => void;
+  onSelectSecondary?: (id?: number) => void;
 }) {
   const centerCardRef = useRef<THREE.Group>(null);
   const leftCardRef = useRef<THREE.Group>(null);
   const rightCardRef = useRef<THREE.Group>(null);
+  const tagRef = useRef<THREE.Group>(null);
   const [hovered, setHovered] = useState(false);
   const [loadedImg, setLoadedImg] = useState<HTMLImageElement | null>(null);
+
+  const woodTex = useMemo(() => getWoodTextures(), []);
+
+  // Continuous smooth wooden arch tube matching concept-b
+  const archGeo = useMemo(() => {
+    const pts: THREE.Vector3[] = [
+      new THREE.Vector3(-0.78, 0.0, 0),
+      new THREE.Vector3(-0.78, 0.96, 0),
+    ];
+    for (let i = 1; i <= 15; i++) {
+      const a = Math.PI - (i / 16) * Math.PI;
+      pts.push(new THREE.Vector3(Math.cos(a) * 0.78, 0.96 + Math.sin(a) * 0.72, 0));
+    }
+    pts.push(new THREE.Vector3(0.78, 0.96, 0));
+    pts.push(new THREE.Vector3(0.78, 0.0, 0));
+    const curve = new THREE.CatmullRomCurve3(pts);
+    return new THREE.TubeGeometry(curve, 48, 0.052, 14, false);
+  }, []);
 
   const bgUrl = anniversary.featured?.backgroundImage;
   useEffect(() => {
@@ -55,23 +76,35 @@ export function AnniversaryArchObject({
     ],
   );
 
+  const countdownLabel = anniversary.featured
+    ? anniversary.featured.days === 0
+      ? '今天'
+      : `${anniversary.featured.days}天`
+    : '纪念';
+
+  const woodTagTexture = useMemo(() => createWoodTagTexture(countdownLabel), [countdownLabel]);
+
   useEffect(() => () => featuredTexture.dispose(), [featuredTexture]);
+  useEffect(() => () => woodTagTexture.dispose(), [woodTagTexture]);
 
   useFrame((state, delta) => {
     const t = state.clock.elapsedTime;
-    const swayAmp = focused ? 0.025 : 0.055;
+    const swayAmp = focused ? 0.02 : 0.045;
     if (centerCardRef.current) {
-      centerCardRef.current.rotation.z = Math.sin(t * 1.35) * swayAmp;
-      const targetScale = focused ? 1.12 : hovered ? 1.07 : 1;
+      centerCardRef.current.rotation.z = Math.sin(t * 1.3) * swayAmp;
+      const targetScale = focused ? 1.08 : hovered ? 1.05 : 1;
       centerCardRef.current.scale.setScalar(
         THREE.MathUtils.damp(centerCardRef.current.scale.x, targetScale, 8, delta),
       );
     }
     if (leftCardRef.current) {
-      leftCardRef.current.rotation.z = -0.09 + Math.sin(t * 1.15 + 1.1) * swayAmp;
+      leftCardRef.current.rotation.z = -0.14 + Math.sin(t * 1.15 + 1.1) * swayAmp;
     }
     if (rightCardRef.current) {
-      rightCardRef.current.rotation.z = 0.08 + Math.sin(t * 1.25 + 2.3) * swayAmp;
+      rightCardRef.current.rotation.z = 0.13 + Math.sin(t * 1.25 + 2.3) * swayAmp;
+    }
+    if (tagRef.current) {
+      tagRef.current.rotation.z = 0.06 + Math.sin(t * 1.45 + 0.4) * swayAmp * 1.1;
     }
   });
 
@@ -97,67 +130,93 @@ export function AnniversaryArchObject({
     >
       {/* Cobblestone stepping stones under the archway */}
       {[
-        [-0.36, 0.02, 0.12],
-        [0, 0.022, 0.16],
-        [0.36, 0.02, 0.1],
-        [-0.16, 0.018, -0.06],
-        [0.2, 0.018, -0.08],
+        [-0.36, 0.02, 0.1],
+        [0, 0.024, 0.14],
+        [0.36, 0.02, 0.08],
+        [-0.18, 0.018, -0.1],
+        [0.2, 0.018, -0.12],
       ].map(([sx, sy, sz], i) => (
-        <mesh key={i} position={[sx, sy, sz]} receiveShadow>
-          <cylinderGeometry args={[0.11, 0.12, 0.032, 9]} />
-          <meshStandardMaterial color={i % 2 === 0 ? '#d8ccb8' : '#c9bca6'} roughness={0.92} />
+        <mesh key={i} position={[sx, sy, sz]} scale={[1.15, 0.35, 0.92]} receiveShadow>
+          <sphereGeometry args={[0.12, 12, 8]} />
+          <meshStandardMaterial color={i % 2 === 0 ? '#dcd0bc' : '#cec1ab'} roughness={0.92} />
         </mesh>
       ))}
 
-      {/* Left & Right Wooden Arch Pillars */}
-      <mesh position={[-0.74, 0.52, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.044, 0.054, 1.04, 10]} />
-        <meshStandardMaterial color="#8f5d3c" roughness={0.82} />
-      </mesh>
-      <mesh position={[0.74, 0.52, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.044, 0.054, 1.04, 10]} />
-        <meshStandardMaterial color="#8f5d3c" roughness={0.82} />
-      </mesh>
-
-      {/* Curved Top Wooden Arch Beam */}
-      <mesh position={[0, 1.0, 0]} rotation={[0, 0, 0]} castShadow>
-        <torusGeometry args={[0.74, 0.045, 10, 28, Math.PI]} />
-        <meshStandardMaterial color="#9c6946" roughness={0.78} />
+      {/* Sculpted Continuous Wooden Arch Frame */}
+      <mesh geometry={archGeo} castShadow receiveShadow>
+        <meshStandardMaterial
+          map={woodTex.map}
+          bumpMap={woodTex.bumpMap}
+          bumpScale={0.022}
+          color="#a8744c"
+          roughness={0.8}
+        />
       </mesh>
 
-      {/* Subtle climbing green vine accent on archway */}
+      {/* Climbing Green Vine Leaves along the Arch */}
       {[
-        [-0.72, 0.34, 0.05],
-        [-0.7, 0.62, 0.05],
-        [-0.64, 0.92, 0.04],
-        [0.72, 0.42, 0.05],
-        [0.68, 0.82, 0.04],
-      ].map(([vx, vy, vz], idx) => (
-        <mesh key={idx} position={[vx, vy, vz]} castShadow>
-          <dodecahedronGeometry args={[0.065, 0]} />
-          <meshStandardMaterial color={idx % 2 === 0 ? '#6b9467' : '#7ea877'} roughness={0.85} />
+        [-0.78, 0.28, 0.05, 0.065],
+        [-0.75, 0.56, 0.05, 0.06],
+        [-0.69, 0.88, 0.04, 0.055],
+        [0.78, 0.34, 0.05, 0.065],
+        [0.74, 0.78, 0.04, 0.055],
+        [0.58, 1.24, 0.04, 0.052],
+      ].map(([vx, vy, vz, r], idx) => (
+        <mesh key={idx} position={[vx, vy, vz]} scale={[1.2, 0.72, 0.62]} rotation={[0.2, idx * 0.8, 0.3]} castShadow>
+          <sphereGeometry args={[r, 10, 8]} />
+          <meshStandardMaterial color={idx % 2 === 0 ? '#68935d' : '#7ea96f'} roughness={0.85} />
         </mesh>
       ))}
 
       {/* Warm Twine String across the arch */}
-      <mesh position={[0, 1.06, 0.04]} rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[0.008, 0.008, 1.44, 8]} />
-        <meshStandardMaterial color="#d4b991" roughness={0.9} />
+      <mesh position={[0, 1.12, 0.045]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.0085, 0.0085, 1.5, 8]} />
+        <meshStandardMaterial color="#d8bd94" roughness={0.88} />
       </mesh>
 
-      {/* Left Secondary Polaroid */}
-      <group ref={leftCardRef} position={[-0.46, 1.04, 0.06]}>
-        {/* Wooden clothespin */}
+      {/* Left Pillar Large Wooden Countdown Tag (e.g. `28天` / `今天`) */}
+      <group ref={tagRef} position={[-0.74, 1.04, 0.08]}>
+        <mesh position={[0, 0.04, 0]} castShadow>
+          <torusGeometry args={[0.048, 0.007, 8, 16]} />
+          <meshStandardMaterial color="#d8bd94" roughness={0.88} />
+        </mesh>
+        <mesh position={[0, -0.14, 0]} castShadow receiveShadow>
+          <boxGeometry args={[0.28, 0.25, 0.022]} />
+          <meshStandardMaterial color="#e3c69e" roughness={0.78} />
+        </mesh>
+        <mesh position={[0, -0.14, 0.013]}>
+          <planeGeometry args={[0.27, 0.24]} />
+          <meshStandardMaterial map={woodTagTexture} roughness={0.74} />
+        </mesh>
+        <mesh position={[0, -0.14, -0.013]} rotation={[0, Math.PI, 0]}>
+          <planeGeometry args={[0.27, 0.24]} />
+          <meshStandardMaterial map={woodTagTexture} roughness={0.74} />
+        </mesh>
+      </group>
+
+      {/* Left Secondary Polaroid (partially tucked behind center card to hint multiple memories) */}
+      <group
+        ref={leftCardRef}
+        position={[-0.38, 1.1, 0.03]}
+        onClick={
+          focused && secondaryLeft && onSelectSecondary
+            ? e => {
+                e.stopPropagation();
+                onSelectSecondary(secondaryLeft.id);
+              }
+            : undefined
+        }
+      >
         <mesh position={[0, 0.01, 0.01]} castShadow>
           <boxGeometry args={[0.032, 0.08, 0.028]} />
           <meshStandardMaterial color="#cfa574" roughness={0.75} />
         </mesh>
-        <mesh position={[0, -0.19, 0]} castShadow>
-          <boxGeometry args={[0.26, 0.31, 0.016]} />
+        <mesh position={[0, -0.22, 0]} castShadow>
+          <boxGeometry args={[0.3, 0.36, 0.016]} />
           <meshStandardMaterial color="#fffcf5" roughness={0.82} />
         </mesh>
-        <mesh position={[0, -0.16, 0.01]}>
-          <planeGeometry args={[0.21, 0.2]} />
+        <mesh position={[0, -0.19, 0.01]}>
+          <planeGeometry args={[0.24, 0.24]} />
           <meshStandardMaterial
             color={secondaryLeft?.theme === '生日' ? '#f7c59f' : '#e8c4cf'}
             roughness={0.75}
@@ -165,34 +224,49 @@ export function AnniversaryArchObject({
         </mesh>
       </group>
 
-      {/* Center Featured Polaroid (High-DPI real photo + title + countdown) */}
-      <group ref={centerCardRef} position={[0, 1.05, 0.1]}>
-        <mesh position={[0, 0.015, 0.015]} castShadow>
-          <boxGeometry args={[0.042, 0.095, 0.034]} />
+      {/* Center Oversized Featured Polaroid (High-DPI real photo + clear name) */}
+      <group ref={centerCardRef} position={[0, 1.13, 0.1]}>
+        <mesh position={[0, 0.018, 0.016]} castShadow>
+          <boxGeometry args={[0.048, 0.105, 0.036]} />
           <meshStandardMaterial color="#d4a772" roughness={0.72} />
         </mesh>
-        <mesh position={[0, -0.27, 0]} castShadow receiveShadow>
-          <boxGeometry args={[0.42, 0.5, 0.02]} />
+        <mesh position={[0, -0.34, 0]} castShadow receiveShadow>
+          <boxGeometry args={[0.56, 0.66, 0.022]} />
           <meshStandardMaterial color="#fffdf8" roughness={0.8} />
         </mesh>
-        <mesh position={[0, -0.27, 0.012]}>
-          <planeGeometry args={[0.41, 0.49]} />
+        <mesh position={[0, -0.34, 0.013]}>
+          <planeGeometry args={[0.54, 0.64]} />
           <meshStandardMaterial map={featuredTexture} roughness={0.72} />
+        </mesh>
+        <mesh position={[0, -0.34, -0.013]} rotation={[0, Math.PI, 0]}>
+          <planeGeometry args={[0.54, 0.64]} />
+          <meshStandardMaterial color="#f6eedc" roughness={0.85} />
         </mesh>
       </group>
 
-      {/* Right Secondary Polaroid */}
-      <group ref={rightCardRef} position={[0.46, 1.04, 0.06]}>
+      {/* Right Secondary Polaroid (peeking corner on the right) */}
+      <group
+        ref={rightCardRef}
+        position={[0.38, 1.1, 0.03]}
+        onClick={
+          focused && secondaryRight && onSelectSecondary
+            ? e => {
+                e.stopPropagation();
+                onSelectSecondary(secondaryRight.id);
+              }
+            : undefined
+        }
+      >
         <mesh position={[0, 0.01, 0.01]} castShadow>
           <boxGeometry args={[0.032, 0.08, 0.028]} />
           <meshStandardMaterial color="#cfa574" roughness={0.75} />
         </mesh>
-        <mesh position={[0, -0.19, 0]} castShadow>
-          <boxGeometry args={[0.26, 0.31, 0.016]} />
+        <mesh position={[0, -0.22, 0]} castShadow>
+          <boxGeometry args={[0.3, 0.36, 0.016]} />
           <meshStandardMaterial color="#fffcf5" roughness={0.82} />
         </mesh>
-        <mesh position={[0, -0.16, 0.01]}>
-          <planeGeometry args={[0.21, 0.2]} />
+        <mesh position={[0, -0.19, 0.01]}>
+          <planeGeometry args={[0.24, 0.24]} />
           <meshStandardMaterial
             color={secondaryRight?.theme === '成长' ? '#bfd8c2' : '#d9cde3'}
             roughness={0.75}

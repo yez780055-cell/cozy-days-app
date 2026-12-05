@@ -15,14 +15,16 @@ for (const [width, height] of [[360, 740], [393, 852], [430, 932]]) {
     page.on('pageerror', error => errors.push(error.message));
     await page.setViewportSize({ width, height });
     await page.goto('/');
-    await expect(page.getByText('今天还没有待办')).toBeVisible();
+
     const scene = page.locator('.world-hero-shell');
-    // 2.0 replaces the old room/cat image pair with a real scene or its SVG fallback.
     await expect(scene.locator('canvas, svg.world-lite-svg')).toHaveCount(1);
     await expect(scene.locator('canvas, svg.world-lite-svg')).toBeVisible();
+    await expect(page.locator('.world-callout')).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: '应用模块' })).toHaveCount(0);
+
     const sceneBox = await scene.boundingBox();
     expect(sceneBox!.width).toBe(width);
-    expect(sceneBox!.height).toBeGreaterThanOrEqual(410);
+    expect(sceneBox!.height).toBe(height);
     for (const name of ['书桌待办', '记忆拱门', '植物翻牌']) {
       await expect(scene.getByRole('button', { name, exact: true })).toBeVisible();
     }

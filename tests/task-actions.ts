@@ -1,6 +1,12 @@
 import { expect, type Page } from '@playwright/test';
-export function openTodos(page: Page) {
-  return page.getByRole('navigation').getByRole('button', { name: '待办', exact: true }).click();
+
+export async function openTodos(page: Page) {
+  const deskButton = page.getByRole('button', { name: '书桌待办', exact: true });
+  if (await deskButton.count()) {
+    await deskButton.first().click();
+    return;
+  }
+  await page.getByRole('navigation').getByRole('button', { name: '待办', exact: true }).click();
 }
 
 export async function taskAction(page: Page, text: string, action: 'complete'|'restore'|'delete') {

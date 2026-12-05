@@ -5,7 +5,7 @@ const PREFS_KEY = 'cozy-days:world-prefs:v1';
 const listeners = new Set<() => void>();
 
 const DEFAULT_PREFS: WorldPreferences = {
-  lighting: 'auto',
+  lighting: 'morning',
   renderMode: '3d',
 };
 
@@ -23,7 +23,7 @@ function readPrefs(): WorldPreferences {
     const lighting: WorldLightingMode =
       parsed.lighting === 'morning' || parsed.lighting === 'evening' || parsed.lighting === 'auto'
         ? parsed.lighting
-        : 'auto';
+        : 'morning';
     const renderMode: WorldRenderMode =
       parsed.renderMode === 'lite' || parsed.renderMode === '3d' ? parsed.renderMode : '3d';
     cached = { lighting, renderMode };

@@ -1,5 +1,5 @@
 import { useRef, type PointerEvent } from 'react';
-import { Asset } from '../../components/Asset';
+import { Image as ImageIcon } from 'lucide-react';
 
 type Focus = { x: number; y: number };
 
@@ -36,6 +36,6 @@ export function AnniversaryArt({ image, x = 50, y = 50, onPan }: {
     onPointerDown={begin} onPointerMove={move} onLostPointerCapture={() => { pan.current = null; }}>
     {image
       ? <img ref={photo} className="ann-art-photo" src={image} alt="" draggable={false} style={{ objectPosition: `${x}% ${y}%` }}/>
-      : <Asset name="empty"/>}
+      : <span className="ann-art-empty"><ImageIcon size={28} strokeWidth={1.6}/><span>暂未选择照片</span></span>}
   </span>;
 }

@@ -46,10 +46,14 @@ export async function selectTodoTime(page: Page, time: string) {
   for (const [column, value] of [['时', hour], ['分', minute]]) {
     const option = dialog.getByRole('listbox', { name: column, exact: true })
       .getByRole('option', { name: value, exact: true });
-    // Center the option as a wheel scroll would, before tapping the visible choice.
-    await option.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
-    await expect(option).toHaveAttribute('aria-selected', 'true');
+    // Center the option without Playwright scrolling the rest of the sheet.
+    await option.evaluate(element => {
+      const wheel = element.parentElement!;
+      const first = wheel.firstElementChild as HTMLElement;
+      wheel.scrollTo({ top: (element as HTMLElement).offsetTop - first.offsetTop, behavior: 'instant' });
+    });
     await option.click();
+    await expect(option).toHaveAttribute('aria-selected', 'true');
   }
   await expect(chip).toHaveText(time);
   await chip.click();

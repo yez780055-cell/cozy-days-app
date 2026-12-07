@@ -136,11 +136,32 @@ test('快速连续操作支持独立撤销，同一任务删除后撤销不重�
   expect((await rows(page)).map(r=>r.text)).toEqual(['乙','丙']);
   await taskAction(page,'乙','delete');await expect(card(page,'乙')).toHaveCount(0);await undo(page);await expect(card(page,'乙')).toBeVisible();
   const ids=(await rows(page)).map(r=>r.id);expect(ids).toEqual([2,3]);
-  // Two overlapping gestures: operations persist in order and never share a target.
-  const b=card(page,'乙'),c=card(page,'丙');
-  await drag(page,b,-(await b.boundingBox())!.width*.65);
-  await page.getByRole('button',{name:'滑动删除：乙'}).click();
-  await drag(page,c,(await c.boundingBox())!.width*.65);
+  // Keep the first exit in flight until the second gesture has captured its row.
+  const b = card(page, '乙');
+  const c = card(page, '丙');
+  const exiting = b.locator('..');
+  await drag(page, b, -(await b.boundingBox())!.width * .65);
+  await exiting.evaluate(shell => {
+    const observer = new MutationObserver(() => {
+      if (shell.dataset.phase !== 'exiting') return;
+      for (const animation of shell.getAnimations({ subtree: true })) {
+        if (animation.constructor === Animation) animation.pause();
+      }
+      observer.disconnect();
+    });
+    observer.observe(shell, { attributes: true, attributeFilter: ['data-phase'] });
+  });
+  await page.getByRole('button', { name: '滑动删除：乙', exact: true }).click();
+  await expect(exiting).toHaveAttribute('data-phase', 'exiting');
+  await drag(page, c, (await c.boundingBox())!.width * .65, false);
+  await expect(c.locator('..')).toHaveAttribute('data-phase', 'dragging');
+  expect((await rows(page)).map(row => row.id)).toEqual([2, 3]);
+  await exiting.evaluate(shell => {
+    for (const animation of shell.getAnimations({ subtree: true })) {
+      if (animation.playState === 'paused') animation.play();
+    }
+  });
+  await page.mouse.up();
   await expect(b).toHaveCount(0);await expect(page.getByRole('button',{name:'已完成 1',exact:true})).toBeVisible();
   await undo(page);await expect(c).toBeVisible();
   expect((await rows(page)).map(r=>[r.id,r.completed])).toEqual([[3,false]]);

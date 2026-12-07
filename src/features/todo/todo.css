@@ -76,6 +76,7 @@
 .todo-week {
   gap: 0;
   padding: 2px 0 0;
+  margin-inline: -8px;
 }
 .todo-week button, .calendar-day {
   display: grid;
@@ -378,8 +379,9 @@
 /* ==========================================================================
    Lightweight Warm-Paper Journal Note Composer (TodoForm)
    ========================================================================== */
-.todo-note-sheet {
-  padding: 16px 16px max(14px, var(--safe-bottom));
+.modal.todo-note-sheet {
+  padding: 16px 16px 0;
+  scroll-padding-bottom: 64px;
 }
 .todo-note-form {
   display: flex;
@@ -394,7 +396,7 @@
   max-height: 150px;
   background: transparent;
   color: #4b311d;
-  font-size: 15.5px;
+  font-size: 16px;
   line-height: 1.55;
   resize: none;
   box-shadow: none;
@@ -443,18 +445,24 @@
   color: #b87a24;
 }
 .todo-note-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   margin-top: 4px;
-  padding-top: 6px;
+  padding: 6px 0 max(12px, var(--safe-bottom));
+  background: #fbf4e4;
 }
 .todo-note-cancel {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
-  min-height: 34px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0 8px;
   border: 0;
   border-radius: 999px;

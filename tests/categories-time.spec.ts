@@ -115,11 +115,11 @@ for(const [width,height] of [[360,740],[393,852],[430,932]])test(`周条、待�
   );
   expect.soft(Math.min(...targets)).toBeGreaterThanOrEqual(44);
   const tasks = ['准备设计稿', ...Array.from({length:10}, (_, i) => `第 ${i + 2} 件小事`), '最后一件小事'];
-  for (const [index,text] of tasks.entries()) await add(page,text,{category:['工作','生活','学习'][index%3],time:index%2===0?'10:00':undefined,favorite:index===0});
+  for (const [index,text] of tasks.entries()) await add(page,text,{category:['工作','生活','学习'][index%3],time:index%2===0?'09:00':undefined,favorite:index===0});
   const first = card(page,'准备设计稿');
   const firstBox = (await first.boundingBox())!;
   expect(firstBox.height).toBeGreaterThanOrEqual(44);
-  await expect(first).toContainText(/10:00.*工作/);
+  await expect(first).toContainText(/09:00.*工作/);
   await expect(first.getByRole('img',{name:'已收藏'})).toBeVisible();
   const addButton = page.getByRole('button', { name:'新增待办', exact:true });
   const addBefore = (await addButton.boundingBox())!;

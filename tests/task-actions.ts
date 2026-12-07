@@ -42,19 +42,26 @@ export async function selectTodoTime(page: Page, time: string) {
   const dialog = page.getByRole('dialog');
   const chip = dialog.getByRole('button', { name: '选择时间' });
   await chip.click();
-  const [hour, minute] = time.split(':');
-  for (const [column, value] of [['时', hour], ['分', minute]]) {
-    const option = dialog.getByRole('listbox', { name: column, exact: true })
-      .getByRole('option', { name: value, exact: true });
-    // Center the option without Playwright scrolling the rest of the sheet.
-    await option.evaluate(element => {
-      const wheel = element.parentElement!;
-      const first = wheel.firstElementChild as HTMLElement;
-      wheel.scrollTo({ top: (element as HTMLElement).offsetTop - first.offsetTop, behavior: 'instant' });
-    });
-    await option.click();
-    await expect(option).toHaveAttribute('aria-selected', 'true');
+  const preset = dialog.getByRole('button', { name: new RegExp(`^(上午|下午|晚上) ${time}$`) });
+  if (await preset.count()) {
+    await preset.click();
+  } else {
+    const [hour, minute] = time.split(':');
+    for (const [column, value] of [['时', hour], ['分', minute]]) {
+      const option = dialog.getByRole('listbox', { name: column, exact: true })
+        .getByRole('option', { name: value, exact: true });
+      if (await option.getAttribute('aria-selected') === 'true') continue;
+      // Move only this wheel before tapping its visible option.
+      await option.evaluate(element => {
+        const wheel = element.parentElement!;
+        const first = wheel.firstElementChild as HTMLElement;
+        wheel.scrollTo({ top: (element as HTMLElement).offsetTop - first.offsetTop, behavior: 'instant' });
+      });
+      await option.click();
+      await expect(option).toHaveAttribute('aria-selected', 'true');
+    }
   }
   await expect(chip).toHaveText(time);
   await chip.click();
+  await expect(chip).toHaveText(time);
 }

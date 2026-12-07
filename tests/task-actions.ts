@@ -46,8 +46,10 @@ export async function selectTodoTime(page: Page, time: string) {
   for (const [column, value] of [['时', hour], ['分', minute]]) {
     const option = dialog.getByRole('listbox', { name: column, exact: true })
       .getByRole('option', { name: value, exact: true });
-    await option.click();
+    // Center the option as a wheel scroll would, before tapping the visible choice.
+    await option.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
     await expect(option).toHaveAttribute('aria-selected', 'true');
+    await option.click();
   }
   await expect(chip).toHaveText(time);
   await chip.click();

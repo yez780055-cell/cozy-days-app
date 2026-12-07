@@ -1,9 +1,10 @@
+import { openAnniversary } from './anniversary-actions';
 import { test, expect, type Page, type Locator } from '@playwright/test';
-import { openTodos, taskAction } from './task-actions';
+import { openTodos, showCompletedTodos, taskAction } from './task-actions';
 
 async function add(page: Page,text:string) {
   await page.getByRole('button',{name:'新增待办',exact:true}).click();
-  await page.getByRole('textbox',{name:'想做些什么？'}).fill(text);
+  await page.getByRole('textbox',{name:'待办内容'}).fill(text);
   await page.getByRole('button',{name:'保存',exact:true}).click();
   await expect(page.getByRole('dialog')).not.toBeVisible();
 }
@@ -67,7 +68,7 @@ for(const [width,height] of [[360,740],[393,852],[430,932]]) {
     expect((await rows(page))[0].completed).toBe(true);
     await undo(page);await expect(first).toBeVisible();expect((await rows(page))[0].completed).toBe(false);
     await drag(page,first,w*.62);
-    await page.getByRole('button',{name:'已完成 1',exact:true}).click();
+    await showCompletedTodos(page, 1);
     await expect(first).toHaveClass(/task-card--done/);
     await drag(page,first,w*.62);
     await expect(page.getByRole('button',{name:'已完成 1',exact:true})).toHaveCount(0);
@@ -100,7 +101,7 @@ test('退场时数据仍在，300ms 收缩与下方补位完成后才移除',asy
 test('完整快照撤销保留 ID/分类/日期/时间/收藏/贴纸与原始排序',async({page})=>{
   await page.goto('/'); await openTodos(page);await add(page,'中间要保留所有字段');await add(page,'后面的小事');
   await page.getByRole('button',{name:'编辑：中间要保留所有字段',exact:true}).click();
-  await page.getByRole('button',{name:'收藏这件小事',exact:true}).click();
+  await page.getByRole('button',{name:'收藏',exact:true}).click();
   await page.getByRole('button',{name:'保存',exact:true}).click();await expect(page.getByRole('dialog')).not.toBeVisible();
   await expect(card(page,'中间要保留所有字段').locator('.task-favorite')).toHaveCount(1);
   await expect(card(page,'后面的小事').locator('.task-favorite')).toHaveCount(0);
@@ -118,11 +119,11 @@ test('完整快照撤销保留 ID/分类/日期/时间/收藏/贴纸与原始排
   expect(await page.locator('.task-list .task-content > strong').allTextContents()).toEqual(['中间要保留所有字段','后面的小事']);
   await taskAction(page,'中间要保留所有字段','complete');
   await expect(page.getByRole('button',{name:'已完成 1',exact:true})).toBeVisible();
-  await page.reload(); await openTodos(page);await page.getByRole('button',{name:'已完成 1',exact:true}).click();
+  await page.reload(); await openTodos(page);await showCompletedTodos(page, 1);
   await expect(card(page,'中间要保留所有字段').locator('.task-favorite')).toHaveCount(1);
   expect((await rows(page))[0]).toMatchObject({...original[0],completed:true});
   await page.getByRole('button',{name:'编辑：中间要保留所有字段',exact:true}).click();
-  await page.getByRole('button',{name:'已收藏这件小事',exact:true}).click();await page.getByRole('button',{name:'保存',exact:true}).click();
+  await page.getByRole('button',{name:'已收藏',exact:true}).click();await page.getByRole('button',{name:'保存',exact:true}).click();
   await expect(page.getByRole('dialog')).not.toBeVisible();await page.reload(); await openTodos(page);
   expect((await rows(page))[0].favorite).toBe(false);
 });
@@ -145,7 +146,7 @@ test('快速连续操作支持独立撤销，同一任务删除后撤销不重�
   expect((await rows(page)).map(r=>[r.id,r.completed])).toEqual([[3,false]]);
 });
 
-test('10秒读条、超时消失及导航卸载清理',async({page})=>{
+test('10秒读条、跨模块可撤销及超时消失',async({page})=>{
   await page.clock.install();await page.goto('/'); await openTodos(page);await add(page,'计时任务');
   await taskAction(page,'计时任务','delete');await expect(card(page,'计时任务')).toHaveCount(0);
   await expect(page.locator('.undo-progress i')).toHaveCSS('animation-duration','10s');
@@ -153,8 +154,9 @@ test('10秒读条、超时消失及导航卸载清理',async({page})=>{
   await page.clock.fastForward(1600);await expect(page.locator('.undo-toast')).toHaveCount(0);
   await add(page,'导航前的小事');await taskAction(page,'导航前的小事','complete');
   await expect(page.locator('.undo-toast')).toHaveCount(1);
-  await page.getByRole('button',{name:'纪念日',exact:true}).click();await page.clock.fastForward(6000);
-  await page.getByRole('button',{name:'待办',exact:true}).click();await expect(page.locator('.undo-toast')).toHaveCount(0);
+  await openAnniversary(page);await page.clock.fastForward(6000);
+  await openTodos(page);await expect(page.getByRole('button',{name:'撤销',exact:true})).toBeEnabled();
+  await page.clock.fastForward(4000);await expect(page.locator('.undo-toast')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'已完成 1',exact:true})).toBeVisible();
 });
 

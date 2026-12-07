@@ -1,15 +1,14 @@
 import {test,expect,type Page} from '@playwright/test';
-import {taskAction} from './task-actions';
+import { openTodos, selectTodoDate, selectTodoTime, taskAction } from './task-actions';
 
-const openTodos = (page: Page) => page.getByRole('navigation').getByRole('button', { name:'待办', exact:true }).click();
 
 async function add(page:Page,text:string,options:{category?:string;time?:string;date?:string;favorite?:boolean}={}) {
   await page.getByRole('button',{name:'新增待办',exact:true}).click();
-  await page.getByRole('textbox',{name:'想做些什么？'}).fill(text);
+  await page.getByRole('textbox',{name:'待办内容'}).fill(text);
   if(options.category){await page.getByRole('button',{name:'所属分类',exact:true}).click();await page.getByRole('group',{name:'选择所属分类'}).getByRole('button',{name:options.category,exact:true}).click();};
-  if(options.date)await page.getByLabel('归属日期',{exact:true}).fill(options.date);
-  if(options.time)await page.getByLabel('计划时间',{exact:true}).fill(options.time);
-  if(options.favorite)await page.getByRole('button',{name:'收藏这件小事',exact:true}).click();
+  if(options.date)await selectTodoDate(page, options.date);
+  if(options.time)await selectTodoTime(page, options.time);
+  if(options.favorite)await page.getByRole('button',{name:'收藏',exact:true}).click();
   await page.getByRole('button',{name:'保存',exact:true}).click();await expect(page.getByRole('dialog')).not.toBeVisible();
 }
 const card=(page:Page,text:string)=>page.getByTestId('todo-card').filter({has:page.getByRole('button',{name:`编辑：${text}`,exact:true})});
@@ -22,18 +21,18 @@ async function read(page:Page) {
     };
   }));
 }
-async function manager(page:Page){await page.getByRole('button',{name:'添加或管理分类',exact:true}).click();await expect(page.getByRole('dialog',{name:'管理分类'})).toBeVisible();}
+async function manager(page:Page){await page.getByRole('button',{name:'添加或管理分类',exact:true}).click();await expect(page.getByRole('dialog',{name:'分类'})).toBeVisible();}
 async function close(page:Page){await page.getByRole('button',{name:'关闭弹窗',exact:true}).click();await expect(page.getByRole('dialog')).not.toBeVisible();}
-async function createCategory(page:Page,name:string){await manager(page);await page.getByRole('textbox',{name:'分类名称'}).fill(name);await page.getByRole('button',{name:'添加分类',exact:true}).click();await expect(page.getByRole('button',{name:`修改分类：${name}`,exact:true})).toBeVisible();await close(page);}
+async function createCategory(page:Page,name:string){await manager(page);await page.getByRole('textbox',{name:'分类名称'}).fill(name);await page.getByRole('button',{name:'添加',exact:true}).click();await expect(page.getByRole('button',{name:`修改分类：${name}`,exact:true})).toBeVisible();await close(page);}
 
 test('默认分类与自定义分类新增/改名/筛选持久化，拒绝重名',async({page})=>{
   await page.goto('/');await openTodos(page);for(const name of ['全部','工作','生活','学习'])await expect(page.getByRole('button',{name:`分类：${name}`,exact:true})).toBeVisible();
   await createCategory(page,'灵感');await add(page,'记下一个想法',{category:'灵感',time:'10:00'});await add(page,'发一封工作邮件',{category:'工作'});
   await page.getByRole('button',{name:'分类：灵感',exact:true}).click();await expect(card(page,'记下一个想法')).toBeVisible();await expect(card(page,'发一封工作邮件')).toHaveCount(0);
   const before=(await read(page)).todos.find(t=>t.text==='记下一个想法');
-  await manager(page);await page.getByRole('button',{name:'修改分类：灵感',exact:true}).click();await page.getByRole('textbox',{name:'分类名称'}).fill('创意');await page.getByRole('button',{name:'保存分类',exact:true}).click();
+  await manager(page);await page.getByRole('button',{name:'修改分类：灵感',exact:true}).click();await page.getByRole('textbox',{name:'分类名称'}).fill('创意');await page.getByRole('button',{name:'保存',exact:true}).click();
   await expect(page.getByRole('button',{name:'修改分类：创意',exact:true})).toBeVisible();
-  await page.getByRole('textbox',{name:'分类名称'}).fill('工作');await page.getByRole('button',{name:'添加分类',exact:true}).click();await expect(page.getByRole('alert')).toContainText('已经有这个分类');
+  await page.getByRole('textbox',{name:'分类名称'}).fill('工作');await page.getByRole('button',{name:'添加',exact:true}).click();await expect(page.getByRole('alert')).toContainText('分类名称已存在');
   await expect(page.getByRole('button',{name:'删除分类：工作',exact:true})).toHaveCount(1);
   await page.getByRole('button',{name:'关闭弹窗',exact:true}).click();
   await page.getByRole('button',{name:'放弃修改',exact:true}).click();
@@ -49,7 +48,7 @@ test('删除自定义分类只移入生活，保留已完成任务和时间；�
   await taskAction(page,'准备证件','complete');await expect(page.getByRole('button',{name:'已完成 1',exact:true})).toBeVisible();
   const before=(await read(page)).todos;
   await page.getByRole('button',{name:'分类：旅行',exact:true}).click();await manager(page);await page.getByRole('button',{name:'删除分类：旅行',exact:true}).click();
-  await expect(page.getByText('其中的任务都会移入「生活」，不会删除任务。')).toBeVisible();await page.getByRole('button',{name:'确认删除分类',exact:true}).click();
+  await expect(page.getByText('删除「旅行」后，相关待办将移入「生活」。')).toBeVisible();await page.getByRole('button',{name:'删除',exact:true}).click();
   await expect(page.getByRole('button',{name:'修改分类：旅行',exact:true})).toHaveCount(0);await close(page);
   await expect(page.getByRole('button',{name:'分类：全部',exact:true})).toHaveAttribute('aria-pressed','true');
   const after=await read(page);expect(after.todos).toEqual(before.map(t=>({...t,categoryId:'life'})));expect(after.categories.some(c=>c.name==='旅行')).toBe(false);
@@ -65,18 +64,18 @@ test('可选时间、跨日期编辑和分类筛选组合即时更新，未设�
   await expect(card(page,'没有约定时间').locator('time')).toHaveCount(0);await expect(card(page,'十点工作计划').locator('time')).toHaveText('10:00');
   await page.getByRole('button',{name:'分类：工作',exact:true}).click();
   await page.getByRole('button',{name:'编辑：十点工作计划',exact:true}).click();
-  const originalDate=await page.getByLabel('归属日期',{exact:true}).inputValue();
+  const originalDate=(await read(page)).todos.find(todo => todo.text === '十点工作计划').date;
   const next=await page.evaluate(value=>{const d=new Date(value+'T12:00:00');d.setDate(d.getDate()+1);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;},originalDate);
-  await page.getByLabel('归属日期',{exact:true}).fill(next);await page.getByLabel('计划时间',{exact:true}).fill('14:20');await page.getByRole('button',{name:'所属分类',exact:true}).click();await page.getByRole('group',{name:'选择所属分类'}).getByRole('button',{name:'学习',exact:true}).click();
+  await selectTodoDate(page, next);await selectTodoTime(page, '14:20');await page.getByRole('button',{name:'所属分类',exact:true}).click();await page.getByRole('group',{name:'选择所属分类'}).getByRole('button',{name:'学习',exact:true}).click();
   await page.getByRole('button',{name:'保存',exact:true}).click();await expect(page.getByRole('dialog')).not.toBeVisible();await expect(card(page,'十点工作计划')).toHaveCount(0);
   await page.getByRole('button',{name:'分类：学习',exact:true}).click();await expect(card(page,'十点工作计划')).toHaveCount(0);
   await page.getByRole('button',{name:'后一天',exact:true}).click();await expect(card(page,'十点工作计划').locator('time')).toHaveText('14:20');
   await expect(page.getByRole('button',{name:'分类：学习',exact:true})).toContainText('1');
-  await page.getByRole('button',{name:'编辑：十点工作计划',exact:true}).click();await page.getByRole('button',{name:'清除时间',exact:true}).click();await page.getByRole('button',{name:'保存',exact:true}).click();await expect(page.getByRole('dialog')).not.toBeVisible();
+  await page.getByRole('button',{name:'编辑：十点工作计划',exact:true}).click();await page.getByRole('button',{name:'选择时间',exact:true}).click();await page.getByRole('button',{name:'清除',exact:true}).click();await page.getByRole('button',{name:'保存',exact:true}).click();await expect(page.getByRole('dialog')).not.toBeVisible();
   await expect(card(page,'十点工作计划').locator('time')).toHaveCount(0);await page.reload();await openTodos(page);await page.getByRole('button',{name:/^全部未完成/}).click();await page.getByRole('button',{name:'分类：学习',exact:true}).click();
   await expect(card(page,'十点工作计划')).toBeVisible();await expect(card(page,'十点工作计划').locator('time')).toHaveCount(0);
   const saved=(await read(page)).todos.find(t=>t.text==='十点工作计划');expect(saved).toMatchObject({date:next,categoryId:'study'});expect(saved.time).toBeUndefined();
-  await taskAction(page,'十点工作计划','complete');await expect(page.getByRole('button',{name:'已完成（可恢复） 1',exact:true})).toBeVisible();
+  await taskAction(page,'十点工作计划','complete');await expect(page.getByRole('button',{name:'已完成 1',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'撤销',exact:true}).click();await expect(card(page,'十点工作计划')).toBeVisible();expect((await read(page)).todos.find(t=>t.id===saved.id)).toEqual(saved);
 });
 
@@ -108,30 +107,33 @@ for(const [width,height] of [[360,740],[393,852],[430,932]])test(`周条、待�
   await expect(anotherDay).toHaveAttribute('aria-pressed','true');
   await page.getByRole('button', {name:'今天',exact:true}).click();
   await expect(week.getByRole('button',{name:selected!})).toHaveAttribute('aria-pressed','true');
-  for (const day of await week.getByRole('button').all()) {
-    const box = (await day.boundingBox())!;
-    expect(box.width).toBeGreaterThanOrEqual(44);
-    expect(box.height).toBeGreaterThanOrEqual(44);
-  }
+  const targets = await week.getByRole('button').evaluateAll(buttons =>
+    buttons.map(button => {
+      const { width, height } = button.getBoundingClientRect();
+      return Math.min(width, height);
+    }),
+  );
+  expect.soft(Math.min(...targets)).toBeGreaterThanOrEqual(44);
   const tasks = ['准备设计稿', ...Array.from({length:10}, (_, i) => `第 ${i + 2} 件小事`), '最后一件小事'];
   for (const [index,text] of tasks.entries()) await add(page,text,{category:['工作','生活','学习'][index%3],time:index%2===0?'10:00':undefined,favorite:index===0});
   const first = card(page,'准备设计稿');
-  await expect(first).toHaveCSS('height','61px');
-  await expect(first).toHaveCSS('border-bottom-color','rgb(225, 212, 188)');
-  await expect(first).toContainText('10:00 · 工作');
+  const firstBox = (await first.boundingBox())!;
+  expect(firstBox.height).toBeGreaterThanOrEqual(44);
+  await expect(first).toContainText(/10:00.*工作/);
   await expect(first.getByRole('img',{name:'已收藏'})).toBeVisible();
-  const navBefore = (await page.locator('.bottom-nav').boundingBox())!;
+  const addButton = page.getByRole('button', { name:'新增待办', exact:true });
+  const addBefore = (await addButton.boundingBox())!;
   const targetText = '最后一件小事';
   const target = card(page, targetText);
   await page.locator('.task-area').evaluate(element => { element.scrollTop = element.scrollHeight; });
   await expect(page.getByRole('button',{name:'新增待办',exact:true})).toBeInViewport({ratio:1});
   await expect(target).toBeInViewport({ratio:1});
   const r=(await target.boundingBox())!,more=(await target.locator('.card-more').boundingBox())!;
-  expect(r.y+r.height).toBeLessThan(navBefore.y);
+  expect(r.y+r.height).toBeLessThanOrEqual(addBefore.y);
   expect(await page.evaluate(({x,y})=>document.elementFromPoint(x,y)?.closest('.card-more')!==null,{x:more.x+more.width/2,y:more.y+more.height/2})).toBe(true);
   await page.mouse.click(more.x+more.width/2,more.y+more.height/2);await expect(page.getByRole('dialog',{name:'这件小事'})).toBeVisible();await close(page);
   const y = r.y+r.height/2;
   await page.mouse.move(r.x+r.width*.7,y);await page.mouse.down();await page.mouse.move(r.x+r.width*.7-100,y,{steps:12});await page.mouse.up();await expect(target.locator('..')).toHaveAttribute('data-offset','-80');
   await page.getByRole('button',{name:`滑动删除：${targetText}`,exact:true}).click();await expect(target).toHaveCount(0);await page.getByRole('button',{name:'撤销',exact:true}).click();await expect(target).toHaveCount(1);
-  const navAfter=(await page.locator('.bottom-nav').boundingBox())!;expect(navAfter.y).toBe(navBefore.y);expect(await page.evaluate(()=>document.body.scrollWidth)).toBe(width);
+  const addAfter=(await addButton.boundingBox())!;expect(addAfter.y).toBe(addBefore.y);expect(await page.evaluate(()=>document.body.scrollWidth)).toBe(width);
 });

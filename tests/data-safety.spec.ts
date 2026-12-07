@@ -1,3 +1,6 @@
+import { islandHome } from './island-actions';
+import { openPeriodPlant } from './period-actions';
+import { openTodos } from './task-actions';
 import { expect, test, type Download, type Page } from '@playwright/test';
 import { makeBackup, type Backup, type BackupRecords } from '../src/data/backupModel';
 
@@ -62,7 +65,7 @@ async function downloaded(page: Page, name: string): Promise<string> {
 async function continueAfterRestore(page: Page) {
   await page.getByRole('button', { name: '返回继续使用', exact: true }).click();
   await page.getByRole('button', { name: '返回上一页', exact: true }).click();
-  await expect(page.getByRole('navigation').getByRole('button', { name: '首页', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(islandHome(page)).toBeVisible();
 }
 
 test('a long backup filename wraps and cancel leaves stored records intact', async ({page}) => {
@@ -208,12 +211,14 @@ test('rolls both databases back on a late failure and recovers a persisted inter
 test('deletes the final 生活 category and preserves its tasks in a fresh fallback', async ({ page }) => {
   const values = fixture('生活', '01');
   await seed(page, values);
-  await page.getByRole('navigation').getByRole('button', { name: '待办', exact: true }).click();
+  await openTodos(page);
   await expect(page.getByRole('button', { name: '分类：生活' })).toBeVisible();
   await page.getByRole('button', { name: '添加或管理分类' }).click();
   await page.getByRole('button', { name: '删除分类：生活' }).click();
-  await page.getByRole('button', { name: '确认删除分类' }).click();
-  await expect(page.getByText('删除「生活」分类？')).toHaveCount(0);
+  const confirm = page.getByRole('dialog', { name: '删除分类' });
+  await expect(confirm).toContainText('删除后将自动新建「生活」分类承接已有待办');
+  await confirm.getByRole('button', { name: '删除', exact: true }).click();
+  await expect(confirm).toHaveCount(0);
   const { records } = await snapshot(page);
   expect(records.categories).toMatchObject([{ id: 'life-fallback', name: '生活' }]);
   expect(records.todos).toMatchObject([{ id: 1, text: '生活待办', categoryId: 'life-fallback' }]);
@@ -225,12 +230,12 @@ test('starts and saves an actual period when crypto.randomUUID is unavailable', 
     Object.defineProperty(Navigator.prototype, 'locks', { value: undefined });
   });
   await page.goto('/');
-  await expect(page.getByRole('navigation').getByRole('button', { name: '首页', exact: true })).toHaveAttribute('aria-current', 'page');
-  await page.getByRole('navigation').getByRole('button', { name: '生理期', exact: true }).click();
-  const firstPeriod = page.getByRole('switch', { name: '经期中' });
+  await expect(islandHome(page)).toBeVisible();
+  await openPeriodPlant(page);
+  const firstPeriod = page.getByRole('button', { name: '经期来了', exact: true });
   await expect(firstPeriod).toBeVisible();
   expect(await page.evaluate(() => Object.keys(localStorage).some(key => key.startsWith('cozy-days-period-recovery-v1')))).toBe(false);
   await firstPeriod.click();
-  await expect(firstPeriod).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('button', { name: '经期结束了', exact: true })).toBeVisible();
   await expect.poll(async () => (await snapshot(page)).records.period?.periods).toHaveLength(1);
 });

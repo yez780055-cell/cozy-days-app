@@ -1,11 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
-import { openTodos, taskAction } from './task-actions';
+import { openTodos, showCompletedTodos, taskAction } from './task-actions';
 
 const conflict = '这条待办已发生变化或被删除';
 async function add(page: Page, text: string, category?: string) {
   await page.getByRole('button', { name: '新增待办', exact: true }).click();
   const form = page.getByRole('dialog', { name: '新建待办', exact: true });
-  await form.getByRole('textbox', { name: '想做些什么？' }).fill(text);
+  await form.getByRole('textbox', { name: '待办内容' }).fill(text);
   if (category) {
     await form.getByRole('button', { name: '所属分类', exact: true }).click();
     await form.getByRole('group', { name: '选择所属分类' }).getByRole('button', { name: category, exact: true }).click();
@@ -16,7 +16,7 @@ async function add(page: Page, text: string, category?: string) {
 
 async function categoryManager(page: Page) {
   await page.getByRole('button', { name: '添加或管理分类', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: '管理分类', exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: '分类', exact: true })).toBeVisible();
 }
 async function closeManager(page: Page) {
   await page.getByRole('button', { name: '关闭弹窗', exact: true }).click();
@@ -25,14 +25,14 @@ async function closeManager(page: Page) {
 async function createCategory(page: Page, name: string) {
   await categoryManager(page);
   await page.getByRole('textbox', { name: '分类名称' }).fill(name);
-  await page.getByRole('button', { name: '添加分类', exact: true }).click();
+  await page.getByRole('button', { name: '添加', exact: true }).click();
   await expect(page.getByRole('button', { name: `修改分类：${name}`, exact: true })).toBeVisible();
   await closeManager(page);
 }
 async function deleteCategory(page: Page, name: string) {
   await categoryManager(page);
   await page.getByRole('button', { name: `删除分类：${name}`, exact: true }).click();
-  await page.getByRole('button', { name: '确认删除分类', exact: true }).click();
+  await page.getByRole('button', { name: '删除', exact: true }).click();
   await expect(page.getByRole('button', { name: `修改分类：${name}`, exact: true })).toHaveCount(0);
   await closeManager(page);
 }
@@ -75,7 +75,7 @@ test('restoring a deleted task uses its normalized category for the next undo', 
   await createCategory(page, '临时分类');
   await add(page, '连续撤销的任务', '临时分类');
   await completeCommitted(page, '连续撤销的任务');
-  await page.getByRole('button', { name: '已完成 1', exact: true }).click();
+  await showCompletedTodos(page, 1);
   await taskAction(page, '连续撤销的任务', 'delete');
   await expect.poll(() => storedTodos(page)).toEqual([]);
   await expect(page.locator('.undo-toast').filter({ hasText: '已删除待办' })).toBeVisible();
@@ -105,8 +105,8 @@ test('failed category migration keeps the previous undo baseline and rolls back 
   });
   await categoryManager(page);
   await page.getByRole('button', { name: '删除分类：保留分类', exact: true }).click();
-  await page.getByRole('button', { name: '确认删除分类', exact: true }).click();
-  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('分类暂时无法删除');
+  await page.getByRole('button', { name: '删除', exact: true }).click();
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('删除失败，请重试');
   expect(await storedTodos(page)).toEqual(before);
   await page.getByRole('button', { name: '取消', exact: true }).click();
   await expect(page.getByRole('button', { name: '修改分类：保留分类', exact: true })).toBeVisible();
@@ -167,18 +167,18 @@ test('an old editor preserves its draft and another tab’s saved content', asyn
   await add(page, '打开时的内容');
   await page.getByRole('button', { name: '编辑：打开时的内容', exact: true }).click();
   const oldForm = page.getByRole('dialog', { name: '编辑待办', exact: true });
-  await oldForm.getByRole('textbox', { name: '想做些什么？' }).fill('尚未保存的旧草稿');
+  await oldForm.getByRole('textbox', { name: '待办内容' }).fill('尚未保存的旧草稿');
   const other = await context.newPage();
   await other.goto('/');
   await openTodos(other);
   await other.getByRole('button', { name: '编辑：打开时的内容', exact: true }).click();
   const newForm = other.getByRole('dialog', { name: '编辑待办', exact: true });
-  await newForm.getByRole('textbox', { name: '想做些什么？' }).fill('另一标签已保存');
+  await newForm.getByRole('textbox', { name: '待办内容' }).fill('另一标签已保存');
   await newForm.getByRole('button', { name: '保存', exact: true }).click();
   await expect(newForm).toHaveCount(0);
   await oldForm.getByRole('button', { name: '保存', exact: true }).click();
   await expect(oldForm).toContainText(conflict);
-  await expect(oldForm.getByRole('textbox', { name: '想做些什么？' })).toHaveValue('尚未保存的旧草稿');
+  await expect(oldForm.getByRole('textbox', { name: '待办内容' })).toHaveValue('尚未保存的旧草稿');
   await other.reload();
   await openTodos(other);
   await expect(other.getByRole('button', { name: '编辑：另一标签已保存', exact: true })).toBeVisible();
@@ -220,7 +220,7 @@ test('an editor opened before cloud pull keeps its input and does not queue a fa
   await openTodos(page);
   await page.getByRole('button', { name: '编辑：云端初始内容', exact: true }).click();
   const form = page.getByRole('dialog', { name: '编辑待办', exact: true });
-  await form.getByRole('textbox', { name: '想做些什么？' }).fill('旧表单的未保存草稿');
+  await form.getByRole('textbox', { name: '待办内容' }).fill('旧表单的未保存草稿');
   const before = await page.evaluate(async () => {
     const localPath = '/src/data/localDatabase.ts', storePath = '/src/data/cloudStore.ts';
     const { database } = await import(localPath);
@@ -231,7 +231,7 @@ test('an editor opened before cloud pull keeps its input and does not queue a fa
   });
   await form.getByRole('button', { name: '保存', exact: true }).click();
   await expect(form).toContainText(conflict);
-  await expect(form.getByRole('textbox', { name: '想做些什么？' })).toHaveValue('旧表单的未保存草稿');
+  await expect(form.getByRole('textbox', { name: '待办内容' })).toHaveValue('旧表单的未保存草稿');
   const after = await page.evaluate(async () => {
     const localPath = '/src/data/localDatabase.ts';
     const { database } = await import(localPath);

@@ -49,6 +49,7 @@ test('删除自定义分类只移入生活，保留已完成任务和时间；�
   const before=(await read(page)).todos;
   await page.getByRole('button',{name:'分类：旅行',exact:true}).click();await manager(page);await page.getByRole('button',{name:'删除分类：旅行',exact:true}).click();
   await expect(page.getByText('删除「旅行」后，相关待办将移入「生活」。')).toBeVisible();await page.getByRole('button',{name:'删除',exact:true}).click();
+  await expect(page.getByRole('dialog',{name:'分类'})).toBeVisible();
   await expect(page.getByRole('button',{name:'修改分类：旅行',exact:true})).toHaveCount(0);await close(page);
   await expect(page.getByRole('button',{name:'分类：全部',exact:true})).toHaveAttribute('aria-pressed','true');
   const after=await read(page);expect(after.todos).toEqual(before.map(t=>({...t,categoryId:'life'})));expect(after.categories.some(c=>c.name==='旅行')).toBe(false);

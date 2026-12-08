@@ -49,6 +49,26 @@ test('紧凑卡片、滚轮闰月、编辑持久化和截图', async ({ page }) 
   await openAnniversary(page);
   const together = anniversaryCard(page, '在一起');
   await expect(anniversaryGallery(page).getByTestId('anniversary-card')).toHaveCount(3);
+  await page.setViewportSize({ width: 360, height: 740 });
+  const birthday = anniversaryCard(page, '她的生日');
+  await anniversaryGallery(page).getByRole('tab', { name: /^第 \d+ 张：她的生日$/ }).click();
+  const solarEl = birthday.locator('.ann-polaroid-sub time');
+  const lunarEl = birthday.locator('.ann-polaroid-lunar');
+  await expect(solarEl).toBeVisible();
+  await expect(lunarEl).toContainText('农历闰二月初一');
+  const captionBounds = await birthday.locator('.ann-polaroid-caption').evaluate(cap => {
+    const c = cap.getBoundingClientRect();
+    const s = cap.querySelector('time')!.getBoundingClientRect();
+    const l = cap.querySelector('.ann-polaroid-lunar')!;
+    const lr = l.getBoundingClientRect();
+    return {
+      solarInside: s.left >= c.left - 1 && s.right <= c.right + 1,
+      lunarInside: lr.left >= c.left - 1 && lr.right <= c.right + 1,
+      lunarNoClip: l.scrollWidth <= l.clientWidth + 1,
+    };
+  });
+  expect(captionBounds).toEqual({ solarInside: true, lunarInside: true, lunarNoClip: true });
+  await page.setViewportSize({ width: 393, height: 852 });
   await expect(together.locator('.ann-polaroid-days')).toHaveText('517天');
   const togetherTab = anniversaryGallery(page).getByRole('tab', { name: /^第 \d+ 张：在一起$/ });
   await togetherTab.click();

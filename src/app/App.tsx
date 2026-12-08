@@ -57,7 +57,7 @@ export default function App() {
   const ignoreNextPopRef = useRef(false);
   const [returnPage, setReturnPage] = useState<'home' | WorldZone>('home');
   const [quickAdd, setQuickAdd] = useState(false);
-  const [showAllTodos, setShowAllTodos] = useState(false);
+  const [showAllTodos, setShowAllTodos] = useState(true);
   const [device, setDevice] = useState<typeof devices[number]>();
   const todoUndo = useTodoUndo();
   const cloudAccount = useCloudAccount();
@@ -105,7 +105,7 @@ export default function App() {
     if (pageRef.current === 'home') return;
     resetAndroidExit();
     setQuickAdd(false);
-    setShowAllTodos(false);
+    setShowAllTodos(true);
     if (subpageBackRef.current) {
       subpageBackRef.current();
       return;
@@ -217,7 +217,7 @@ export default function App() {
                 onSettings={openSettings}
                 onNavigate={(next, add, all, originRect) => {
                   setQuickAdd(!!add);
-                  setShowAllTodos(!!all);
+                  setShowAllTodos(all ?? true);
                   setZoneOriginRect(originRect ?? null);
                   setSubpageClosing(false);
                   navigateTo(next);

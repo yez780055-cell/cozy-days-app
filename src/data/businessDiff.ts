@@ -40,7 +40,7 @@ function summarizeRecord(kind: SyncConflict['kind'], value: object | null): stri
   }
   const d = asDict(value);
   if (!d) return '记录内容';
-  if (kind === 'todo') return `「${textOf(d.text)}」（${textOf(d.date)} · ${d.completed ? '已完成' : '未完成'}）`;
+  if (kind === 'todo') return `「${textOf(d.text)}」（${d.unscheduled ? '无日期' : textOf(d.date)} · ${d.completed ? '已完成' : '未完成'}）`;
   if (kind === 'category') return `分类「${textOf(d.name)}」`;
   if (kind === 'anniversary') return `「${textOf(d.name)}」（${textOf(d.date)} · ${textOf(d.theme, '生活')}）`;
   if (kind === 'day') return `${textOf(d.date)}（流量：${textOf(d.flow)}，心情：${textOf(d.mood)}）`;
@@ -87,7 +87,7 @@ export function describeConflictDiff(conflict: SyncConflict): ConflictDiffView {
   if (local && cloud) {
     if (conflict.kind === 'todo') {
       pushFieldDiff(lines, '内容', textOf(cloud.text), textOf(local.text));
-      pushFieldDiff(lines, '日期', textOf(cloud.date), textOf(local.date));
+      pushFieldDiff(lines, '日期', cloud.unscheduled ? '无日期' : textOf(cloud.date), local.unscheduled ? '无日期' : textOf(local.date));
       pushFieldDiff(lines, '时间', textOf(cloud.time, '全天'), textOf(local.time, '全天'));
       pushFieldDiff(lines, '状态', cloud.completed ? '已完成' : '未完成', local.completed ? '已完成' : '未完成');
       pushFieldDiff(lines, '收藏', cloud.favorite ? '已收藏' : '未收藏', local.favorite ? '已收藏' : '未收藏');

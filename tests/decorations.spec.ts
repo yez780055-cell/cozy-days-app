@@ -119,7 +119,6 @@ test('v1 旧数据升级及当前版本部分/缺失装饰修复均写回，编�
     };
   }));
   await page.goto('/'); await openTodos(page);
-  await page.getByRole('button',{name:/^全部未完成/}).click();
   await expect(page.getByRole('button',{name:'编辑：复习英语'})).toBeVisible();
   const upgraded=await records(page);
   expect(upgraded[0]).toMatchObject({id:1,text:'复习英语',date:'2026-10-22',completed:false,createdAt:42});
@@ -137,7 +136,6 @@ test('v1 旧数据升级及当前版本部分/缺失装饰修复均写回，编�
     };
   }));
   await page.goto('/'); await openTodos(page);
-  await page.getByRole('button',{name:/^全部未完成/}).click();
   await expect(page.getByRole('button',{name:'编辑：复习英语'})).toBeVisible();
   const repaired=await records(page);
   expect(repaired[0].decoration).toMatchObject({seed:7,theme:'sage',illustrationId:'study',stickerId:expect.any(String)});

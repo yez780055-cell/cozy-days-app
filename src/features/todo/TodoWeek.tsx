@@ -11,7 +11,7 @@ export function TodoWeek({ date, today, followsDate, todos = [], onSelect }: {
     {weekdays.map((label, index) => {
       const day = shiftDate(date, index - offset);
       const valid = isDateKey(day);
-      const dayItems = valid ? todos.filter(item => item.date === day) : [];
+      const dayItems = valid ? todos.filter(item => !item.unscheduled && item.date === day) : [];
       const hasOpen = dayItems.some(item => !item.completed);
       const allDone = dayItems.length > 0 && !hasOpen;
       const dotState = hasOpen ? 'open' : allDone ? 'done' : 'empty';

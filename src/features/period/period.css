@@ -123,11 +123,27 @@
   color: #4f3726;
   letter-spacing: -0.02em;
   opacity: 0.88;
+  white-space: nowrap;
+}
+
+.period-flip-value--compact-num {
+  font-size: 7.4cqw;
+  letter-spacing: -0.04em;
 }
 
 .period-flip-value--text {
-  font: 700 6.2cqw/1 var(--heading-font-family);
-  letter-spacing: 0.02em;
+  font: 700 6.0cqw/1 var(--heading-font-family);
+  letter-spacing: 0.01em;
+}
+
+.period-flip-value--compact {
+  font-size: 5.0cqw;
+  letter-spacing: -0.02em;
+}
+
+.period-flip-value--char {
+  font-size: 6.8cqw;
+  letter-spacing: 0;
 }
 
 /* ==========================================================================
@@ -249,47 +265,217 @@
   transform: rotate(180deg);
 }
 
-.period-quick-group {
+.period-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Clean Daily Record Fields: Horizontal Flow Strip + Collapsible Secondary Menus */
+.period-fields {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding-top: 8px;
+  gap: 2px;
 }
 
-.period-quick-group + .period-quick-group {
-  border-top: 1px solid rgba(122, 86, 56, 0.09);
+.period-flow-field {
+  margin: 0;
+  padding: 2px 0 14px;
+  border: 0;
+  border-bottom: 1px solid var(--p-hairline);
+  min-width: 0;
 }
 
-.period-quick-label {
-  font-size: 12px;
+.period-field-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0;
+  margin-bottom: 10px;
+  font-size: 13px;
   font-weight: 600;
+  color: var(--p-ink);
+}
+
+.period-field-value {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--p-rose-deep);
+}
+
+.period-flow-bar {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.period-flow-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 50px;
+  padding: 7px 2px;
+  border: 1px solid rgba(122, 86, 56, 0.12);
+  border-radius: 12px;
+  background: rgba(122, 86, 56, 0.045);
+  color: #6b5240;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 140ms ease;
+}
+
+.period-flow-option:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.period-flow-option[aria-pressed='true'] {
+  background: var(--p-rose-soft);
+  border-color: rgba(199, 123, 118, 0.48);
+  color: var(--p-rose-deep);
+  font-weight: 600;
+}
+
+.period-flow-dots {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2.5px;
+  height: 10px;
+}
+
+.period-flow-dots i {
+  width: 4.5px;
+  height: 6.5px;
+  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  background: rgba(185, 114, 108, 0.45);
+  transition: background-color 150ms ease;
+}
+
+.period-flow-option[aria-pressed='true'] .period-flow-dots i {
+  background: var(--p-rose-deep);
+}
+
+.period-flow-dots--none {
+  font-size: 12px;
+  line-height: 1;
   color: var(--p-muted);
 }
 
-.period-quick-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+/* Collapsible Secondary Menus (Symptoms & Mood) */
+.period-accordion {
+  border-bottom: 1px solid var(--p-hairline);
 }
 
-.period-quick-pill {
+.period-accordion:last-child {
+  border-bottom: 0;
+}
+
+.period-accordion-trigger {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 2px;
+  border: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--p-ink);
+  cursor: pointer;
+  text-align: left;
+}
+
+.period-accordion-trigger:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.period-accordion-title {
+  flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  min-height: 32px;
-  padding: 4px 10px;
-  border: 1px solid transparent;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--p-ink);
+}
+
+.period-accordion-badge {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 2px 6px;
   border-radius: 999px;
-  background: var(--p-tint);
+  background: var(--p-rose-soft);
+  color: var(--p-rose-deep);
+}
+
+.period-accordion-summary {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  font-size: 12.5px;
+  color: rgba(138, 112, 91, 0.72);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.period-accordion-summary.has-value {
+  color: #6d4d3a;
+  font-weight: 500;
+}
+
+.period-accordion-chevron {
+  flex: none;
+  color: var(--p-muted);
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.period-accordion.is-open .period-accordion-chevron {
+  transform: rotate(180deg);
+}
+
+.period-accordion-body {
+  margin: 0;
+  padding: 2px 0 14px;
+  border: 0;
+  min-width: 0;
+  animation: period-fade-in 160ms ease-out;
+}
+
+.period-tag-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.period-tag-chip {
+  min-height: 34px;
+  padding: 5px 6px;
+  border: 1px solid rgba(122, 86, 56, 0.12);
+  border-radius: 10px;
+  background: rgba(122, 86, 56, 0.045);
   color: #6b5240;
-  font-size: 12px;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   cursor: pointer;
   transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 
-.period-quick-pill[aria-pressed='true'] {
+.period-tag-chip[aria-pressed='true'] {
   background: var(--p-rose-soft);
-  border-color: rgba(199, 123, 118, 0.38);
+  border-color: rgba(199, 123, 118, 0.45);
   color: var(--p-rose-deep);
   font-weight: 600;
 }

@@ -45,9 +45,9 @@ export function useTodos() {
   }, [refresh]);
   return {
     todos, categories, loading, error, saveError, saveStatus,
-    save: (text: string, date: string, id?: number, decoration?: TaskDecoration, favorite?: boolean, categoryId?:string, time?:string, baseline?:Todo) => mutate(() => id === undefined
-      ? todoRepository.add({ text, date, completed: false, createdAt: Date.now(), decoration, favorite: favorite ?? false,categoryId:categoryId??DEFAULT_CATEGORY,time })
-      : todoRepository.update(id, { text, date, decoration, ...(favorite === undefined ? {} : {favorite}), ...(categoryId===undefined?{}:{categoryId}),...(time===undefined?{}:{time:canonicalTime(time)||undefined}) }, baseline)),
+    save: (text: string, date: string, id?: number, decoration?: TaskDecoration, favorite?: boolean, categoryId?:string, time?:string, baseline?:Todo, unscheduled?: boolean) => mutate(() => id === undefined
+      ? todoRepository.add({ text, date, ...(unscheduled ? { unscheduled: true } : {}), completed: false, createdAt: Date.now(), decoration, favorite: favorite ?? false, categoryId: categoryId ?? DEFAULT_CATEGORY, time: unscheduled ? undefined : time })
+      : todoRepository.update(id, { text, date, unscheduled: unscheduled ? true : undefined, decoration, ...(favorite === undefined ? {} : {favorite}), ...(categoryId===undefined?{}:{categoryId}), ...(unscheduled ? { time: undefined } : time===undefined?{}:{time:canonicalTime(time)||undefined}) }, baseline)),
     complete: (id: number, completed: boolean, baseline?:Todo) => mutate(() => todoRepository.update(id, { completed }, baseline)),
     remove: (id: number, baseline?:Todo) => mutate(() => todoRepository.remove(id, baseline)),
     restore: (snapshot: Todo, onRestored?: (row: Todo) => void) => mutate(async () => {

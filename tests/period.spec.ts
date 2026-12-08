@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import {
-  openCalendarDiary, openCycleInfo, openPeriod, openPeriodCalendar,
+  expandPeriodDiarySections, openCalendarDiary, openCycleInfo, openPeriod, openPeriodCalendar,
   openPeriodEditor, openPeriodPlant, openTodayDiary, periodCalendar,
   periodDrawer, recordClosedPeriod, selectCalendarDate,
 } from './period-actions';
@@ -75,13 +75,21 @@ test.describe('period UI flows (2.5D v9)', () => {
   test('diaries persist independently and history takes priority over fallback settings', async ({ page }) => {
     await openPeriodPlant(page);
     await expect(page.getByText('暂无周期记录', { exact: true })).toBeVisible();
+    await expect(page.locator('.period-flip-card--0')).toHaveText('10月');
     await openPeriodCalendar(page);
     await recordClosedPeriod(page, '2026-09-25', '2026-09-29');
     await page.getByRole('button', { name: '关闭抽屉', exact: true }).click();
     await page.getByRole('button', { name: '经期来了', exact: true }).click();
+    await expect(page.locator('.period-flip-card--0')).toHaveText('第');
+    await expect(page.locator('.period-flip-card--1')).toHaveText('1');
+    await expect(page.locator('.period-flip-card--2')).toHaveText('天');
     await openTodayDiary(page);
+    const todaySheet = page.getByRole('dialog', { name: '今日记录' });
+    await expect(todaySheet.getByRole('button', { name: '较多', exact: true })).toBeVisible();
+    await expect(todaySheet.locator('.period-accordion-trigger').first()).toHaveAttribute('aria-expanded', 'false');
+    await expandPeriodDiarySections(todaySheet);
     for (const choice of ['较多', '腹痛', '疲惫', '开心']) {
-      await page.getByRole('button', { name: choice, exact: true }).click();
+      await todaySheet.getByRole('button', { name: choice, exact: true }).click();
     }
     await expect(page.locator('.period-storage')).toHaveCount(0);
     await page.getByRole('button', { name: '关闭今日记录', exact: true }).click();
@@ -93,18 +101,22 @@ test.describe('period UI flows (2.5D v9)', () => {
     await page.reload();
     await openPeriodPlant(page);
     await openTodayDiary(page);
+    await expandPeriodDiarySections(todaySheet);
     for (const choice of ['较多', '腹痛', '疲惫', '开心']) {
-      await expect(page.getByRole('button', { name: choice, exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await expect(todaySheet.getByRole('button', { name: choice, exact: true })).toHaveAttribute('aria-pressed', 'true');
     }
     await page.getByRole('button', { name: '关闭今日记录', exact: true }).click();
     await openPeriodCalendar(page);
     await selectCalendarDate(periodCalendar(page), '2026-10-22');
     await openCalendarDiary(page);
-    await expect(page.getByRole('button', { name: '较多', exact: true })).toHaveAttribute('aria-pressed', 'false');
-    await page.getByRole('button', { name: '平静', exact: true }).click();
+    const drawerDaily = periodDrawer(page).getByRole('region', { name: '每日记录' });
+    await expandPeriodDiarySections(drawerDaily);
+    await expect(drawerDaily.getByRole('button', { name: '较多', exact: true })).toHaveAttribute('aria-pressed', 'false');
+    await drawerDaily.getByRole('button', { name: '平静', exact: true }).click();
     await periodCalendar(page).getByRole('button', { name: '今天', exact: true }).click();
     await openCalendarDiary(page);
-    await expect(page.getByRole('button', { name: '开心', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expandPeriodDiarySections(drawerDaily);
+    await expect(drawerDaily.getByRole('button', { name: '开心', exact: true })).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('history edit checks overlap, deletion preserves diary, and history delete failure retries cleanly', async ({ page }) => {
@@ -115,6 +127,7 @@ test.describe('period UI flows (2.5D v9)', () => {
     await openCalendarDiary(page);
     await expect(page.getByRole('button', { name: '修改这次经期', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '记为经期', exact: true })).toHaveCount(0);
+    await expandPeriodDiarySections(periodDrawer(page));
     await page.getByRole('button', { name: '平静', exact: true }).click();
     await expect(page.locator('.period-storage')).toHaveCount(0);
     await page.getByRole('button', { name: '关闭抽屉', exact: true }).click();
@@ -157,6 +170,7 @@ test.describe('period UI flows (2.5D v9)', () => {
     await openPeriod(page);
     await selectCalendarDate(periodCalendar(page), '2026-10-02');
     await openCalendarDiary(page);
+    await expandPeriodDiarySections(periodDrawer(page));
     await expect(page.getByRole('button', { name: '平静', exact: true })).toHaveAttribute('aria-pressed', 'true');
   });
 
@@ -219,7 +233,9 @@ test.describe('period UI flows (2.5D v9)', () => {
 
     await context.setOffline(true);
     await openTodayDiary(page);
-    const mood = page.getByRole('dialog', { name: '今日记录' }).getByRole('button', { name: '平静', exact: true });
+    const todaySheet = page.getByRole('dialog', { name: '今日记录' });
+    await expandPeriodDiarySections(todaySheet);
+    const mood = todaySheet.getByRole('button', { name: '平静', exact: true });
     await mood.click();
     await expect(mood).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.period-storage')).toHaveCount(0);
@@ -270,7 +286,9 @@ test.describe('period UI flows (2.5D v9)', () => {
       };
     });
     await openTodayDiary(page);
-    await page.getByRole('button', { name: '开心', exact: true }).click();
+    const todaySheet = page.getByRole('dialog', { name: '今日记录' });
+    await expandPeriodDiarySections(todaySheet);
+    await todaySheet.getByRole('button', { name: '开心', exact: true }).click();
     await page.getByRole('button', { name: '关闭今日记录', exact: true }).click();
     await expect(page.getByRole('alert')).toContainText('保存失败');
     await page.getByRole('button', { name: '重试', exact: true }).click();
@@ -278,14 +296,16 @@ test.describe('period UI flows (2.5D v9)', () => {
 
     await context.setOffline(true);
     await openTodayDiary(page);
-    await page.getByRole('button', { name: '腹痛', exact: true }).click();
+    await expandPeriodDiarySections(todaySheet);
+    await todaySheet.getByRole('button', { name: '腹痛', exact: true }).click();
     await expect(page.locator('.period-storage')).toHaveCount(0);
     await context.setOffline(false);
     await page.reload();
     await openPeriodPlant(page);
     await openTodayDiary(page);
+    await expandPeriodDiarySections(todaySheet);
     for (const choice of ['开心', '腹痛']) {
-      await expect(page.getByRole('button', { name: choice, exact: true })).toHaveAttribute('aria-pressed', 'true');
+      await expect(todaySheet.getByRole('button', { name: choice, exact: true })).toHaveAttribute('aria-pressed', 'true');
     }
     await page.getByRole('button', { name: '关闭今日记录', exact: true }).click();
     await openTodos(page);

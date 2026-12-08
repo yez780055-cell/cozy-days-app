@@ -63,6 +63,7 @@ function validRecords(value: unknown, allowCloudIds = false): value is BackupRec
   const categoryIds = new Set(categories.map(row => row.id));
   if (!todos.every(row => object(row) && rowId(row.id, allowCloudIds) && text(row.text) && text(row.date) &&
       isDateKey(row.date) && typeof row.completed === 'boolean' && timestamp(row.createdAt) &&
+      optional(row.unscheduled, value => typeof value === 'boolean') &&
       optional(row.favorite, value => typeof value === 'boolean') &&
       optional(row.categoryId, id => categoryIds.has(id)) &&
       optional(row.time, value => text(value) && (value === '' || !!canonicalTime(value))) &&

@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Pencil, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import { PeriodCalendar } from './PeriodCalendar';
-import { DailyPeriodRecord, flows, moods, symptoms } from './DailyPeriodRecord';
-import { PeriodChoiceIcon } from './PeriodArt';
+import { DailyPeriodRecord, PeriodDailyFields } from './DailyPeriodRecord';
 import { Modal } from '../../components/Modal';
 import { Button } from '../../components/Button';
 import { cycleStats, daysBetween, localToday, shortDate, sortedPeriods, validatePeriod, type DailyEntry, type PeriodEntry } from './model';
@@ -14,7 +13,7 @@ import { PeriodEditor, PeriodSettings } from './PeriodForms';
 import { useAndroidBack } from '../../native/back';
 import './period.css';
 
-const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+const CN_MONTHS = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'] as const;
 
 function formatMonthDayDot(key: string) {
   return `${Number(key.slice(5, 7))}.${key.slice(8, 10)}`;
@@ -115,12 +114,12 @@ export default function PeriodPage() {
   const todayCurrent = data.periods.find(p => !p.end && p.start <= today);
   const todayActivePeriod = todayCurrent ?? todayClosed;
 
-  const { flipCards, statusLabel } = useMemo(() => {
+  const { flipCards, isPeriodDayCard, statusLabel } = useMemo(() => {
     if (todayActivePeriod) {
       const dayNum = Math.max(1, Math.min(99, daysBetween(todayActivePeriod.start, today) + 1));
-      const dStr = String(dayNum).padStart(2, '0');
       return {
-        flipCards: ['D', dStr[0], dStr[1]] as [string, string, string],
+        flipCards: ['第', String(dayNum), '天'] as [string, string, string],
+        isPeriodDayCard: true,
         statusLabel: `经期第 ${dayNum} 天`,
       };
     }
@@ -130,15 +129,17 @@ export default function PeriodPage() {
       const rem = stats.remaining ?? 0;
       const label = rem > 0 ? `预计 ${rem} 天后` : rem === 0 ? '预计今天' : `已推迟 ${Math.abs(rem)} 天`;
       return {
-        flipCards: [SHORT_MONTHS[mIdx], dStr[0], dStr[1]] as [string, string, string],
+        flipCards: [CN_MONTHS[mIdx], dStr[0], dStr[1]] as [string, string, string],
+        isPeriodDayCard: false,
         statusLabel: label,
       };
     }
-    // Fallback when no cycle prediction data: default to today's date (e.g. Dec / 0 / 6)
+    // Fallback when no cycle prediction data: default to today's date (e.g. 12月 / 0 / 8)
     const mIdx = Math.max(0, Math.min(11, Number(today.slice(5, 7)) - 1));
     const dStr = today.slice(8, 10).padStart(2, '0');
     return {
-      flipCards: [SHORT_MONTHS[mIdx], dStr[0], dStr[1]] as [string, string, string],
+      flipCards: [CN_MONTHS[mIdx], dStr[0], dStr[1]] as [string, string, string],
+      isPeriodDayCard: false,
       statusLabel: '暂无周期记录',
     };
   }, [stats.next, stats.remaining, today, todayActivePeriod]);
@@ -269,13 +270,23 @@ export default function PeriodPage() {
       {/* Strict 9:16 locked flip-card layer matching period-plant.webp wooden plaques */}
       <div className={`period-cards-frame${flipSeq > 0 ? ' is-trembling' : ''}`} key={`frame-${flipSeq}`}>
         <div className="period-flip-card period-flip-card--0" aria-label={`翻牌一：${flipCards[0]}`}>
-          <span className="period-flip-value period-flip-value--text">{flipCards[0]}</span>
+          <span
+            className={`period-flip-value period-flip-value--text${
+              flipCards[0].length >= 3 ? ' period-flip-value--compact' : flipCards[0].length === 1 ? ' period-flip-value--char' : ''
+            }`}
+          >
+            {flipCards[0]}
+          </span>
         </div>
         <div className="period-flip-card period-flip-card--1" aria-label={`翻牌二：${flipCards[1]}`}>
-          <span className="period-flip-value">{flipCards[1]}</span>
+          <span className={`period-flip-value${flipCards[1].length >= 2 ? ' period-flip-value--compact-num' : ''}`}>
+            {flipCards[1]}
+          </span>
         </div>
         <div className="period-flip-card period-flip-card--2" aria-label={`翻牌三：${flipCards[2]}`}>
-          <span className="period-flip-value">{flipCards[2]}</span>
+          <span className={`period-flip-value${isPeriodDayCard ? ' period-flip-value--text period-flip-value--char' : ''}`}>
+            {flipCards[2]}
+          </span>
         </div>
       </div>
 
@@ -324,7 +335,7 @@ export default function PeriodPage() {
             onClick={() => setTodayLogOpen(true)}
           >
             <span className="period-today-trigger-text">
-              {todaySummary || '今日记录 · 流量 / 心情 / 症状'}
+              {todaySummary || '今日记录 · 流量 / 身体 / 心情'}
             </span>
             <ChevronDown size={15} strokeWidth={2} className="period-today-chevron" aria-hidden="true" />
           </button>
@@ -377,49 +388,10 @@ export default function PeriodPage() {
               </button>
             </header>
             <div className="period-drawer-scroll">
-              {(
-                [
-                  { label: '流量', options: flows, field: 'flow' },
-                  { label: '身体状况', options: symptoms, field: 'symptoms' },
-                  { label: '心情', options: moods, field: 'mood' },
-                ] as const
-              ).map(({ label, options, field }) => (
-                <div key={field} className="period-quick-group">
-                  <span className="period-quick-label">{label}</span>
-                  <div className="period-quick-pills">
-                    {options.map((option, index) => {
-                      const isSelected =
-                        field === 'symptoms'
-                          ? todayEntry.symptoms.includes(option)
-                          : todayEntry[field] === option;
-                      return (
-                        <button
-                          key={option}
-                          type="button"
-                          className="period-quick-pill"
-                          aria-pressed={isSelected}
-                          onClick={() =>
-                            updateDailyEntry(today, {
-                              ...todayEntry,
-                              [field]:
-                                field === 'symptoms'
-                                  ? isSelected
-                                    ? todayEntry.symptoms.filter(s => s !== option)
-                                    : [...todayEntry.symptoms, option]
-                                  : isSelected
-                                    ? undefined
-                                    : option,
-                            })
-                          }
-                        >
-                          <PeriodChoiceIcon field={field} option={option} index={index} />
-                          <span>{option}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
+              <PeriodDailyFields
+                entry={todayEntry}
+                onChange={value => updateDailyEntry(today, value)}
+              />
             </div>
           </div>
         </div>

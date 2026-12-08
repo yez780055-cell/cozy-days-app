@@ -5,7 +5,7 @@ import { Button } from '../../components/Button';
 import { Modal } from '../../components/Modal';
 import { DateWheelPicker } from './DateWheelPicker';
 import { anniversaryRepository } from '../../data/database';
-import { dateKey, defaultSpecialDays, lunarLabel, resolvedTimingMode, timing, timingModes, type Anniversary } from './model';
+import { dateKey, defaultSpecialDays, localDate, lunarLabel, occurrenceTiming, resolvedTimingMode, timing, timingModes, addDays, type Anniversary } from './model';
 import { PhotoEditor } from './PhotoEditor';
 import { useAndroidBack } from '../../native/back';
 import { getPageSession, setPageSession } from '../../app/pageSession';
@@ -14,11 +14,52 @@ import './anniversary.css';
 const themes = ['恋爱', '生日', '生活', '成长'] as const;
 const timingLabels = { countdown: '倒计时', cumulative: '正计时' };
 const listOrder = { today: 0, upcoming: 0, cumulative: 1, past: 2 };
-const timingPrefix = { today: '', upcoming: '还有', cumulative: '累计', past: '已过' };
-const monthNames = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+const monthNames = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月'] as const;
+const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'] as const;
 
 const SWIPE_EDGE_GUARD_PX = 28;
 const SWIPE_THRESHOLD_PX = 42;
+
+function formatCnDate(key: string, withWeekday = false) {
+  const [y, m, d] = key.split('-').map(Number);
+  const base = `${y}年${m}月${d}日`;
+  if (!withWeekday) return base;
+  return `${base} ${weekdays[localDate(key).getDay()]}`;
+}
+
+function compactLunar(row: Anniversary) {
+  return lunarLabel(row).replace(/^农历\s*·\s*/, '农历');
+}
+
+function humanSpan(days: number): string {
+  const abs = Math.abs(days);
+  if (abs < 14) return '';
+  if (abs < 60) {
+    const weeks = Math.floor(abs / 7);
+    const rem = abs % 7;
+    return rem ? `约 ${weeks} 周 ${rem} 天` : `整 ${weeks} 周`;
+  }
+  const years = Math.floor(abs / 365);
+  const remAfterYears = abs % 365;
+  const months = Math.floor(remAfterYears / 30);
+  if (years > 0) {
+    return months > 0 ? `约 ${years} 年 ${months} 个月` : `约 ${years} 年`;
+  }
+  const remDays = remAfterYears % 30;
+  return remDays >= 5 ? `约 ${months} 个月 ${remDays} 天` : `约 ${months} 个月`;
+}
+
+function nextMilestone(row: Anniversary, elapsedDays: number): { day: number; left: number; date: string } | null {
+  if (resolvedTimingMode(row) !== 'cumulative') return null;
+  const list = [...(row.specialDays ?? defaultSpecialDays)].sort((a, b) => a - b);
+  const target = list.find(day => day > elapsedDays);
+  if (!target) return null;
+  return {
+    day: target,
+    left: target - elapsedDays,
+    date: addDays(row.date, target - 1),
+  };
+}
 
 function eventType(row: Anniversary) {
   if (row.theme === '生日') return '生日';
@@ -517,9 +558,20 @@ export default function AnniversaryPage({ initialAdd = false }: { initialAdd?: b
                       ? 'ann-polaroid-slot--far-left'
                       : 'ann-polaroid-slot--far-right';
             const displayDate = row.calendar === 'lunar' && status.kind !== 'cumulative' ? status.occurrence : row.date;
-            const monthLabel = monthNames[Number(displayDate.slice(5, 7)) - 1] ?? 'DAY';
+            const monthLabel = monthNames[Number(displayDate.slice(5, 7)) - 1] ?? '纪念';
             const dayNum = displayDate.slice(8);
             const tone = themeTone(eventType(row));
+            const nextAnnual = row.yearly ? occurrenceTiming(row, today) : null;
+            const milestone = status.kind === 'cumulative' ? nextMilestone(row, status.days) : null;
+            const spanLabel = status.kind === 'today' ? '' : humanSpan(status.days);
+            const backContext =
+              status.kind === 'today'
+                ? '就在今天'
+                : status.kind === 'upcoming'
+                  ? '还有'
+                  : status.kind === 'cumulative'
+                    ? '已相伴'
+                    : '已过去';
 
             return (
               <article
@@ -551,7 +603,6 @@ export default function AnniversaryPage({ initialAdd = false }: { initialAdd?: b
                           />
                         ) : (
                           <div className="ann-polaroid-stamp" aria-hidden="true">
-                            <span className="ann-polaroid-stamp-tag">{eventType(row)}</span>
                             <strong className="ann-polaroid-stamp-date">
                               <span>{monthLabel}</span>
                               <b>{dayNum}</b>
@@ -563,10 +614,12 @@ export default function AnniversaryPage({ initialAdd = false }: { initialAdd?: b
                       <div className="ann-polaroid-caption">
                         <div className="ann-polaroid-caption-main">
                           <h2 className="ann-polaroid-name">{row.name}</h2>
-                          <p className="ann-polaroid-sub">
+                          <div className="ann-polaroid-sub">
                             <time dateTime={status.occurrence}>{status.occurrence.replace(/-/g, '.')}</time>
-                            {row.calendar === 'lunar' && <span className="ann-polaroid-lunar">☾ {lunarLabel(row)}</span>}
-                          </p>
+                            {row.calendar === 'lunar' && (
+                              <span className="ann-polaroid-lunar">{compactLunar(row)}</span>
+                            )}
+                          </div>
                         </div>
                         <div className="ann-polaroid-days" aria-label={status.label}>
                           {status.kind === 'today' ? (
@@ -581,7 +634,7 @@ export default function AnniversaryPage({ initialAdd = false }: { initialAdd?: b
                       </div>
                     </div>
 
-                    {/* Back Face (Warm Paper Detail) */}
+                    {/* Back Face (Warm Stationery Keepsake) */}
                     <div
                       className="ann-polaroid-face ann-polaroid-back"
                       aria-label={`纪念日详情：${row.name}`}
@@ -601,46 +654,58 @@ export default function AnniversaryPage({ initialAdd = false }: { initialAdd?: b
                         </button>
                       </header>
 
-                      <div className="ann-back-tags">
-                        <span className={`ann-back-pill ann-back-pill--${tone}`}>{eventType(row)}</span>
-                        <span className="ann-back-pill">{row.yearly ? '每年重复' : '单次'}</span>
-                        {row.calendar === 'lunar' && <span className="ann-back-pill">☾ {lunarLabel(row)}</span>}
+                      <div className="ann-back-hero">
+                        <span className="ann-back-kicker">{backContext}</span>
+                        <div className="ann-back-number">
+                          {status.kind === 'today' ? (
+                            <strong className="ann-back-today">今天</strong>
+                          ) : (
+                            <>
+                              <strong>{Math.abs(status.days)}</strong>
+                              <small>天</small>
+                            </>
+                          )}
+                        </div>
+                        {(spanLabel || (row.yearly && row.date <= today && status.years > 0)) && (
+                          <p className="ann-back-span">
+                            {row.yearly && row.date <= today && status.years > 0
+                              ? `已满 ${status.years} 周年${spanLabel && status.kind === 'cumulative' ? ` · ${spanLabel}` : ''}`
+                              : spanLabel}
+                          </p>
+                        )}
                       </div>
 
-                      <dl className="ann-back-metrics">
-                        <div>
-                          <dt>{status.kind === 'today' ? '纪念日' : timingPrefix[status.kind]}</dt>
-                          <dd>
-                            {status.kind === 'today' ? (
-                              <strong>今天</strong>
-                            ) : (
-                              <>
-                                <strong>{Math.abs(status.days)}</strong>
-                                <small>天</small>
-                              </>
-                            )}
-                          </dd>
-                        </div>
-                        {row.yearly && row.date <= today && (
-                          <div>
-                            <dt>已满</dt>
-                            <dd>
-                              <strong>{status.years}</strong>
-                              <small>周年</small>
-                            </dd>
-                          </div>
-                        )}
-                      </dl>
-
-                      <div className="ann-back-dates">
-                        <p>
-                          <span>{resolvedTimingMode(row) === 'cumulative' && status.occurrence === row.date ? '起始日期' : '纪念日期'}</span>
-                          <time dateTime={status.occurrence}>{status.occurrence.replace(/-/g, ' / ')}</time>
+                      <div className="ann-back-story">
+                        <p className="ann-back-line">
+                          <span className="ann-back-line-label">
+                            {resolvedTimingMode(row) === 'cumulative' ? '起始日' : '纪念日'}
+                          </span>
+                          <time dateTime={status.occurrence}>{formatCnDate(status.occurrence, true)}</time>
                         </p>
+                        {row.calendar === 'lunar' && (
+                          <p className="ann-back-line">
+                            <span className="ann-back-line-label">农历</span>
+                            <span>{compactLunar(row)}</span>
+                          </p>
+                        )}
                         {status.occurrence !== row.date && (
-                          <p>
-                            <span>起始日期</span>
-                            <time dateTime={row.date}>{row.date.replace(/-/g, ' / ')}</time>
+                          <p className="ann-back-line">
+                            <span className="ann-back-line-label">始于</span>
+                            <time dateTime={row.date}>{formatCnDate(row.date)}</time>
+                          </p>
+                        )}
+                        {status.kind === 'cumulative' && nextAnnual && nextAnnual.days > 0 && (
+                          <p className="ann-back-line ann-back-line--accent">
+                            <span className="ann-back-line-label">下次周年</span>
+                            <span>
+                              {nextAnnual.occurrence.slice(5).replace('-', '月')}日 · 还有 {nextAnnual.days} 天
+                            </span>
+                          </p>
+                        )}
+                        {milestone && (
+                          <p className="ann-back-line ann-back-line--accent">
+                            <span className="ann-back-line-label">第 {milestone.day} 天</span>
+                            <span>还有 {milestone.left} 天</span>
                           </p>
                         )}
                       </div>

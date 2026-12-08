@@ -21,6 +21,15 @@ export async function openPeriod(page: Page) {
   await openPeriodCalendar(page);
 }
 
+export async function expandPeriodDiarySections(scope: Locator | Page) {
+  for (const label of ['身体状况', '心情']) {
+    const trigger = scope.locator('.period-accordion-trigger').filter({ hasText: label }).first();
+    if (await trigger.isVisible() && (await trigger.getAttribute('aria-expanded')) === 'false') {
+      await trigger.click();
+    }
+  }
+}
+
 export async function openCalendarDiary(page: Page) {
   const expose = periodDrawer(page).getByRole('button', { name: '记录状态', exact: true });
   if (await expose.isVisible()) await expose.click();

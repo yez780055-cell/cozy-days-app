@@ -293,7 +293,7 @@ export function HomePage({ onNavigate, onSettings, startup, receded = false, onI
         <World25dStage
           summary={worldSummary}
           receded={receded}
-          onSelectZone={(zone, originRect) => onNavigate(zone, false, false, originRect)}
+          onSelectZone={(zone, originRect) => onNavigate(zone, false, true, originRect)}
         />
       </div>
     </section>

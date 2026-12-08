@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { test, expect, type Page } from '@playwright/test';
 import { addAnniversary, anniversaryGallery, chooseDate, openAnniversary } from './anniversary-actions';
 import { anniversaryEntrance, islandHome, periodEntrance, returnToIsland, todoEntrance } from './island-actions';
@@ -7,12 +8,21 @@ import { resolveDecoration } from '../src/features/todo/decorations';
 
 test.use({ timezoneId: 'Asia/Shanghai' });
 
+const homeDistDir = 'artifacts/home-ux-dist';
+
 test.describe('dist build & home island navigation', () => {
+  test.beforeAll(() => {
+    execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--outDir', homeDistDir], {
+      env: { ...process.env, VITE_CLOUDBASE_ENABLED: 'false' },
+      stdio: 'pipe',
+    });
+  });
+
   test.beforeEach(async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-11-19T12:00:00+08:00'));
     await page.route('http://cozy-days.test/**', async route => {
       const path = new URL(route.request().url()).pathname;
-      try { await route.fulfill({ path: 'dist' + (path === '/' ? '/index.html' : path) }); }
+      try { await route.fulfill({ path: homeDistDir + (path === '/' ? '/index.html' : path) }); }
       catch { await route.fulfill({ status: 404 }); }
     });
     await page.goto('http://cozy-days.test/');
@@ -92,6 +102,7 @@ test.describe('dist build & home island navigation', () => {
     await selectTodoDate(page, '2026-11-18');
     await dialog.getByRole('button', { name: '保存', exact: true }).click();
     await expect(dialog).toHaveCount(0);
+    await page.getByRole('button', { name: '按日期筛选', exact: true }).click();
     await expect(page.getByRole('button', { name: /11月18日 周三/ }).locator('.todo-week-dot')).toHaveAttribute('data-state', 'open');
 
     await openPeriod(page);
@@ -200,7 +211,6 @@ test('UTC+14 时区有效与无效日期校验', async ({ browser }) => {
   await selectTodoDate(page, '2026-02-28');
   await page.getByRole('button', { name: '保存', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button', { name: /^全部未完成/ }).click();
   await expect(page.getByRole('button', { name: '编辑：跨时区计划', exact: true })).toBeVisible();
   await context.close();
 });

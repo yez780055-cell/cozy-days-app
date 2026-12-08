@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
 import { LunarYear, Lunar } from 'lunar-typescript';
+import { buildLunarValidationSql } from './generate-lunar-sql.mjs';
 
 test('lunar migration validates new and old records without modifying the caller', async () => {
   const db = new PGlite();
@@ -12,7 +13,7 @@ test('lunar migration validates new and old records without modifying the caller
       create function auth.role() returns text language sql as $$select null::text$$;
       create function auth.jwt() returns jsonb language sql as $$select '{}'::jsonb$$;`);
     await db.exec(await readFile('cloudbase/001_shared_space.sql', 'utf8'));
-    const migration = await readFile('cloudbase/003_lunar_validation.sql', 'utf8');
+    const migration = buildLunarValidationSql();
     await db.exec(migration);
     await db.exec(migration); // the additive migration is repeatable
     const base = {id:42,name:'Synthetic',date:'2023-03-22',note:'',icon:'',theme:'生活',color:'pink',yearly:true,createdAt:1,updatedAt:1};

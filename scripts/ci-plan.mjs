@@ -39,6 +39,7 @@ export function planTests(paths, { tier = 'pr', fullRequested = false, schemaCha
     };
   }
   const migrations = changed.some(p => /^cloudbase\/\d+.*\.sql$/.test(p)
+    || /^scripts\/generate-lunar-sql\.mjs$/.test(p)
     || /^(src|migrations)\/.*(?:\/migrations?\/|migration|schema)/i.test(p));
   const criticalNative = changed.some(p => /^scripts\/(?:PackAndroidWeb|VerifyAndroidWeb)\.java$/.test(p) || /^android\/app\/src\/main\/java\/.*(?:OnlineWebUpdates|GitHubWebReleases|WebBundles)\.java$/.test(p));
   const full = tier === 'formal' || tier === 'full' || fullRequested || schemaChanged || migrations;

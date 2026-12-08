@@ -35,3 +35,4 @@ android/**/build/
 android/.idea/
 /ci-test-plan.json
 /android-web-auto-plan.json
+/cloudbase/003_lunar_validation.sql

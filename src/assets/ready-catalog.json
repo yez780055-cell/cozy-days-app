@@ -1,31 +1,5 @@
 [
   {
-    "name": "paper_texture",
-    "file": "raster/backgrounds/paper_texture.png",
-    "source": "01_paper_texture.png",
-    "width": 1254,
-    "height": 1254,
-    "alpha": "not required: opaque texture",
-    "status": "ready",
-    "group": "backgrounds",
-    "notes": "Periodic-plus-smooth seamless correction; original resolution and grain retained",
-    "sha256": "92eef17bc0f2f138c0a675979e30832c7703d79ed0f78b1a5e9b1df94a314c45",
-    "use": "页面背景/顶部卧室场景"
-  },
-  {
-    "name": "bedroom_header",
-    "file": "raster/backgrounds/bedroom_header.png",
-    "source": "02_bedroom_background.png",
-    "width": 1672,
-    "height": 941,
-    "alpha": "not required: opaque background",
-    "status": "ready",
-    "group": "backgrounds",
-    "notes": "Byte-identical source. Cover with focal point (0.62, 0.45); no stretch",
-    "sha256": "81a9a0f06760ac474e1865d8c88c52984eb547b298995c319bf23e1ab541cba6",
-    "use": "页面背景/顶部卧室场景"
-  },
-  {
     "name": "cats_header",
     "file": "raster/characters/cats_header.png",
     "source": "03_header_cats.png",
@@ -40,38 +14,6 @@
     "notes": "Two cats, blanket, lavender pillow and three sparkles retained",
     "sha256": "01c839801c4a78ce4c37433db0ee63e4a171fe3b19645c3b5756d37dde05e59a",
     "use": "角色装饰/空状态/边角贴纸"
-  },
-  {
-    "name": "cats_empty_state",
-    "file": "raster/characters/cats_empty_state.png",
-    "source": "04_empty_state_cats.png",
-    "width": 1875,
-    "height": 811,
-    "alpha": "RGBA: true transparency",
-    "alpha_min": 0,
-    "alpha_max": 255,
-    "transparent_fraction": 0.44547,
-    "status": "ready",
-    "group": "characters",
-    "notes": "Distinct pose; both cats and whiskers retained",
-    "sha256": "96e7ea984b170bbdb78af03b74e3b3bb7360569cc706f0fd1d139c38f3bff829",
-    "use": "角色装饰/空状态/边角贴纸"
-  },
-  {
-    "name": "book_open_decor",
-    "file": "raster/stationery/book_open_decor.png",
-    "source": "05_cat_books_sticker_sheet.png",
-    "width": 394,
-    "height": 258,
-    "alpha": "RGBA: true transparency",
-    "alpha_min": 0,
-    "alpha_max": 254,
-    "transparent_fraction": 0.46766,
-    "status": "ready",
-    "group": "stationery",
-    "notes": "",
-    "sha256": "22a71d58b0992a999c4ffa2808e80ee928fec6839cc4fff4139cee19420840b2",
-    "use": "文具独立装饰"
   },
   {
     "name": "task_book",
@@ -106,22 +48,6 @@
     "use": "任务卡片插画"
   },
   {
-    "name": "washi_pink",
-    "file": "raster/decor/washi_pink.png",
-    "source": "07_decorations_sheet.png",
-    "width": 302,
-    "height": 179,
-    "alpha": "RGBA: true transparency",
-    "alpha_min": 0,
-    "alpha_max": 255,
-    "transparent_fraction": 0.46424,
-    "status": "ready",
-    "group": "decor",
-    "notes": "从烘焙棋盘底逐项拆分；保留浅色填充与手绘描边；已检查白/深灰/粉底，人物及叶片负空间另行挖空。",
-    "sha256": "67d472011ab6ed8e0df6876308fe9dbceb03e210246ecb7e5b03b01c12d7b3cb",
-    "use": "独立装饰贴纸"
-  },
-  {
     "name": "cherries_simple",
     "file": "raster/decor/cherries_simple.png",
     "source": "07_decorations_sheet.png",
@@ -152,46 +78,6 @@
     "notes": "从烘焙棋盘底逐项拆分；保留浅色填充与手绘描边；已检查白/深灰/粉底，人物及叶片负空间另行挖空。",
     "sha256": "563d9fe84ad9482987dcad02852c3fa80326fb084f1a500cfb7a3c6231e6f5f5",
     "use": "独立装饰贴纸"
-  },
-  {
-    "name": "sparkle_gold",
-    "file": "vectors/symbols/sparkle_gold.svg",
-    "source": "09_stars_hearts_drops_sheet_b.png",
-    "reference_box": [
-      96,
-      51,
-      374,
-      365
-    ],
-    "width": 128,
-    "height": 128,
-    "alpha": "vector transparent canvas",
-    "status": "ready",
-    "group": "symbols",
-    "notes": "Hand-authored scalable paths; layered translucent paint; source grain intentionally not rasterized",
-    "parent_manifest": "sparkle_gold",
-    "sha256": "3119e0e755612e7125ad32de61168ef55b5e6e2035c5f6129931749b044fec57",
-    "use": "可缩放状态与装饰符号"
-  },
-  {
-    "name": "star_cream",
-    "file": "vectors/symbols/star_cream.svg",
-    "source": "09_stars_hearts_drops_sheet_b.png",
-    "reference_box": [
-      676,
-      62,
-      981,
-      354
-    ],
-    "width": 128,
-    "height": 128,
-    "alpha": "vector transparent canvas",
-    "status": "ready",
-    "group": "symbols",
-    "notes": "Hand-authored scalable paths; layered translucent paint; source grain intentionally not rasterized",
-    "parent_manifest": "star_cream",
-    "sha256": "5d84edd7fbd1406e5cdc658c607c8a5c24607ef2aee4c52c8bfc31b79a84bd84",
-    "use": "可缩放状态与装饰符号"
   },
   {
     "name": "heart_pink_outline",
@@ -260,48 +146,6 @@
     "notes": "从烘焙棋盘底逐项拆分；保留浅色填充与手绘描边；已检查白/深灰/粉底，人物及叶片负空间另行挖空。",
     "sha256": "60ad0c46a2c5afa2c24994e18ee496f27c9c76c66b894916b88cef3174ebba77",
     "use": "独立装饰贴纸"
-  },
-  {
-    "name": "original_plant",
-    "file": "raster/original/plant.png",
-    "source": "01-top-left-plant/edge-asset-needs-review.png",
-    "width": 66,
-    "height": 117,
-    "alpha": "RGBA: true transparency",
-    "status": "ready",
-    "group": "original edge decorations",
-    "notes": "User approved intentional occlusion and stage-2 integration. Visible silhouette retained; only faint alpha dust and localized bubble fringe repaired.",
-    "removed_faint_pixels": 0,
-    "neutralized_rim_pixels": 0,
-    "sha256": "6e2e2cd3b1ed10f1e23d36026973f4d428218dd667b620cdda4d91e7d168b916"
-  },
-  {
-    "name": "original_cheer",
-    "file": "raster/original/cheer.png",
-    "source": "02-top-right-bubble/edge-asset-needs-review.png",
-    "width": 91,
-    "height": 77,
-    "alpha": "RGBA: true transparency",
-    "status": "ready",
-    "group": "original edge decorations",
-    "notes": "User approved intentional occlusion and stage-2 integration. Visible silhouette retained; only faint alpha dust and localized bubble fringe repaired.",
-    "removed_faint_pixels": 0,
-    "neutralized_rim_pixels": 374,
-    "sha256": "a2c3119ddaf09f4936e79a4b5b5db55bf809f9a0d09e06fb8e9483e2e82ba2d0"
-  },
-  {
-    "name": "original_books_bubble",
-    "file": "raster/original/books-bubble.png",
-    "source": "03-bottom-left-books-bubble/edge-asset-needs-review.png",
-    "width": 192,
-    "height": 76,
-    "alpha": "RGBA: true transparency",
-    "status": "ready",
-    "group": "original edge decorations",
-    "notes": "User approved intentional occlusion and stage-2 integration. Visible silhouette retained; only faint alpha dust and localized bubble fringe repaired.",
-    "removed_faint_pixels": 0,
-    "neutralized_rim_pixels": 0,
-    "sha256": "009726937676e55be84b722e089c5c5cb653aaa2f4f258cf65496553d0e14053"
   },
   {
     "name": "original_peeking_cat",

@@ -76,7 +76,7 @@ test('SQL migrations and IndexedDB schema changes require the complete gate', ()
 test('generated lunar migration does not overflow collection and still requires the complete gate', () => {
   const plan = collectPlan({ CI_CHANGE_BASE: '4969796', CI_TEST_TIER: 'pr' });
   assert.equal(plan.full, true);
-  assert.ok(plan.changedFiles.includes('cloudbase/003_lunar_validation.sql'));
+  assert.ok(plan.changedFiles.includes('scripts/generate-lunar-sql.mjs'));
 });
 test('full validation builds Pages before Web tests that consume its output', () => {
   const result = spawnSync(process.execPath, ['scripts/ci-run.mjs'], {

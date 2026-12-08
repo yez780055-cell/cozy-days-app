@@ -6,6 +6,7 @@ import { openPeriod, recordClosedPeriod } from './period-actions';
 import { chooseDate } from './anniversary-actions';
 import { mergeThreeWay } from '../src/data/conflictMerge';
 import { validRecoveryEntries } from '../src/data/recoveryArchive';
+import { buildLunarValidationSql } from '../scripts/generate-lunar-sql.mjs';
 
 import { mockShell, type Fixture } from '../tests-android/support/shell-fixture';
 
@@ -32,7 +33,7 @@ async function fixture() {
   `);
   await db.exec(await readFile(new URL('../cloudbase/001_shared_space.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../cloudbase/002_email_signup_identity.sql', import.meta.url), 'utf8'));
-  await db.exec(await readFile(new URL('../cloudbase/003_lunar_validation.sql', import.meta.url), 'utf8'));
+  await db.exec(buildLunarValidationSql());
   const { rows: invitations } = await db.query<{ code: string }>(
     await readFile(new URL('../cloudbase/issue_invitations.sql', import.meta.url), 'utf8'));
 

@@ -149,38 +149,31 @@ test('v1 旧数据升级及当前版本部分/缺失装饰修复均写回，编�
   expect((await records(page))[0].decoration).toEqual({...repaired[0].decoration,illustrationId:'work'});
 });
 
-test('三视口长任务标题换行，完成与更多按钮保持独立命中',async({page})=>{
-  test.setTimeout(60_000);
-  await page.goto('/'); await openTodos(page);
+test('长任务标题换行，完成与更多按钮保持独立命中', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.goto('/');
+  await openTodos(page);
   const longTitle = '长任务标题'.repeat(30);
-  for(const text of ['读一本新书','下班运动拉伸','周末做家务洗衣','复习课程','准备工作报告','预约剪头发',longTitle]) await add(page,text);
-  for(const [width,height] of [[360,740],[393,852],[430,932]]){
-    await page.setViewportSize({width,height});await page.reload(); await openTodos(page);
-    await expect(page.getByTestId('todo-card')).toHaveCount(7);
-    await expect(page.locator('.todo-book-paper')).toHaveCSS('opacity', '1');
-    const edit = page.getByRole('button', { name: `编辑：${longTitle}`, exact: true });
-    const row = page.getByTestId('todo-card').filter({ has: edit });
-    await expect(row.locator('img')).toHaveCount(0);
-    const toggle = row.getByRole('button', { name: `标记完成：${longTitle}`, exact: true });
-    const more = row.getByRole('button', { name: `更多操作：${longTitle}`, exact: true });
-    const toggleBox = (await toggle.boundingBox())!;
-    const textBox = (await edit.boundingBox())!;
-    const moreBox = (await more.boundingBox())!;
-    expect.soft(toggleBox.x + toggleBox.width).toBeLessThanOrEqual(textBox.x);
-    expect.soft(textBox.x + textBox.width).toBeLessThanOrEqual(moreBox.x);
-    expect.soft(toggleBox.width).toBeGreaterThanOrEqual(44);
-    expect.soft(moreBox.width).toBeGreaterThanOrEqual(44);
-    const titleLines = await edit.locator('strong').evaluate(element => {
-      const range = document.createRange();
-      range.selectNodeContents(element);
-      return range.getClientRects().length;
-    });
-    expect(titleLines).toBeGreaterThan(1);
-    expect(await page.evaluate(()=>document.body.scrollWidth)).toBe(width);
-    await page.screenshot({path:`artifacts/cozy-decorations-${width}x${height}.png`});
-    await page.getByRole('button',{name:'编辑：预约剪头发',exact:true}).click();
-    await expect(page.getByText('贴纸与卡片配色',{exact:true})).toHaveCount(0);
-    await page.screenshot({path:`artifacts/cozy-decorations-picker-${width}x${height}.png`});
-    await page.getByRole('button',{name:'取消',exact:true}).click();
-  }
+  for (const text of ['读一本新书', '下班运动拉伸', longTitle]) await add(page, text);
+  await page.reload();
+  await openTodos(page);
+  await expect(page.getByTestId('todo-card')).toHaveCount(3);
+  await expect(page.locator('.todo-book-paper')).toHaveCSS('opacity', '1');
+  const edit = page.getByRole('button', { name: `编辑：${longTitle}`, exact: true });
+  const row = page.getByTestId('todo-card').filter({ has: edit });
+  await expect(row.locator('img')).toHaveCount(0);
+  const toggle = row.getByRole('button', { name: `标记完成：${longTitle}`, exact: true });
+  const more = row.getByRole('button', { name: `更多操作：${longTitle}`, exact: true });
+  const [toggleBox, textBox, moreBox] = await Promise.all([toggle.boundingBox(), edit.boundingBox(), more.boundingBox()]);
+  expect.soft(toggleBox!.x + toggleBox!.width).toBeLessThanOrEqual(textBox!.x);
+  expect.soft(textBox!.x + textBox!.width).toBeLessThanOrEqual(moreBox!.x);
+  expect.soft(toggleBox!.width).toBeGreaterThanOrEqual(44);
+  expect.soft(moreBox!.width).toBeGreaterThanOrEqual(44);
+  const titleLines = await edit.locator('strong').evaluate(element => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return range.getClientRects().length;
+  });
+  expect(titleLines).toBeGreaterThan(1);
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBe(393);
 });

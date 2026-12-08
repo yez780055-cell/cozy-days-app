@@ -94,3 +94,4 @@ jobs:
           name: cloudbase-update-evidence
           path: artifacts/cloudbase-update-evidence/
           if-no-files-found: warn
+          retention-days: 7

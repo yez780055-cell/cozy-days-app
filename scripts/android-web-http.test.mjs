@@ -77,7 +77,27 @@ test('publish-only recovery has read permissions, original-run provenance and no
   assert.match(workflow, /verify-published signed "\$ORIGINAL_SOURCE"/);
   const deploy = readFileSync('.github/workflows/deploy-pages.yml', 'utf8');
   const ignored = deploy.split('paths-ignore:')[1]?.split('  workflow_dispatch:')[0];
-  for (const path of ['.github/workflows/android-web-publish-retry.yml', 'scripts/android-web-http.mjs', 'scripts/android-web-auto.mjs'])
-    assert.ok(ignored?.includes(path), 'Publisher maintenance must not create a newly signed revision');
-  assert.doesNotMatch(ignored, /src\/|android\/|public\//);
+  for (const path of [
+    '.github/workflows/android-web-publish-retry.yml',
+    'scripts/android-web-http.mjs',
+    'scripts/android-web-auto.mjs',
+    'docs/**',
+    'tests/**',
+    'tests-android/**',
+    'workers/**',
+    'scripts/ci-plan.mjs',
+    'scripts/ci-run.mjs',
+  ])
+    assert.ok(ignored?.includes(path), `Non-product maintenance path must be ignored: ${path}`);
+  const ignoredEntries = (ignored ?? '')
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(line => line.startsWith('- '))
+    .map(line => line.slice(2).trim());
+  for (const entry of ignoredEntries) {
+    assert.ok(
+      !entry.startsWith('src/') && !entry.startsWith('android/') && !entry.startsWith('public/'),
+      `Product path must not be ignored: ${entry}`,
+    );
+  }
 });

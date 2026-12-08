@@ -208,6 +208,16 @@ test('draft PR dry-run executes only unified build and startup smoke', () => {
   assert.doesNotMatch(result.stdout, /test:e2e|test:pages|test:cloudbase|build:android|playwright\.android\.config\.ts/);
 });
 
+test('ready PR dry-run omits unused legacy build before vite-dev webTests', () => {
+  const result = spawnSync(process.execPath, ['scripts/ci-run.mjs'], {
+    encoding: 'utf8',
+    env: { ...process.env, CI: 'false', CI_DRY_RUN: 'true', CI_TEST_TIER: 'pr', CI_PR_DRAFT: 'false', CI_CHANGE_BASE: 'HEAD~1' },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const buildCalls = result.stdout.match(/> npm run build$/gm) ?? [];
+  assert.equal(buildCalls.length, 1, 'Expected only one unified build in ci-run.mjs');
+});
+
 test('collectPlan and CLI outputs handle draft push, same-SHA ready_for_review, and critical-change label via GITHUB_EVENT_PATH', () => {
   const tmpDir = '/tmp/cozy-ci-plan-test-' + process.pid;
   mkdirSync(tmpDir, { recursive: true });

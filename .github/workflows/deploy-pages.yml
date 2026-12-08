@@ -3,20 +3,36 @@ name: Deploy GitHub Pages
 on:
   push:
     branches: [main]
-    # Publisher-only maintenance must not create a new signed web revision.
+    # Non-product maintenance (docs, tests, CI policies, workers) must not create a new signed web revision.
     # Any other changed path still runs the normal deployment and update release.
     paths-ignore:
       - AGENTS.md
-      - docs/architecture/**
+      - GEMINI.md
+      - docs/**
+      - tests/**
+      - tests-android/**
+      - playwright*.ts
+      - workers/**
       - .github/workflows/deploy-pages.yml
       - .github/workflows/android-web-auto.yml
       - .github/workflows/android-web-publish-retry.yml
+      - .github/workflows/android-apk.yml
+      - .github/workflows/android-delta-tests.yml
+      - .github/workflows/android-web-release.yml
+      - .github/workflows/cloudbase-update-mirror.yml
+      - .github/workflows/full-regression.yml
       - .github/workflows/verify-pr.yml
       - scripts/android-web-auto.mjs
       - scripts/android-web-auto.test.mjs
       - scripts/android-web-http.mjs
       - scripts/android-web-http.test.mjs
-      - docs/android-web-update-release.md
+      - scripts/android-verify-apk.py
+      - scripts/android-device-smoke.sh
+      - scripts/ci-plan.mjs
+      - scripts/ci-plan.test.mjs
+      - scripts/ci-run.mjs
+      - scripts/test-android-*.mjs
+      - scripts/cloudbase-update-*.mjs
   workflow_dispatch:
 
 permissions:
@@ -44,7 +60,15 @@ jobs:
         env:
           VITE_CLOUDBASE_API_BASE: ${{ vars.VITE_CLOUDBASE_API_BASE }}
         run: npm run build:pages
-      - run: npx playwright install --with-deps chromium
+      - uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
       - name: Smoke the actual Pages artifact before deployment
         run: npm run test:smoke
         env:

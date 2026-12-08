@@ -51,7 +51,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/android-web-auto.mjs plan
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
       - run: npm run test:ci:policy && npm run test:android:auto && npm run test:android:pack
       - name: Build and validate the deployed commit with focused Android update checks
         env:
@@ -67,7 +75,7 @@ jobs:
             android-web-auto-plan.json
             ci-test-plan.json
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: failure()
         with:
@@ -78,6 +86,7 @@ jobs:
             artifacts/ci-smoke-results/
             artifacts/cloudbase-android-test-results/
           if-no-files-found: warn
+          retention-days: 7
 
   sign:
     needs: verify
@@ -171,13 +180,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/android-web-auto.mjs publish signed
       - name: Preserve complete anonymous HTTP diagnostics
-        if: always()
+        if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: android-publish-http-diagnostics
           path: artifacts/android-web-http/
           if-no-files-found: warn
           retention-days: 14
+      - name: Preserve brief anonymous HTTP diagnostics on success
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: android-publish-http-diagnostics
+          path: artifacts/android-web-http/
+          if-no-files-found: warn
+          retention-days: 1
 
   cloudbase-mirror:
     needs: publish

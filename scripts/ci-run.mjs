@@ -26,7 +26,6 @@ run(playwright('--config', 'playwright.smoke.config.ts'));
 // Full Web includes PWA update tests which read the Pages output directly.
 if (plan.pages) run(['run', 'build:pages'], legacy);
 if (plan.full || plan.webTests.length) {
-  run(['run', 'build'], legacy);
   run(plan.full ? ['run', 'test:e2e', '--', '--reporter=line'] : playwright(...plan.webTests));
 }
 if (plan.pages) {
@@ -37,7 +36,7 @@ if (plan.android) {
   run(playwright('--config', 'playwright.android.config.ts',
     ...(plan.androidInteraction ? [] : ['web-update.spec.ts'])));
 }
-if (plan.cloud) run(['run', 'test:cloudbase', '--', '--reporter=line']);
+if (plan.cloud) run(['run', 'test:cloudbase', '--', '--reporter=line'], { CLOUDBASE_WEB_DIR: 'dist' });
 if (plan.android || plan.cloud) {
   run(['run', 'build:android'], unified);
   run(playwright('--config', 'playwright.cloudbase.android.config.ts',

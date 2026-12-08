@@ -18,9 +18,26 @@ function publishedReleases() {
     'repos/yez780055-cell/cozy-days-app/releases?per_page=100'], { encoding: 'utf8', maxBuffer: 128 * 1024 * 1024 })).flat();
 }
 
-export function planTests(paths, { tier = 'pr', fullRequested = false, schemaChanged = false } = {}) {
+export function planTests(paths, { tier = 'pr', fullRequested = false, schemaChanged = false, draft = false } = {}) {
   if (!['pr', 'candidate', 'formal', 'full'].includes(tier)) throw new Error('Unknown validation tier');
   const changed = [...new Set(paths)];
+  if (draft && tier === 'pr') {
+    return {
+      tier,
+      draft: true,
+      full: false,
+      reasons: ['draft PR lightweight check'],
+      modules: [],
+      smoke: true,
+      cloud: false,
+      android: false,
+      pages: false,
+      nativeDelta: false,
+      webTests: [],
+      androidInteraction: false,
+      androidCloudSuite: false,
+    };
+  }
   const migrations = changed.some(p => /^cloudbase\/\d+.*\.sql$/.test(p)
     || /^(src|migrations)\/.*(?:\/migrations?\/|migration|schema)/i.test(p));
   const criticalNative = changed.some(p => /^scripts\/(?:PackAndroidWeb|VerifyAndroidWeb)\.java$/.test(p) || /^android\/app\/src\/main\/java\/.*(?:OnlineWebUpdates|GitHubWebReleases|WebBundles)\.java$/.test(p));
@@ -75,7 +92,7 @@ export function planTests(paths, { tier = 'pr', fullRequested = false, schemaCha
   ];
   // Shared by the PR gate and the reusable ART workflow, including gate changes.
   const nativeDelta = full || changed.some(p => /^android\/|^tests-android\/|^scripts\/(?:PackAndroidWeb|VerifyAndroidWeb|test-android|write-web-inventory)|^scripts\/ci-(?:plan|run)(?:\.test)?\.mjs$|^\.github\/workflows\/(?:verify-pr|android-delta-tests)\.yml$/.test(p));
-  return { tier, full, reasons, modules: [...modules].sort(), smoke: true, cloud, android, pages, nativeDelta,
+  return { tier, draft: false, full, reasons, modules: [...modules].sort(), smoke: true, cloud, android, pages, nativeDelta,
     webTests: [...web].sort(), androidInteraction: nativeInteraction || full,
     androidCloudSuite: full || cloud };
 }
@@ -83,6 +100,8 @@ export function planTests(paths, { tier = 'pr', fullRequested = false, schemaCha
 function git(...args) { return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim(); }
 export function collectPlan(env = process.env, readReleases = publishedReleases) {
   const event = env.GITHUB_EVENT_PATH ? JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8')) : {};
+  const tier = env.CI_TEST_TIER || 'pr';
+  const draft = tier === 'pr' && (env.CI_PR_DRAFT !== undefined ? env.CI_PR_DRAFT === 'true' : event.pull_request?.draft === true);
   const labels = (event.pull_request?.labels ?? []).map(label => label.name);
   const fullRequested = env.CI_FULL === 'true' || labels.some(label => ['ci:full', 'critical-change', 'architecture'].includes(label));
   const shell = Number(env.CI_TARGET_SHELL ?? 3);
@@ -90,29 +109,30 @@ export function collectPlan(env = process.env, readReleases = publishedReleases)
   let base = env.CI_CHANGE_BASE || event.pull_request?.base?.sha;
   if (!base) {
     // Explicit full validation needs no release baseline and never narrows its tests.
-    base = ['formal', 'full'].includes(env.CI_TEST_TIER) || fullRequested
+    base = ['formal', 'full'].includes(tier) || fullRequested
       ? 'HEAD' : selectPublishedWebBaseline(readReleases(), shell).tag_name;
   }
   const baseSha = git('rev-parse', '--verify', '--end-of-options', base + '^{commit}');
   const paths = git('diff', '--name-only', '-z', baseSha, 'HEAD', '--').split('\0').filter(Boolean);
-  const schemaDiff = git('diff', '--unified=0', baseSha, 'HEAD', '--',
+  const schemaChanged = draft ? false : git('diff', '--unified=0', baseSha, 'HEAD', '--',
     'src/data/database.ts', 'src/data/localDatabase.ts', 'src/data/periodDatabase.ts', 'cloudbase',
     // Numbered SQL migrations already force the full gate by path. Avoid loading
     // their potentially large generated data into the schema-text detector.
-    ':(exclude)cloudbase/[0-9]*.sql');
-  const schemaChanged = schemaDiff.split('\n').some(line => /^[+-](?![+-])/.test(line)
-    && /(?:\.version\s*\(|\.stores\s*\(|\.upgrade\s*\(|\b(?:DATABASE_VERSION|SCHEMA_VERSION)\b|\b(?:CREATE|ALTER|DROP)\s+(?:TABLE|SCHEMA|COLUMN)\b)/i.test(line));
-  const plan = planTests(paths, { tier: env.CI_TEST_TIER || 'pr', schemaChanged,
-    fullRequested });
+    ':(exclude)cloudbase/[0-9]*.sql')
+    .split('\n').some(line => /^[+-](?![+-])/.test(line)
+      && /(?:\.version\s*\(|\.stores\s*\(|\.upgrade\s*\(|\b(?:DATABASE_VERSION|SCHEMA_VERSION)\b|\b(?:CREATE|ALTER|DROP)\s+(?:TABLE|SCHEMA|COLUMN)\b)/i.test(line));
+  const plan = planTests(paths, { tier, schemaChanged, fullRequested, draft });
   return { ...plan, targetShell: shell, base: baseSha, source: git('rev-parse', 'HEAD'), changedFiles: paths };
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const plan = collectPlan();
   writeFileSync('ci-test-plan.json', JSON.stringify(plan, null, 2) + '\n');
   console.log(JSON.stringify(plan, null, 2));
-  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `native=${plan.nativeDelta}\n`);
+  if (process.env.GITHUB_OUTPUT) {
+    appendFileSync(process.env.GITHUB_OUTPUT, `native=${plan.nativeDelta}\nmode=${plan.draft ? 'draft' : 'formal-pr'}\n`);
+  }
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-    '## Validation plan\n\nTier: **' + (plan.full ? 'full' : plan.tier) + '**\n\nModules: '
+    '## Validation plan\n\nTier: **' + (plan.draft ? 'draft' : plan.full ? 'full' : plan.tier) + '**\n\nModules: '
     + (plan.modules.join(', ') || 'build and smoke only') + '\n\nFull gate: '
     + (plan.reasons.join('; ') || 'not requested') + '\n');
 }

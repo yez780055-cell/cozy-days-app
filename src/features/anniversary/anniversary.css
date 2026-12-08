@@ -1,292 +1,1220 @@
-.ann-page, .ann-modal {
-  --ann-text: #76576c;
-  --ann-tint: #f0e5e8;
+/* Cozy Days 2.0 — Anniversary Arch 2.5D Polaroid Gallery & Warm-Paper Modals */
+
+.ann-arch-page,
+.ann-modal {
+  --ann-ink: #4a3525;
+  --ann-muted: #8a705b;
+  --ann-paper: #faf3e3;
+  --ann-paper-back: #fbf4e4;
+  --ann-hairline: rgba(122, 86, 56, 0.14);
+  --ann-tint: rgba(122, 86, 56, 0.06);
+  --ann-tint-strong: rgba(122, 86, 56, 0.13);
 }
-.ann-page {
+
+.ann-arch-page {
+  position: relative;
   flex: 1;
   min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  padding: 20px var(--page-gutter) 28px;
-  background: transparent;
-  overflow-wrap: anywhere;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  touch-action: pan-y;
+  user-select: none;
+  container-type: size;
 }
-.ann-page h1 { margin: 0; font: 600 28px/1.25 var(--heading-font-family); letter-spacing: .03em; }
-.ann-bar, .ann-detail-header, .ann-list-heading, .ann-tools {
+
+.ann-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* ==========================================================================
+   Top-Right Add Button (Viewport-anchored, warm frosted cream — NO #FFFFFF)
+   ========================================================================== */
+
+.ann-arch-topbar {
+  position: absolute;
+  top: calc(14px + env(safe-area-inset-top));
+  right: 16px;
+  z-index: 30;
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.ann-bar, .ann-detail-header { margin-bottom: 14px; }
-.ann-add-btn { min-height: 38px; padding: 6px 14px; border-radius: 12px; font-size: 13px; flex: none; }
-.ann-detail-header, .ann-list-heading { justify-content: space-between; }
-.ann-title { flex: 1; min-width: 0; }
-.ann-title p { margin: 0; color: var(--muted); font-size: 12px; }
-.ann-tools button[aria-pressed="true"] {
-  color: var(--brand);
-  background: var(--selection);
-}
-.ann-featured {
-  position: relative; width: 100%; display: grid; align-items: center;
-  padding: 18px 20px; overflow: hidden; border: 1px solid #e3cdd4;
-  border-top: 4px solid #c9a3ae; border-radius: 24px;
-  background: linear-gradient(135deg, #f6e8ec, #f4e2d6); color: #5e3f4e; text-align: left;
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--overlay) 5%, transparent);
-}
-.ann-featured:active:not(:disabled) { transform: scale(0.988); }
-@media (hover: hover) {
-  .ann-featured:hover { box-shadow: 0 4px 14px color-mix(in srgb, var(--overlay) 9%, transparent); }
-}
-.ann-featured::after { position: absolute; inset: 6px; border: 1px solid color-mix(in srgb, var(--surface) 60%, transparent); border-radius: 18px; content: ""; pointer-events: none; }
-.ann-featured-copy { min-width: 0; }
-.ann-featured--photo { grid-template-columns: minmax(0, 1fr) 32%; gap: 14px; }
-.ann-featured-meta { display: inline-block; padding: 3px 10px; border-radius: 20px; background: #fff8edaa; font-size: 11px; }
-.ann-featured-title { display: block; margin-top: 5px; font: 600 25px/1.4 var(--heading-font-family); }
-.ann-featured-count { display: block; margin: 3px 0 5px; }
-.ann-featured-count strong { font: 62px/1.02 var(--number-font-family); font-variant-numeric: tabular-nums; }
-.ann-featured-count .ann-today { font: 600 36px/1.4 var(--heading-font-family); }
-.ann-featured-count small { font-size: 16px; }
-.ann-featured time { display: block; font-size: 12px; letter-spacing: .03em; }
-.ann-featured .ann-art { width: 100%; height: 150px; aspect-ratio: auto; margin: 0; border-radius: 19px; }
-.ann-featured-empty { padding: 18px 0; color: var(--muted); }
-.ann-featured-empty p { margin: 0 0 4px; }
 
-.ann-content { margin-top: 17px; }
-.ann-list-heading { min-height: 32px; margin-bottom: 8px; }
-.ann-list-heading h2 { margin: 0; font-size: 18px; line-height: 26px; }
-.ann-list-heading > span { font: italic 19px var(--number-font-family); color: var(--muted); font-variant-numeric: tabular-nums; }
-.ann-tools { margin-bottom: 8px; }
-.ann-filter-pills {
+.ann-arch-add-fab {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1px solid rgba(125, 75, 45, 0.18);
+  background: rgba(251, 244, 228, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #5c402c;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(92, 64, 44, 0.1);
+  cursor: pointer;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease;
+}
+
+.ann-arch-add-fab:active {
+  transform: scale(0.92);
+  background: rgba(246, 234, 212, 0.9);
+}
+
+.ann-feedback {
+  position: absolute;
+  top: calc(64px + env(safe-area-inset-top));
+  left: 16px;
+  right: 16px;
+  z-index: 32;
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-bottom: 10px;
-  overflow-x: auto;
-  scrollbar-width: none;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(251, 244, 228, 0.94);
+  border: 1px solid rgba(168, 76, 60, 0.22);
+  color: #7d3629;
+  font-size: 13px;
+  box-shadow: 0 8px 20px rgba(74, 46, 26, 0.12);
 }
-.ann-filter-pills::-webkit-scrollbar { display: none; }
-.ann-filter-pills button {
-  flex: none;
-  min-height: 32px;
-  padding: 4px 12px;
-  border: 1px solid var(--line);
+
+/* ==========================================================================
+   Strict 9:16 Locked Rope Gallery (Pixel-locked to anniversary-arch.webp)
+   ========================================================================== */
+
+.ann-gallery-frame {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100cqw, calc(100cqh * 9 / 16));
+  height: max(100cqh, calc(100cqw * 16 / 9));
+  transform: translate(-50%, -50%);
+  container-type: inline-size;
+  pointer-events: none;
+}
+
+/* Polaroid Slot — anchored at top-center clothespin directly onto rope curve */
+.ann-polaroid-slot {
+  position: absolute;
+  width: 56cqw;
+  height: 70cqw;
+  transform-origin: 50% 0%;
+  pointer-events: auto;
+  transition:
+    left 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    top 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 320ms ease,
+    filter 320ms ease;
+  will-change: transform, left, top, opacity;
+}
+
+.ann-polaroid-slot--center {
+  left: 50%;
+  top: 32.0%;
+  transform: translate(-50%, 0) scale(1) rotate(0deg);
+  z-index: 6;
+  opacity: 1;
+  filter: none;
+}
+
+.ann-polaroid-slot--left {
+  left: 17.5%;
+  top: 29.0%;
+  transform: translate(-50%, 0) scale(0.65) rotate(-7deg);
+  z-index: 3;
+  opacity: 0.88;
+  filter: saturate(0.88) brightness(0.97);
+}
+
+.ann-polaroid-slot--right {
+  left: 82.5%;
+  top: 29.0%;
+  transform: translate(-50%, 0) scale(0.65) rotate(7deg);
+  z-index: 3;
+  opacity: 0.88;
+  filter: saturate(0.88) brightness(0.97);
+}
+
+.ann-polaroid-slot--far-left {
+  left: -12%;
+  top: 25.5%;
+  transform: translate(-50%, 0) scale(0.5) rotate(-12deg);
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ann-polaroid-slot--far-right {
+  left: 112%;
+  top: 25.5%;
+  transform: translate(-50%, 0) scale(0.5) rotate(12deg);
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Miniature Wooden Clothespin biting onto the arch twine rope */
+.ann-clothespin {
+  position: absolute;
+  top: -3.6cqw;
+  left: 50%;
+  width: 4.4cqw;
+  height: 8.4cqw;
+  transform: translateX(-50%);
+  border-radius: 1.1cqw 1.1cqw 0.7cqw 0.7cqw;
+  background: linear-gradient(90deg, #c28a52 0%, #dfb27c 42%, #be844c 100%);
+  border: 1px solid rgba(98, 60, 28, 0.34);
+  box-shadow:
+    0 2px 5px rgba(64, 38, 18, 0.24),
+    inset 0 1px 0 rgba(255, 240, 214, 0.45);
+  z-index: 10;
+  pointer-events: none;
+}
+
+.ann-clothespin::after {
+  content: '';
+  position: absolute;
+  left: 0.4cqw;
+  right: 0.4cqw;
+  top: 44%;
+  height: 1.2cqw;
+  border-radius: 1px;
+  background: linear-gradient(180deg, #8b7b6b 0%, #c8beb4 50%, #746658 100%);
+  opacity: 0.85;
+}
+
+/* Gentle breeze sway on hanging Polaroid */
+.ann-polaroid-sway {
+  width: 100%;
+  height: 100%;
+  perspective: 1100px;
+  transform-origin: 50% 0%;
+  cursor: pointer;
+  animation: ann-breeze 5.8s ease-in-out infinite;
+}
+
+.ann-polaroid-slot--left .ann-polaroid-sway {
+  animation-delay: -1.7s;
+}
+
+.ann-polaroid-slot--right .ann-polaroid-sway {
+  animation-delay: -3.2s;
+}
+
+.ann-polaroid-slot.is-flipped .ann-polaroid-sway {
+  animation: none;
+}
+
+@keyframes ann-breeze {
+  0%, 100% {
+    transform: rotate(-0.75deg);
+  }
+  50% {
+    transform: rotate(0.75deg);
+  }
+}
+
+/* 3D Single-Card Flip Container */
+.ann-polaroid-card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ann-polaroid-card.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.ann-polaroid-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 2.2cqw;
+  background: var(--ann-paper);
+  border: 1px solid rgba(125, 75, 45, 0.16);
+  box-shadow:
+    0 14px 28px rgba(78, 50, 28, 0.18),
+    0 3px 8px rgba(78, 50, 28, 0.1);
+  overflow: hidden;
+}
+
+/* Front Face: Classic Warm Polaroid */
+.ann-polaroid-front {
+  display: flex;
+  flex-direction: column;
+  padding: 3.4cqw 3.4cqw 4.2cqw;
+  gap: 3cqw;
+}
+
+.ann-polaroid-photo {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-radius: 1.2cqw;
+  overflow: hidden;
+  border: 1px solid rgba(122, 86, 56, 0.1);
+  display: grid;
+  place-items: center;
+}
+
+.ann-polaroid-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Subtle warm-paper watercolor tones when no photo is uploaded */
+.ann-polaroid-photo--yearly {
+  background: linear-gradient(155deg, #f3e0d9 0%, #ebcfc8 100%);
+  color: #7c4c48;
+}
+
+.ann-polaroid-photo--birthday {
+  background: linear-gradient(155deg, #f6e7cb 0%, #eed6b0 100%);
+  color: #7f582c;
+}
+
+.ann-polaroid-photo--growth {
+  background: linear-gradient(155deg, #e5ecde 0%, #d5e0ca 100%);
+  color: #4f6448;
+}
+
+.ann-polaroid-photo--life {
+  background: linear-gradient(155deg, #efe5d6 0%, #e5d6c1 100%);
+  color: #6b5340;
+}
+
+.ann-polaroid-stamp {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2.2cqw;
+  text-align: center;
+  padding: 3cqw;
+}
+
+.ann-polaroid-stamp-tag {
+  font-size: 2.8cqw;
+  letter-spacing: 0.16em;
+  padding: 0.8cqw 2.6cqw;
   border-radius: 999px;
-  background: var(--surface);
-  color: var(--muted);
-  font-size: 12px;
+  border: 1px solid currentColor;
+  opacity: 0.65;
+}
+
+.ann-polaroid-stamp-date {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+}
+
+.ann-polaroid-stamp-date span {
+  font: 600 3.2cqw/1.2 var(--number-font-family);
+  letter-spacing: 0.16em;
+  opacity: 0.7;
+}
+
+.ann-polaroid-stamp-date b {
+  font: 600 13.5cqw/1 var(--number-font-family);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  opacity: 0.88;
+}
+
+.ann-polaroid-caption {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 2.2cqw;
+  padding: 0 0.6cqw;
+}
+
+.ann-polaroid-caption-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.ann-polaroid-name {
+  margin: 0;
+  font: 600 4.2cqw/1.28 var(--heading-font-family);
+  color: var(--ann-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ann-polaroid-sub {
+  margin: 0.8cqw 0 0;
+  display: flex;
+  align-items: center;
+  gap: 1.6cqw;
+  font-size: 2.7cqw;
+  color: var(--ann-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ann-polaroid-lunar {
+  color: #8f6b47;
+}
+
+.ann-polaroid-days {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: 0.6cqw;
+  color: #6b462c;
+  white-space: nowrap;
+}
+
+.ann-polaroid-days strong {
+  font: 600 6.8cqw/1 var(--number-font-family);
+  font-variant-numeric: tabular-nums;
+}
+
+.ann-polaroid-days .ann-polaroid-today {
+  font: 600 4.4cqw/1.1 var(--heading-font-family);
+}
+
+.ann-polaroid-days small {
+  font-size: 2.7cqw;
+  color: var(--ann-muted);
+}
+
+/* Back Face: Warm Stationery Paper Detail */
+.ann-polaroid-back {
+  transform: rotateY(180deg);
+  background: var(--ann-paper-back);
+  padding: 4.4cqw 4.2cqw 3.6cqw;
+  display: flex;
+  flex-direction: column;
+  gap: 2.6cqw;
+  color: var(--ann-ink);
+}
+
+.ann-back-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2cqw;
+  padding-bottom: 2cqw;
+  border-bottom: 1px solid var(--ann-hairline);
+}
+
+.ann-back-header h3 {
+  margin: 0;
+  font: 600 4.3cqw/1.3 var(--heading-font-family);
+  color: var(--ann-ink);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ann-back-flip-btn {
+  flex: none;
+  width: 7.2cqw;
+  height: 7.2cqw;
+  border-radius: 999px;
+  border: 0;
+  background: var(--ann-tint);
+  color: var(--ann-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
 }
-.ann-filter-pills button[aria-pressed="true"] {
-  background: var(--brand);
-  border-color: var(--brand);
-  color: var(--on-primary);
+
+.ann-back-flip-btn:active {
+  background: var(--ann-tint-strong);
+}
+
+.ann-back-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.4cqw;
+}
+
+.ann-back-pill {
+  padding: 0.7cqw 2cqw;
+  border-radius: 999px;
+  background: var(--ann-tint);
+  color: var(--ann-muted);
+  font-size: 2.6cqw;
+  line-height: 1.3;
+}
+
+.ann-back-pill--yearly {
+  background: rgba(186, 114, 108, 0.13);
+  color: #7c4743;
+}
+
+.ann-back-pill--birthday {
+  background: rgba(186, 134, 68, 0.14);
+  color: #7a5226;
+}
+
+.ann-back-pill--growth {
+  background: rgba(108, 138, 96, 0.14);
+  color: #486042;
+}
+
+.ann-back-metrics {
+  display: flex;
+  gap: 3cqw;
+  margin: 0;
+  padding: 2cqw 0;
+  border-block: 1px solid var(--ann-hairline);
+}
+
+.ann-back-metrics > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.ann-back-metrics dt {
+  font-size: 2.6cqw;
+  color: var(--ann-muted);
+  margin-bottom: 0.6cqw;
+}
+
+.ann-back-metrics dd {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.8cqw;
+  color: #6b462c;
+}
+
+.ann-back-metrics strong {
+  font: 600 6.8cqw/1.05 var(--number-font-family);
+  font-variant-numeric: tabular-nums;
+}
+
+.ann-back-metrics small {
+  font-size: 2.7cqw;
+  color: var(--ann-muted);
+}
+
+.ann-back-dates {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2cqw;
+}
+
+.ann-back-dates p {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 2.8cqw;
+  color: var(--ann-muted);
+}
+
+.ann-back-dates time {
+  color: var(--ann-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.ann-back-note {
+  margin: 0;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  font-size: 2.9cqw;
+  line-height: 1.5;
+  color: #624a38;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ann-back-note::-webkit-scrollbar {
+  display: none;
+}
+
+.ann-back-actions {
+  margin-top: auto;
+  padding-top: 2cqw;
+  border-top: 1px solid var(--ann-hairline);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.6cqw;
+}
+
+.ann-back-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2cqw;
+  min-height: 8cqw;
+  padding: 1.2cqw 1.6cqw;
+  border: 0;
+  border-radius: 1.8cqw;
+  background: var(--ann-tint);
+  color: #5c402c;
+  font-size: 2.8cqw;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 140ms ease;
+}
+
+.ann-back-action:active {
+  transform: scale(0.96);
+  background: var(--ann-tint-strong);
+}
+
+.ann-back-action--danger {
+  color: #a4493b;
+  background: rgba(164, 73, 59, 0.07);
+}
+
+/* ==========================================================================
+   Empty State: Single Centered Dashed Warm-Paper Polaroid
+   ========================================================================== */
+
+.ann-polaroid-empty-card {
+  width: 100%;
+  height: 100%;
+  padding: 3.6cqw 3.6cqw 4.8cqw;
+  border-radius: 2.2cqw;
+  border: 1.5px dashed rgba(125, 75, 45, 0.34);
+  background: rgba(251, 244, 228, 0.74);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3.4cqw;
+  color: #6c4d36;
+  box-shadow: 0 12px 24px rgba(78, 50, 28, 0.1);
+  cursor: pointer;
+  transition: transform 180ms ease, background-color 180ms ease;
+}
+
+.ann-polaroid-empty-card:active {
+  transform: scale(0.98);
+  background: rgba(251, 244, 228, 0.88);
+}
+
+.ann-polaroid-empty-photo {
+  flex: 1;
+  width: 100%;
+  border-radius: 1.2cqw;
+  background: rgba(122, 86, 56, 0.05);
+  border: 1px dashed rgba(125, 75, 45, 0.2);
+  display: grid;
+  place-items: center;
+  color: rgba(108, 77, 54, 0.65);
+}
+
+.ann-polaroid-empty-label {
+  font-size: 3.6cqw;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: #6c4d36;
+}
+
+/* ==========================================================================
+   Pagination Dots (Strictly above cobblestone path & away from pink lily)
+   ========================================================================== */
+
+.ann-gallery-dots {
+  position: absolute;
+  top: 76.2%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 2cqw;
+  padding: 1.4cqw 3cqw;
+  border-radius: 999px;
+  background: rgba(251, 244, 228, 0.56);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  pointer-events: auto;
+}
+
+.ann-gallery-dot {
+  width: 1.7cqw;
+  height: 1.7cqw;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(108, 77, 54, 0.3);
+  cursor: pointer;
+  transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1), background-color 220ms ease;
+}
+
+.ann-gallery-dot.is-active {
+  width: 4.8cqw;
+  background: #7d563b;
+}
+
+.ann-gallery-counter {
+  font: 500 3cqw/1.2 var(--number-font-family);
+  font-variant-numeric: tabular-nums;
+  color: #6c4d36;
+}
+
+/* ==========================================================================
+   Warm-Paper Modals (Strict AGENTS.md Redlines:
+   No #FFFFFF patches, no box-in-box, no scrollbars, no double-ring focus)
+   ========================================================================== */
+
+.modal.ann-modal {
+  background: #fbf4e4;
+  color: var(--ann-ink);
+  scrollbar-width: none;
+}
+
+.modal.ann-modal::-webkit-scrollbar,
+.modal.ann-modal *::-webkit-scrollbar {
+  display: none;
+}
+
+.modal.ann-modal .modal-header .icon-button {
+  flex: none;
+}
+
+.modal.ann-modal > p {
+  overflow-wrap: anywhere;
+  color: #6a5240;
+}
+
+.ann-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ann-form-title-field {
+  display: block;
+}
+
+.modal.ann-modal .ann-title-input {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 2px 10px;
+  border: 0;
+  border-bottom: 1px solid rgba(122, 86, 56, 0.22);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ann-ink);
+  font-size: 17px;
+  font-weight: 500;
+  outline: none;
+  box-shadow: none;
+}
+
+.modal.ann-modal .ann-title-input:focus {
+  background: transparent;
+  border-bottom-color: #7d563b;
+  outline: none;
+  box-shadow: none;
+}
+
+.modal.ann-modal.modal--sheet:has(.modal-actions) {
+  padding-bottom: 0;
+  scroll-padding-bottom: 68px;
+}
+
+.modal.ann-modal .modal-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: #fbf4e4;
+  padding: 8px 0 max(16px, var(--safe-bottom));
+}
+
+.modal.ann-modal .ann-title-input::placeholder {
+  color: rgba(138, 112, 91, 0.65);
+}
+
+.ann-row-label {
+  font-size: 14px;
+  font-weight: 500;
+  color: #6e5542;
+}
+
+.ann-theme-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ann-theme-grid {
+  display: flex;
+  gap: 6px;
+}
+
+.ann-theme-opt {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--ann-tint);
+  color: var(--ann-muted);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.ann-theme-opt[aria-pressed='true'] {
+  border-color: rgba(125, 86, 59, 0.28);
+  background: rgba(125, 86, 59, 0.16);
+  color: #543925;
   font-weight: 600;
 }
-.ann-search {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  min-width: 0;
-  min-height: var(--field-height);
-  padding: 0 8px;
-  border: 1px solid var(--control);
-  border-radius: var(--control-radius);
-  color: var(--muted);
-  background: var(--surface);
-  transition: border-color var(--motion-micro) var(--ease-standard), box-shadow var(--motion-micro) var(--ease-standard);
-}
-.ann-search svg { flex: none; }
-.ann-search input { width: 100%; min-width: 0; min-height: 44px; padding: 6px 8px; border: 0; background: transparent; color: var(--ink); }
-.ann-search:focus-within { outline: 3px solid var(--focus); outline-offset: 1px; }
-.ann-search input:focus-visible { outline: none; }
-.ann-filter-clear { margin-bottom: 8px; animation: cozy-pop-in var(--motion-micro) var(--ease-standard); }
-.ann-card-main {
-  display: grid;
-  grid-template-columns: 54px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 59px;
-  padding: 10px 0;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  background: transparent;
-  text-align: left;
-}
-.ann-card-main:active:not(:disabled) { transform: scale(0.988); }
-@media (hover: hover) {
-  .ann-grid .ann-card-main:hover { border-color: color-mix(in srgb, var(--brand) 32%, var(--line)); box-shadow: 0 3px 10px color-mix(in srgb, var(--overlay) 6%, transparent); }
-}
-.ann-ticket {
-  display: grid;
-  align-content: center;
-  min-height: 59px;
-  padding: 5px;
-  border-radius: 16px 16px 5px 5px;
-  background: var(--subtle);
-  color: var(--muted);
-  text-align: center;
-}
-.ann-ticket > span { font: bold 11px var(--number-font-family); letter-spacing: .09em; }
-.ann-ticket > b { font: 24px/1 var(--number-font-family); font-variant-numeric: tabular-nums; }
-.ann-ticket--birthday { background: #f8e6c8; color: #80502d; }
-.ann-ticket--yearly { background: var(--ann-bg); color: var(--ann-ink); }
-.ann-ticket--growth { background: var(--sage-bg); color: var(--sage-ink); }
-.ann-ticket--life { background: var(--subtle); color: var(--muted); }
-.ann-card-copy { min-width: 0; }
-.ann-card-copy strong { display: block; font-size: 16px; line-height: 1.4; font-weight: 650; }
-.ann-card-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 3px; }
-.ann-theme-badge { display: inline-block; padding: 1px 6px; border-radius: 6px; font-size: 10px; font-weight: 600; }
-.ann-theme-badge--birthday { background: #f8e6c8; color: #80502d; }
-.ann-theme-badge--yearly { background: var(--ann-bg); color: var(--ann-ink); }
-.ann-theme-badge--growth { background: var(--sage-bg); color: var(--sage-ink); }
-.ann-theme-badge--life { background: var(--subtle); color: var(--muted); }
-.ann-card-copy small, .ann-count, .ann-empty, .ann-hint { color: var(--muted); font-size: 13px; }
-.ann-card-copy > small { display: block; }
-.ann-count { display: flex; align-items: baseline; justify-content: flex-end; gap: 4px; text-align: right; white-space: nowrap; color: var(--ink); }
-.ann-count b { font: 32px/1.1 var(--number-font-family); font-variant-numeric: tabular-nums; }
-.ann-count small { font-size: 12px; font-weight: 400; }
-.ann-card-copy .ann-lunar-label { display: inline-block; padding: 1px 6px; border-radius: 6px; background: #f6ead9; color: #92724c; font-size: 10px; }
-.ann-list:not(.ann-grid) { padding: 0 10px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); }
-.ann-list:not(.ann-grid) .ann-card:last-child .ann-card-main { border-bottom: 0; }
-.ann-grid .ann-count { justify-content: flex-start; }
-@media (max-width: 374px) {
-  .ann-card-copy strong { font-size: 17px; }
-  .ann-count b { font-size: 30px; }
-  .ann-card-main { gap: 8px; grid-template-columns: 46px minmax(0, 1fr) auto; }
-  .ann-featured { padding: 17px; }
-  .ann-featured-title { font-size: 23px; }
-  .ann-featured-count strong { font-size: 56px; }
-}
-.ann-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.ann-grid .ann-empty { grid-column: 1 / -1; }
-.ann-grid .ann-card-main {
-  height: 100%;
-  grid-template-columns: 1fr;
-  align-content: start;
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-}
-.ann-grid .ann-ticket { width: 50px; }
-.ann-grid .ann-count { text-align: left; }
-.ann-empty { margin: 12px 0; }
-.ann-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
+/* Frameless hairline rows — zero box-in-box */
+.ann-form-rows {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--ann-hairline);
+}
+
+.ann-edit-row,
+.ann-form .ann-repeat {
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--ann-hairline);
+  border-radius: 0;
+  background: transparent;
+  font-size: 14px;
+}
+
+.ann-form .ann-repeat {
+  cursor: pointer;
+}
+
+.modal.ann-modal .ann-repeat input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: #7d563b;
+  outline: none;
+  box-shadow: none;
+}
+
+.ann-date-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--ann-ink);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.ann-date-trigger > span {
+  display: inline-block;
+  color: var(--ann-muted);
+  transition: transform var(--motion-check) var(--ease-standard);
+}
+
+.ann-date-trigger[aria-expanded='true'] > span {
+  transform: rotate(90deg);
+}
+
+.ann-segment {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--ann-tint);
+  border: 0;
+}
+
+.ann-segment button {
+  min-width: 60px;
+  min-height: 30px;
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ann-muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.ann-segment button[aria-pressed='true'] {
+  background: rgba(125, 86, 59, 0.18);
+  color: #543925;
+  font-weight: 600;
+}
+
+/* Frameless inline DateWheelPicker — NO outer rounded box, NO white fill */
+.ann-date-picker {
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1px solid var(--ann-hairline);
+  border-radius: 0;
+  background: transparent;
+  animation: cozy-reveal-down var(--motion-list) var(--ease-standard);
+}
+
+.ann-date-picker header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  font-size: 14px;
+  color: var(--ann-ink);
+}
+
+.ann-date-picker header button {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.ann-picker-cancel {
+  background: transparent;
+  color: var(--ann-muted);
+}
+
+.ann-picker-confirm {
+  background: #7d563b;
+  color: #fbf4e4;
+}
+
+.ann-date-picker .ann-segment {
+  display: flex;
+  width: 100%;
+  margin-bottom: 6px;
+}
+
+.ann-date-picker .ann-segment button {
+  flex: 1;
+}
+
+.ann-wheels {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 1fr;
+  margin-top: 6px;
+}
+
+.ann-wheels::before {
+  position: absolute;
+  inset: 80px 4px;
+  height: 40px;
+  border-radius: 10px;
+  background: rgba(122, 86, 56, 0.09);
+  content: '';
+  pointer-events: none;
+}
+
+.ann-wheel {
+  position: relative;
+  height: 200px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  touch-action: pan-y;
+  outline: none;
+  mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
+  -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
+}
+
+.ann-wheel::-webkit-scrollbar {
+  display: none;
+}
+
+.ann-wheel [role='option'] {
+  height: 40px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: #a08b78;
+  font-size: 15px;
+  cursor: pointer;
+  transform: scale(0.94);
+  opacity: 0.76;
+  transition:
+    color var(--motion-micro) var(--ease-standard),
+    transform var(--motion-micro) var(--ease-standard),
+    opacity var(--motion-micro) var(--ease-standard);
+}
+
+.ann-wheel [aria-selected='true'] {
+  color: #4a3525;
+  font-weight: 600;
+  transform: scale(1.08);
+  opacity: 1;
+}
+
+.ann-picker-hint {
+  text-align: center;
+  color: var(--ann-muted);
+  font-size: 11px;
+  margin: 6px 0 0;
+}
+
+.ann-advanced {
+  color: var(--ann-muted);
+  font-size: 13px;
+}
+
+.ann-advanced summary {
+  cursor: pointer;
+  padding: 4px 0;
+}
+
+.ann-advanced-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 13px;
+}
+
+.modal.ann-modal .ann-advanced-field input,
+.modal.ann-modal .ann-note-field textarea {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid rgba(122, 86, 56, 0.16);
+  border-radius: 12px;
+  background: rgba(122, 86, 56, 0.05);
+  color: var(--ann-ink);
+  font-size: 14px;
+  outline: none;
+  box-shadow: none;
+}
+
+.modal.ann-modal .ann-advanced-field input:focus,
+.modal.ann-modal .ann-note-field textarea:focus {
+  border-color: rgba(125, 86, 59, 0.44);
+  outline: none;
+  box-shadow: none;
+}
+
+.ann-note-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ann-note-field textarea {
+  min-height: 68px;
+  resize: none;
+}
+
+/* Photo Editor Modal — 1:1 Square WYSIWYG Preview & Custom Warm Sliders */
 .ann-art {
+  position: relative;
   display: grid;
   place-items: center;
   width: 100%;
-  aspect-ratio: 4 / 3;
+  max-width: 280px;
+  margin: 0 auto;
+  aspect-ratio: 1 / 1;
   overflow: hidden;
-  border-radius: 4px 15px 4px 4px;
-  background: var(--ann-tint);
-}
-.ann-art > .asset { width: 100%; height: auto; max-height: 100%; }
-.ann-art > .ann-art-photo { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; pointer-events: none; }
-.ann-art--interactive { cursor: grab; touch-action: none; user-select: none; }
-.ann-art--interactive:active { cursor: grabbing; }
-.ann-detail-meta { margin-top: 17px; color: var(--muted); font-size: 13px; }
-.ann-detail-meta p { margin: 0 0 4px; }
-.ann-numbers {
-  display: flex;
-  gap: 12px;
-  margin: 20px 0;
-  padding: 16px 0;
-  border-block: 1px solid var(--line);
-}
-.ann-numbers > div { flex: 1; min-width: 0; }
-.ann-numbers dt { color: var(--muted); font-size: 13px; }
-.ann-numbers dd { margin: 0; }
-.ann-numbers strong { font: 42px/1.15 var(--number-font-family); color: var(--ann-text); font-variant-numeric: tabular-nums; }
-.ann-detail-note { white-space: pre-wrap; font-size: 15px; }
-.ann-detail-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.button.ann-destructive-link { color: var(--danger); }
-.ann-feedback { margin-bottom: 12px; }
-.ann-modal .modal-header .icon-button { flex: none; }
-.ann-modal > p { overflow-wrap: anywhere; }
-.ann-form { display: flex; flex-direction: column; gap: 12px; }
-.ann-theme-field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; }
-.ann-theme-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.ann-theme-opt {
-  min-height: 36px;
-  border: 1px solid var(--line);
   border-radius: 12px;
-  background: var(--canvas);
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  background: rgba(122, 86, 56, 0.06);
+  border: 1px solid rgba(122, 86, 56, 0.14);
+}
+
+.ann-art--empty-picker {
+  border: 1.5px dashed rgba(122, 86, 56, 0.28);
   cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
 }
-.ann-theme-opt[aria-pressed="true"] {
-  border-color: var(--brand);
-  background: var(--brand-soft);
-  color: var(--brand);
-  font-weight: 700;
+
+.ann-art--empty-picker:active {
+  background: rgba(122, 86, 56, 0.1);
 }
-.ann-form label { display: block; min-width: 0; font-size: 14px; font-weight: 600; }
-.ann-form label :is(input:not([type=checkbox]), select, textarea) { display: block; width: 100%; margin-top: 4px; }
-.ann-form textarea { min-height: 70px; }
-.ann-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8em), 1fr)); gap: 8px; }
-.ann-form .ann-repeat {
+
+.ann-art--empty-picker input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: inherit;
+}
+
+.ann-art > .ann-art-photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.ann-art-empty {
   display: flex;
-  min-height: var(--touch);
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: var(--control-radius);
-  cursor: pointer;
+  color: rgba(122, 86, 56, 0.58);
+  font-size: 13px;
 }
-.ann-repeat input { width: 22px; height: 22px; accent-color: var(--brand); }
-.ann-photo-picker {
-  position: relative;
+
+.ann-art--interactive {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.ann-art--interactive:active {
+  cursor: grabbing;
+}
+
+.ann-photo-inline-actions {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: var(--touch);
+  gap: 12px;
   margin-top: 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--control-radius);
-  background: var(--surface);
+}
+
+.ann-photo-inline-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ann-tint);
+  color: #5c402c;
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
 }
-.ann-photo-picker:focus-within { outline: 3px solid var(--focus); outline-offset: 1px; }
-.ann-photo-picker input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: inherit; }
-.ann-photo-controls { display: grid; gap: 4px; margin-top: 8px; }
-.ann-photo-controls label { display: flex; align-items: center; gap: 8px; font-size: 14px; }
-.ann-photo-controls input { flex: 1; min-width: 0; min-height: var(--touch); accent-color: var(--brand); }
-.ann-photo-controls button { justify-self: start; }
 
-.ann-edit-row { display: flex; min-height: 48px; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 14px; font-size: 14px; }
-.ann-date-trigger { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: 40px; padding: 0; border: 0; background: transparent; color: var(--ink); font-size: 13px; }
-.ann-date-trigger > span { display: inline-block; transition: transform var(--motion-check) var(--ease-standard); }
-.ann-date-trigger[aria-expanded="true"] > span { transform: rotate(90deg); }
-.ann-segment { display: flex; padding: 3px; border-radius: 13px; background: #f5ecdf; border: 1px solid #e9dbc9; }
-.ann-segment button { flex: 1; min-width: 65px; min-height: 34px; padding: 4px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 13px; }
-.ann-segment button[aria-pressed=true] { background: #ecd2b2; color: #60452f; box-shadow: 0 1px 3px #8a624715; }
-.ann-date-picker { padding: 12px; border: 1px solid var(--line); border-radius: 20px; background: #fffaf2; animation: cozy-reveal-down var(--motion-list) var(--ease-standard); }
-.ann-date-picker header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-.ann-date-picker header button { min-height: 36px; padding: 5px 12px; border: 0; border-radius: 12px; }
-.ann-picker-cancel { background: transparent; color: var(--muted); }
-.ann-picker-confirm { background: #a87b59; color: white; }
-.ann-wheels { position: relative; display: grid; grid-template-columns: 1.15fr 1fr 1fr; margin-top: 8px; }
-.ann-wheels::before { position: absolute; inset: 80px 0; height: 40px; border-radius: 14px; background: #f1e5d5; content: ''; pointer-events: none; }
-.ann-wheel { position: relative; height: 200px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); }
-.ann-wheel::-webkit-scrollbar { display: none; }
-.ann-wheel [role=option] { height: 40px; display: flex; justify-content: center; align-items: center; color: #a79a8d; font-size: 16px; cursor: pointer; transform: scale(0.94); opacity: 0.78; transition: color var(--motion-micro) var(--ease-standard), transform var(--motion-micro) var(--ease-standard), opacity var(--motion-micro) var(--ease-standard); }
-.ann-wheel [aria-selected=true] { color: #594332; font-weight: 650; transform: scale(1.12); opacity: 1; }
-.ann-picker-hint { text-align: center; color: var(--muted); font-size: 11px; margin: 8px 0 0; }
-.ann-advanced { color: var(--muted); font-size: 12px; }
-.ann-advanced summary { cursor: pointer; padding: 8px 0; }
-.ann-advanced p { font-size: 11px; }
+.ann-photo-inline-btn input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: inherit;
+}
 
-.ann-featured:not(.ann-featured--photo) .ann-featured-copy { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 3px 12px; }
-.ann-featured:not(.ann-featured--photo) .ann-featured-meta { justify-self: start; grid-column: 1; }
-.ann-featured:not(.ann-featured--photo) .ann-featured-title { grid-column: 1; margin: 0; }
-.ann-featured:not(.ann-featured--photo) .ann-featured-count { grid-column: 2; grid-row: 1 / 3; margin: 0; }
-.ann-featured:not(.ann-featured--photo) time { grid-column: 1 / -1; margin-top: 7px; }
+.ann-photo-inline-btn--danger {
+  background: rgba(164, 73, 59, 0.08);
+  color: #a4493b;
+}
+
+.ann-photo-controls {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ann-hairline);
+}
+
+.ann-photo-controls label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--ann-muted);
+}
+
+.modal.ann-modal .ann-range-slider {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  outline: none;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.modal.ann-modal .ann-range-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(122, 86, 56, 0.18);
+}
+
+.modal.ann-modal .ann-range-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: #7d563b;
+  border: 2px solid #fbf4e4;
+  box-shadow: 0 1px 4px rgba(74, 46, 26, 0.28);
+}
+
+.modal.ann-modal .ann-range-slider::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(122, 86, 56, 0.18);
+  border: 0;
+}
+
+.modal.ann-modal .ann-range-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #7d563b;
+  border: 2px solid #fbf4e4;
+  box-shadow: 0 1px 4px rgba(74, 46, 26, 0.28);
+}
+
+.ann-hint {
+  color: var(--ann-muted);
+  font-size: 13px;
+  margin: 8px 0 0;
+}
+
+.button.ann-destructive-link {
+  color: #a4493b;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ann-polaroid-sway {
+    animation: none;
+  }
+
+  .ann-polaroid-slot,
+  .ann-polaroid-card,
+  .ann-gallery-dot {
+    transition: none;
+  }
+}

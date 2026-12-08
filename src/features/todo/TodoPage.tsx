@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
-import { Asset } from '../../components/Asset';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, PenTool, Plus } from 'lucide-react';
 import { Button } from '../../components/Button';
 import { Modal } from '../../components/Modal';
 import { todoBaseline, type Todo } from '../../data/database';
@@ -20,12 +19,26 @@ import './todo.css';
 export type TodoStore = Omit<ReturnType<typeof useTodos>, 'saveError'> & { saveError?: string };
 export type InitialDialog = 'add' | 'edit' | 'delete' | 'undo' | undefined;
 
-export default function TodoPage({initialDialog,initialAll=false}:{initialDialog?:InitialDialog;initialAll?:boolean}) {
+export default function TodoPage({
+  initialDialog,
+  initialAll = false,
+}: {
+  initialDialog?: InitialDialog;
+  initialAll?: boolean;
+}) {
   const store = useTodos();
   return <TodoView store={store} initialDialog={initialDialog} initialAll={initialAll}/>;
 }
 
-export function TodoView({ store, initialDialog, initialAll=false }: { store: TodoStore; initialDialog?: InitialDialog; initialAll?: boolean }) {
+export function TodoView({
+  store,
+  initialDialog,
+  initialAll = false,
+}: {
+  store: TodoStore;
+  initialDialog?: InitialDialog;
+  initialAll?: boolean;
+}) {
   const savedSession = getPageSession('todo');
   const [date, setDate] = useState(() => {
     const currentToday = todayKey();
@@ -40,6 +53,7 @@ export function TodoView({ store, initialDialog, initialAll=false }: { store: To
   );
   const [editing, setEditing] = useState<Todo | null>(store.todos[0] ?? null);
   const [completedOpen, setCompletedOpen] = useState(() => savedSession?.completedOpen ?? false);
+  const [allDoneCollapsed, setAllDoneCollapsed] = useState(false);
   const [previewUndos, setPreviewUndos] = useState<UndoRecord[]>(
     initialDialog === 'undo' && store.todos[0]?.id ? [{ token: 0, snapshot: {...store.todos[0],completed:false}, label: '已完成待办', kind:'toggle', expiresAt:Date.now()+5000 }] : [],
   );
@@ -53,6 +67,11 @@ export function TodoView({ store, initialDialog, initialAll=false }: { store: To
     .filter(todo => !todo.completed && (view === 'all' || todo.date === date))
     .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt), [scopedTodos, date, view]);
   const completed = useMemo(() => (view === 'all' ? scopedTodos : dateTodos).filter(todo => todo.completed), [dateTodos, scopedTodos, view]);
+  const allCompleted = pending.length === 0 && completed.length > 0;
+  const isCompletedOpen = allCompleted ? !allDoneCollapsed : completedOpen;
+  useEffect(() => {
+    setAllDoneCollapsed(false);
+  }, [allCompleted, date, view, categoryId]);
   const categoryCount=(id:string)=>store.todos.filter(todo=>!todo.completed&&(view==='all'||todo.date===date)&&(id==='all'||(todo.categoryId??DEFAULT_CATEGORY)===id)).length;
   const totalForDate = dateTodos.length;
   const completedForDate = dateTodos.filter(todo => todo.completed).length;
@@ -115,27 +134,32 @@ export function TodoView({ store, initialDialog, initialAll=false }: { store: To
     category={categoryNames.get(todo.categoryId ?? DEFAULT_CATEGORY) ?? categoryNames.get(DEFAULT_CATEGORY) ?? '生活'}
     showDate={view === 'all'} onToggle={toggle} onEdit={openEdit} onDelete={remove} onRequestDelete={openDelete}/>;
 
+  const emptyCopy = categoryId !== 'all'
+    ? '该分类暂无待办'
+    : view === 'all'
+      ? '暂无未完成事项'
+      : date === today
+        ? '今日暂无待办'
+        : '当日暂无待办';
+
   return <>
     <section className="todo-page" aria-label="待办页面">
-      <header className="todo-heading">
-        <div>
-          <p>{Number(date.slice(0, 4))} 年 {Number(date.slice(5, 7))} 月 · {formatDate(date)} · {weekday(date)}</p>
-          <h1>待办</h1>
-        </div>
-        <div className="todo-heading-actions">
-          {date !== today && <Button variant="soft" className="todo-today-btn" aria-label="今天" onClick={() => selectDate(today)}>回今天</Button>}
-          <Button aria-label="新增待办" onClick={() => { setEditing(null); setDialog('add'); }}><Plus size={18} strokeWidth={2}/>新增</Button>
-        </div>
-      </header>
       <div className="task-area">
         <section className="date-section" aria-label="日期与视图">
           <div className="todo-week-card">
             <div className="todo-month">
-              <strong>{Number(date.slice(0, 4))} 年 {Number(date.slice(5, 7))} 月</strong>
-              <div>
-                <button type="button" className="icon-button" aria-label="前一天" disabled={!isDateKey(previous)} onClick={() => selectDate(previous)}><ChevronLeft size={19}/></button>
-                <button type="button" className="icon-button" aria-label="后一天" disabled={!isDateKey(next)} onClick={() => selectDate(next)}><ChevronRight size={19}/></button>
-                <button type="button" className="icon-button" aria-label="选择日期" onClick={() => setDialog('calendar')}><CalendarDays size={19}/></button>
+              <strong className="todo-date-headline">
+                {Number(date.slice(0, 4))}年{Number(date.slice(5, 7))}月{Number(date.slice(8, 10))}日 · {weekday(date)}
+              </strong>
+              <div className="todo-month-nav">
+                {date !== today && (
+                  <button type="button" className="todo-inline-today" aria-label="今天" onClick={() => selectDate(today)}>
+                    回今天
+                  </button>
+                )}
+                <button type="button" className="icon-button" aria-label="前一天" disabled={!isDateKey(previous)} onClick={() => selectDate(previous)}><ChevronLeft size={18}/></button>
+                <button type="button" className="icon-button" aria-label="后一天" disabled={!isDateKey(next)} onClick={() => selectDate(next)}><ChevronRight size={18}/></button>
+                <button type="button" className="icon-button" aria-label="选择日期" onClick={() => setDialog('calendar')}><CalendarDays size={18}/></button>
               </div>
             </div>
             <TodoWeek date={date} today={today} followsDate={view === 'date'} todos={scopedTodos} onSelect={selectDate}/>
@@ -155,7 +179,7 @@ export function TodoView({ store, initialDialog, initialAll=false }: { store: To
                 </Button>
               )}
             </div>
-            <button type="button" className="icon-button" aria-label="添加或管理分类" onClick={() => setDialog('categories')}><Plus size={20}/></button>
+            <button type="button" className="icon-button" aria-label="添加或管理分类" onClick={() => setDialog('categories')}><Plus size={19}/></button>
           </div>
         </section>
         <section aria-label="待办列表">
@@ -163,7 +187,7 @@ export function TodoView({ store, initialDialog, initialAll=false }: { store: To
           {store.saveStatus && !store.error && <p className="todo-save-status" role="status">{store.saveStatus}</p>}
           {store.loading ? <p className="loading-message" role="status">正在读取待办…</p> : <>
             <div className="list-heading">
-              <h2>{view === 'all' ? '全部未完成' : date === today ? '今天要做' : formatDate(date)}</h2>
+              <h2>{view === 'all' ? '全部未完成' : date === today ? '今日待办' : formatDate(date)}</h2>
               {totalForDate > 0 && view === 'date' ? (
                 <div className="daily-progress-pill">
                   <span>{completedForDate}/{totalForDate}</span>
@@ -171,37 +195,57 @@ export function TodoView({ store, initialDialog, initialAll=false }: { store: To
                 </div>
               ) : <span>{pending.length}</span>}
             </div>
-            {pending.length > 0 ? <div className="task-list">{pending.map(renderRow)}</div>
-              : <div className="todo-empty-card">
-                  <Asset name="cat" className="todo-empty-cats" />
-                  <p className="todo-empty">{categoryId !== 'all'
-                    ? `「${categoryNames.get(categoryId) ?? '当前'}」分类${view === 'all' ? '还没有未完成的待办' : '这一天没有未完成的小事'}`
-                    : view === 'all' ? '还没有未完成的待办' : '这一天还没有未完成的小事，慢慢休息吧'}</p>
-                  {categoryId !== 'all' && <Button variant="soft" onClick={() => setCategoryId('all')}>查看全部分类</Button>}
-                </div>}
-            {completed.length > 0 && <div className="completed-section">
-              <button type="button" className="completed-heading" aria-expanded={completedOpen} onClick={() => setCompletedOpen(!completedOpen)}>
-                <span>{view === 'all' ? '已完成（可恢复）' : '已完成'}</span><ChevronDown size={16} className={completedOpen ? '' : 'is-collapsed'}/>{' '}<span>{completed.length}</span>
-              </button>
-              {completedOpen && <div className="task-list task-list--done">{completed.map(renderRow)}</div>}
-            </div>}
+            {pending.length > 0 ? (
+              <div className="task-list">{pending.map(renderRow)}</div>
+            ) : completed.length === 0 ? (
+              <div className="todo-empty-card">
+                <p className="todo-empty">{emptyCopy}</p>
+                {categoryId !== 'all' && <Button variant="soft" onClick={() => setCategoryId('all')}>查看全部</Button>}
+              </div>
+            ) : null}
+            {completed.length > 0 && (
+              <div className={`completed-section${allCompleted ? ' completed-section--primary' : ''}`}>
+                <button
+                  type="button"
+                  className="completed-heading"
+                  aria-expanded={isCompletedOpen}
+                  onClick={() => {
+                    if (allCompleted) setAllDoneCollapsed(v => !v);
+                    else setCompletedOpen(v => !v);
+                  }}
+                >
+                  <span>已完成</span>
+                  <ChevronDown size={16} className={isCompletedOpen ? '' : 'is-collapsed'}/>
+                  <span>{completed.length}</span>
+                </button>
+                {isCompletedOpen && <div className="task-list task-list--done">{completed.map(renderRow)}</div>}
+              </div>
+            )}
           </>}
         </section>
       </div>
+      <button
+        type="button"
+        className="todo-fab-pen"
+        aria-label="新增待办"
+        onClick={() => { setEditing(null); setDialog('add'); }}
+      >
+        <PenTool size={20} strokeWidth={1.85} aria-hidden="true"/>
+      </button>
       {initialDialog === 'undo' && <div className="undo-stack" aria-label="操作撤销" data-count={previewUndos.length}>{previewUndos.map(record=><UndoToast key={record.token} label={record.label} task={record.snapshot.text} expiresAt={record.expiresAt} onUndo={()=>setPreviewUndos([])} onExpire={()=>setPreviewUndos([])}/>)}</div>}
     </section>
     {(dialog === 'add' || dialog === 'edit') && <TodoForm todo={dialog === 'edit' ? editing : null} date={date} categories={store.categories} defaultCategoryId={categoryId==='all'?DEFAULT_CATEGORY:categoryId} onSave={store.save} saveError={store.saveError} onClose={() => setDialog(null)}/>}
     {dialog==='categories'&&<CategoryManager categories={store.categories} onSave={store.saveCategory} onRemove={id => store.removeCategory(id, reassignedCategories)} onClose={()=>setDialog(null)}/>}
     {dialog === 'calendar' && <CalendarPicker value={date} onSelect={selectDate} onClose={() => setDialog(null)}/>}
-    {dialog === 'delete' && editing && <Modal title="删除这件待办？" layout="confirm" canClose={() => !deleting} onClose={closeDelete}>
-      <p className="todo-delete-preview">「{editing.text}」将从列表移除。删除后可在提示栏撤销。</p>
+    {dialog === 'delete' && editing && <Modal title="删除待办" layout="confirm" canClose={() => !deleting} onClose={closeDelete}>
+      <p className="todo-delete-preview">删除「{editing.text}」？删除后可撤销。</p>
       {store.error && <p className="error-message" role="alert">{store.error}</p>}
       <div className="confirm-actions"><Button variant="soft" disabled={deleting} data-autofocus onClick={closeDelete}>取消</Button><Button variant="danger" disabled={deleting} onClick={async () => {
         setDeleting(true);
         const success = await (confirmDelete.current?.() ?? remove(editing));
         setDeleting(false);
         if (success) closeDelete();
-      }}>确认删除</Button></div>
+      }}>删除</Button></div>
     </Modal>}
   </>;
 }

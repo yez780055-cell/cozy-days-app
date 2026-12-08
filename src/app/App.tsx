@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { BookImage, Droplet, House, ListTodo, Smartphone } from 'lucide-react';
+import { Smartphone } from 'lucide-react';
 import { Button } from '../components/Button';
 import { HomePage, type HomeStartup } from '../features/home/HomePage';
 import { anniversaryRepository, todoRepository } from '../data/database';
@@ -16,6 +16,9 @@ import { backFromAndroidHome, resetAndroidExit, useAndroidBack } from '../native
 import { UndoToast } from '../features/todo/UndoToast';
 import { useCloudAccount } from '../features/cloud/CloudAccount';
 import { clearTodoUndoError, expireTodoUndo, performTodoUndo, useTodoUndo } from './todoUndo';
+import { WorldFocusShell } from '../world/WorldFocusShell';
+import { useWorldSummary } from '../world/useWorldSummary';
+import type { WorldZone } from '../world/types';
 
 const PreviewStates = import.meta.env.DEV ? lazy(() => import('../dev/PreviewStates')) : null;
 // Share only concurrent startup reads for the same account database, including
@@ -32,17 +35,14 @@ function readStartupData(): HomeStartup {
   return read;
 }
 const devices = [{ name:'小屏', width:360, height:740 }, { name:'标准', width:393, height:852 }, { name:'大屏', width:430, height:932 }];
-const navTabs = [
-  { id: 'home' as const, label: '首页', Icon: House },
-  { id: 'todo' as const, label: '待办', Icon: ListTodo },
-  { id: 'period' as const, label: '生理期', Icon: Droplet },
-  { id: 'anniversary' as const, label: '纪念日', Icon: BookImage },
-];
-const tabOrder: Record<'home' | 'todo' | 'period' | 'anniversary', number> = { home: 0, todo: 1, period: 2, anniversary: 3 };
-type ViewTransition = '' | 'forward' | 'backward' | 'tab-left' | 'tab-right';
+type AppPage = 'home' | WorldZone | 'settings';
+type ViewTransition = '' | 'forward' | 'backward' | 'fade';
+
 export default function App() {
   const preview = import.meta.env.DEV && new URLSearchParams(location.search).has('preview');
-  const [page, setPage] = useState<'home' | 'todo' | 'period' | 'anniversary' | 'settings'>('home');
+  const [page, setPage] = useState<AppPage>('home');
+  const [zoneOriginRect, setZoneOriginRect] = useState<import('../world/types').WorldZoneOriginRect | null>(null);
+  const [subpageClosing, setSubpageClosing] = useState(false);
   const [viewTransition, setViewTransition] = useState<ViewTransition>('');
   const [reloadRequired, setReloadRequired] = useState(false);
   const [restoreEpoch, setRestoreEpoch] = useState(0);
@@ -51,7 +51,12 @@ export default function App() {
   const [homeReady, setHomeReady] = useState(false);
   const phone = useRef<HTMLDivElement>(null);
   const initialHome = useRef(true);
-  const [returnPage, setReturnPage] = useState<'home' | 'todo' | 'period' | 'anniversary'>('home');
+  const pageRef = useRef<AppPage>('home');
+  pageRef.current = page;
+  const subpageBackRef = useRef<(() => void) | null>(null);
+  const historyDepthRef = useRef(0);
+  const ignoreNextPopRef = useRef(false);
+  const [returnPage, setReturnPage] = useState<'home' | WorldZone>('home');
   const [quickAdd, setQuickAdd] = useState(false);
   const [showAllTodos, setShowAllTodos] = useState(false);
   const fontBusy = useRef(false);
@@ -65,26 +70,87 @@ export default function App() {
   const [device, setDevice] = useState<typeof devices[number]>();
   const todoUndo = useTodoUndo();
   const cloudAccount = useCloudAccount();
-  function navigateTo(next: 'home' | 'todo' | 'period' | 'anniversary' | 'settings') {
-    if (next === page) return;
-    if (next === 'settings') {
+  const worldSummary = useWorldSummary(
+    Boolean(cloudAccount?.scope.members && cloudAccount.scope.members >= 2),
+    restoreEpoch,
+  );
+  function navigateTo(next: AppPage, options?: { fromPopState?: boolean }) {
+    const current = pageRef.current;
+    if (next === current) return;
+    if (!options?.fromPopState) {
+      if (current === 'home' && next !== 'home') {
+        try {
+          window.history.pushState({ cozySubpage: next }, '');
+          historyDepthRef.current += 1;
+        } catch {
+          // Ignore restricted history APIs.
+        }
+      } else if (next === 'home' && historyDepthRef.current > 0) {
+        historyDepthRef.current -= 1;
+        ignoreNextPopRef.current = true;
+        try {
+          window.history.back();
+        } catch {
+          ignoreNextPopRef.current = false;
+        }
+      }
+    }
+    if (next === 'home') {
+      setSubpageClosing(false);
+      setViewTransition('');
+    } else if (next === 'settings') {
+      setSubpageClosing(false);
       setViewTransition('forward');
-    } else if (page === 'settings') {
+    } else if (current === 'settings') {
+      setSubpageClosing(false);
       setViewTransition('backward');
     } else {
-      setViewTransition(tabOrder[next] > tabOrder[page] ? 'tab-right' : 'tab-left');
+      setSubpageClosing(false);
+      setViewTransition(next === 'todo' || next === 'anniversary' || next === 'period' ? '' : 'fade');
     }
     setPage(next);
   }
-  useAndroidBack('root', true, () => {
-    if (page === 'home') backFromAndroidHome();
-    else {
-      resetAndroidExit();
-      setQuickAdd(false);
-      setShowAllTodos(false);
-      navigateTo('home');
+  function triggerBackToHome(fromPopState = false) {
+    if (pageRef.current === 'home') return;
+    resetAndroidExit();
+    setQuickAdd(false);
+    setShowAllTodos(false);
+    if (subpageBackRef.current) {
+      subpageBackRef.current();
+      return;
     }
+    navigateTo('home', { fromPopState });
+  }
+  useAndroidBack('root', true, () => {
+    if (pageRef.current === 'home') backFromAndroidHome();
+    else triggerBackToHome(false);
   });
+  useEffect(() => {
+    const onPopState = () => {
+      if (ignoreNextPopRef.current) {
+        ignoreNextPopRef.current = false;
+        return;
+      }
+      if (historyDepthRef.current > 0) historyDepthRef.current -= 1;
+      if (pageRef.current !== 'home') {
+        triggerBackToHome(true);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (pageRef.current === 'home') return;
+      // Let open modals/dialogs consume Escape first
+      if (document.querySelector('[role="dialog"], [aria-modal="true"]')) return;
+      event.preventDefault();
+      triggerBackToHome(false);
+    };
+    window.addEventListener('popstate', onPopState);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
   useEffect(() => {
     const requireReload = () => setReloadRequired(true);
     const onRestored = () => {
@@ -158,16 +224,71 @@ export default function App() {
     if (!startupLoaded || reloadRequired || preview || (page === 'home' && !homeReady) || !phone.current) return;
     return publishStartupSurface(phone.current);
   }, [startupLoaded, reloadRequired, preview, page, homeReady]);
-  const activePage = page === 'settings' ? 'home' : page;
-  const activeNavIndex = tabOrder[activePage];
   const previewDevice = device ?? (preview ? devices[1] : undefined);
   return <div className={`app-shell${previewDevice ? ' app-shell--device-preview' : ''}`}>
     {import.meta.env.DEV && <aside className="preview-toolbar"><div className="preview-brand"><Smartphone size={18}/><strong>小日子</strong><span>设备预览</span></div><div className="device-options">{devices.map(item => <button key={item.width} aria-pressed={previewDevice?.width === item.width} onClick={() => setDevice(item)}>{item.name}<small>{item.width} × {item.height}</small></button>)}</div><a href={preview ? './' : './?preview=1'}>{preview ? '返回应用' : '组件与状态 ↗'}</a><p>仅开发环境可见</p></aside>}
-    <div ref={phone} className={`phone${page === 'settings' ? ' phone--no-nav' : ''}`} style={previewDevice && { '--device-width': `${previewDevice.width}px`, '--device-height': `${previewDevice.height}px` } as React.CSSProperties}>
+    <div ref={phone} className="phone phone--no-nav" style={previewDevice && { '--device-width': `${previewDevice.width}px`, '--device-height': `${previewDevice.height}px` } as React.CSSProperties}>
       <main className="app-content">
-        <div key={preview ? 'preview' : page} className={`view-stage${!preview && viewTransition ? ` view-stage--${viewTransition}` : ''}`}>
-          {preview && PreviewStates ? <Suspense fallback={<p>载入预览…</p>}><PreviewStates/></Suspense> : page === 'home' ? <HomePage key={`home-${restoreEpoch}`} startup={initialHome.current ? startup : undefined} onInitialReady={setHomeReady} onSettings={openSettings} onNavigate={(next,add,all) => {setQuickAdd(!!add);setShowAllTodos(!!all);navigateTo(next);}}/> : page === 'todo' ? <TodoPage key={`todo-${restoreEpoch}`} initialDialog={quickAdd?'add':undefined} initialAll={showAllTodos}/> : page === 'period' ? <PeriodPage key={`period-${restoreEpoch}`}/> : page === 'anniversary' ? <AnniversaryPage key={`anniversary-${restoreEpoch}`} initialAdd={quickAdd}/> : <SettingsPage fontId={fontId} pendingFontId={pendingFontId} failedFontId={failedFontId} onSelect={id => void selectFont(id)} onBack={() => navigateTo(returnPage)}/>}
-        </div>
+        {preview && PreviewStates ? (
+          <div key="preview" className="view-stage">
+            <Suspense fallback={<p>载入预览…</p>}><PreviewStates/></Suspense>
+          </div>
+        ) : page !== 'settings' ? (
+          <div className="world25d-stack">
+            <div
+              className="world25d-stack-home"
+              aria-hidden={page !== 'home' ? true : undefined}
+              // @ts-expect-error inert is supported in modern Chromium/WebKit/Android WebView
+              inert={page !== 'home' ? '' : undefined}
+            >
+              <HomePage
+                key={`home-${restoreEpoch}`}
+                startup={initialHome.current ? startup : undefined}
+                receded={page !== 'home' && !subpageClosing}
+                onInitialReady={setHomeReady}
+                onSettings={openSettings}
+                onNavigate={(next, add, all, originRect) => {
+                  setQuickAdd(!!add);
+                  setShowAllTodos(!!all);
+                  setZoneOriginRect(originRect ?? null);
+                  setSubpageClosing(false);
+                  navigateTo(next);
+                }}
+              />
+            </div>
+            {page !== 'home' && (
+              <div className="world25d-stack-overlay">
+                <WorldFocusShell
+                  zone={page}
+                  summary={worldSummary}
+                  originRect={zoneOriginRect}
+                  onClosingStart={() => setSubpageClosing(true)}
+                  onBackHome={() => navigateTo('home')}
+                  registerBackHandler={fn => { subpageBackRef.current = fn; }}
+                >
+                  {page === 'todo' ? (
+                    <TodoPage
+                      key={`todo-${restoreEpoch}`}
+                      initialDialog={quickAdd ? 'add' : undefined}
+                      initialAll={showAllTodos}
+                    />
+                  ) : page === 'anniversary' ? (
+                    <AnniversaryPage
+                      key={`anniversary-${restoreEpoch}`}
+                      initialAdd={quickAdd}
+                    />
+                  ) : (
+                    <PeriodPage key={`period-${restoreEpoch}`} />
+                  )}
+                </WorldFocusShell>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div key={page} className={`view-stage${viewTransition ? ` view-stage--${viewTransition}` : ''}`}>
+            <SettingsPage fontId={fontId} pendingFontId={pendingFontId} failedFontId={failedFontId} onSelect={id => void selectFont(id)} onBack={() => navigateTo(returnPage)}/>
+          </div>
+        )}
       </main>
       {reloadRequired && <div className="restore-reload" role="alert">本机数据已恢复。<Button variant="soft" onClick={() => location.reload()}>重新打开以继续</Button></div>}
       {!preview && !reloadRequired && cloudAccount?.authPaused && <div className="restore-reload auth-paused-banner" role="status" aria-live="polite">
@@ -176,10 +297,6 @@ export default function App() {
       </div>}
       {!preview && todoUndo.error && page !== 'todo' && <div className="restore-reload" role="alert">{todoUndo.error}<Button variant="soft" onClick={clearTodoUndoError}>知道了</Button></div>}
       {page !== 'settings' && <div className="undo-stack" aria-label="操作撤销" data-count={todoUndo.undos.length}>{todoUndo.undos.map(record => <UndoToast key={record.token} label={record.label} task={record.snapshot.text} expiresAt={record.expiresAt} onUndo={() => void performTodoUndo(record.token)} onExpire={() => expireTodoUndo(record.token)}/>)}</div>}
-      {page !== 'settings' && <nav className="bottom-nav" aria-label="应用模块" style={{ '--nav-index': activeNavIndex } as React.CSSProperties}>
-        <span className="bottom-nav-indicator" aria-hidden="true"><i className="bottom-nav-pill"/><span className="bottom-nav-spacer">&nbsp;</span></span>
-        {navTabs.map(({id,label,Icon}) => <button type="button" key={id} className={activePage === id ? 'selected' : ''} aria-current={activePage === id ? 'page' : undefined} aria-label={label} onClick={() => {setQuickAdd(false);setShowAllTodos(false);if (preview) location.assign('./'); else navigateTo(id);}}><span aria-hidden="true"><Icon size={20} strokeWidth={1.7}/></span>{label}</button>)}
-      </nav>}
     </div>
   </div>;
 }

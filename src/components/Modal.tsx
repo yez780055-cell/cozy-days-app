@@ -5,9 +5,9 @@ import { Button } from './Button';
 import { animateElement, motion } from '../styles/motion';
 import { useAndroidBack } from '../native/back';
 
-export function Modal({ title, onClose, children, className = '', headerAction, canClose, dirty = false, closeText, layout = 'sheet', onAndroidBack }: {
+export function Modal({ title, onClose, children, className = '', headerAction, canClose, dirty = false, closeText, layout = 'sheet', hideHeader = false, onAndroidBack }: {
   title: string; onClose: () => void; children: ReactNode | ((requestClose: () => void) => ReactNode); className?: string; headerAction?: ReactNode; canClose?: () => boolean; dirty?: boolean;
-  closeText?: string; layout?: 'sheet' | 'confirm'; onAndroidBack?: () => boolean;
+  closeText?: string; layout?: 'sheet' | 'confirm'; hideHeader?: boolean; onAndroidBack?: () => boolean;
 }) {
   const [confirmClose, setConfirmClose] = useState(false);
   const warning = useRef<HTMLDivElement>(null);
@@ -129,7 +129,7 @@ export function Modal({ title, onClose, children, className = '', headerAction, 
   const portalTarget = typeof document !== 'undefined' ? (document.querySelector('.phone') ?? document.body) : null;
   const content = <div ref={backdrop} className={`modal-backdrop modal-backdrop--${layout}`} onClick={event => { if (event.target === event.currentTarget) void close(); }}>
     <section ref={panel} tabIndex={-1} className={`modal modal--${layout} ${className}`} role="dialog" aria-modal="true" aria-label={title}>
-      <header className="modal-header"><h2>{title}</h2>{headerAction}<button type="button" className="icon-button" aria-label={closeText ?? '关闭弹窗'} onClick={() => void close()}>{closeText ?? <X size={20}/>}</button></header>
+      {!hideHeader && <header className="modal-header"><h2>{title}</h2>{headerAction}<button type="button" className="icon-button" aria-label={closeText ?? '关闭弹窗'} onClick={() => void close()}>{closeText ?? <X size={18}/>}</button></header>}
       {confirmClose && <div ref={warning} tabIndex={-1} className="unsaved-warning" role="alert"><p>还有未保存的修改，是否放弃？</p><div className="confirm-actions"><Button variant="soft" onClick={() => {
         setConfirmClose(false);
         const previous = beforeWarning.current;

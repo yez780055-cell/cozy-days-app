@@ -1,0 +1,415 @@
+/* Cozy Days 2.0 — Pure 2D Shared-Element Card Expansion & Subpage Stages */
+
+/* Persistent Home + Shared-Element Overlay Stack */
+.world25d-stack {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  background: #f8e5ca;
+}
+
+.world25d-stack-home {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  z-index: 1;
+}
+
+.world25d-stack-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  z-index: 10;
+}
+
+.world-focus-shell {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--canvas);
+}
+
+.world-workspace {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  background: var(--canvas);
+}
+
+.world-workspace--flat {
+  margin-top: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* ==========================================================================
+   Todo Book Stage — Pure 2D Shared-Element Expansion (iOS Card Feel, 60fps)
+   Zero rotateY / rotateX / virtual book cover / blur
+   ========================================================================== */
+
+.todo-book-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #b9753c;
+  transform-origin: var(--se-origin-x, 34%) var(--se-origin-y, 48%);
+  will-change: clip-path, transform, opacity;
+}
+
+.todo-book-stage--entering {
+  clip-path: inset(
+    var(--se-top, 44%)
+    var(--se-right, 56%)
+    var(--se-bottom, 48%)
+    var(--se-left, 24%)
+    round 16px
+  );
+  transform: scale(0.96);
+  opacity: 0.92;
+}
+
+.todo-book-stage--open {
+  clip-path: inset(0px 0px 0px 0px round 0px);
+  transform: scale(1);
+  opacity: 1;
+  transition:
+    clip-path 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms ease-out;
+}
+
+.todo-book-stage--closing {
+  clip-path: inset(
+    var(--se-top, 44%)
+    var(--se-right, 56%)
+    var(--se-bottom, 48%)
+    var(--se-left, 24%)
+    round 16px
+  );
+  transform: scale(0.96);
+  opacity: 0;
+  transition:
+    clip-path 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms ease-in 120ms;
+}
+
+.todo-book-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Strictly Bounded Open Journal Paper Safe Area (Never spills onto bottom leather/wood) */
+.todo-book-paper {
+  position: absolute;
+  top: clamp(138px, 18.2dvh, 174px);
+  bottom: max(7.4dvh, calc(56px + env(safe-area-inset-bottom)));
+  left: 5.8%;
+  right: 2.6%;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px 4px 4px 18px;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 180ms ease-out 260ms;
+}
+
+.todo-book-paper.is-revealed {
+  opacity: 1;
+}
+
+.todo-book-stage--closing .todo-book-paper {
+  opacity: 0;
+  transition: opacity 100ms ease-in;
+}
+
+/* ==========================================================================
+   Anniversary Arch Stage — Pure 2D Shared-Element Expansion + 9:16 Lock
+   ========================================================================== */
+
+.ann-arch-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  background: #f8e5ca;
+  container-type: size;
+  transform-origin: var(--se-origin-x, 50%) var(--se-origin-y, 32%);
+  will-change: clip-path, transform, opacity;
+}
+
+.ann-arch-stage--entering {
+  clip-path: inset(
+    var(--se-top, 22%)
+    var(--se-right, 30%)
+    var(--se-bottom, 62%)
+    var(--se-left, 30%)
+    round 16px
+  );
+  transform: scale(0.96);
+  opacity: 0.92;
+}
+
+.ann-arch-stage--open {
+  clip-path: inset(0px 0px 0px 0px round 0px);
+  transform: scale(1);
+  opacity: 1;
+  transition:
+    clip-path 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms ease-out;
+}
+
+.ann-arch-stage--closing {
+  clip-path: inset(
+    var(--se-top, 22%)
+    var(--se-right, 30%)
+    var(--se-bottom, 62%)
+    var(--se-left, 30%)
+    round 16px
+  );
+  transform: scale(0.96);
+  opacity: 0;
+  transition:
+    clip-path 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms ease-in 120ms;
+}
+
+.ann-arch-backdrop-frame {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100cqw, calc(100cqh * 9 / 16));
+  height: max(100cqh, calc(100cqw * 16 / 9));
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.ann-arch-backdrop-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+}
+
+.ann-arch-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  container-type: size;
+  opacity: 0;
+  transition: opacity 180ms ease-out 240ms;
+}
+
+.ann-arch-overlay.is-revealed {
+  opacity: 1;
+}
+
+.ann-arch-stage--closing .ann-arch-overlay {
+  opacity: 0;
+  transition: opacity 100ms ease-in;
+}
+
+/* ==========================================================================
+   Period Plant Stage — Pure 2D Shared-Element Expansion + 9:16 Lock
+   ========================================================================== */
+
+.period-plant-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  background: #fde8cd;
+  container-type: size;
+  transform-origin: var(--se-origin-x, 72%) var(--se-origin-y, 64%);
+  will-change: clip-path, transform, opacity;
+}
+
+.period-plant-stage--entering {
+  clip-path: inset(
+    var(--se-top, 52%)
+    var(--se-right, 14%)
+    var(--se-bottom, 26%)
+    var(--se-left, 56%)
+    round 16px
+  );
+  transform: scale(0.96);
+  opacity: 0.92;
+}
+
+.period-plant-stage--open {
+  clip-path: inset(0px 0px 0px 0px round 0px);
+  transform: scale(1);
+  opacity: 1;
+  transition:
+    clip-path 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms ease-out;
+}
+
+.period-plant-stage--closing {
+  clip-path: inset(
+    var(--se-top, 52%)
+    var(--se-right, 14%)
+    var(--se-bottom, 26%)
+    var(--se-left, 56%)
+    round 16px
+  );
+  transform: scale(0.96);
+  opacity: 0;
+  transition:
+    clip-path 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms ease-in 120ms;
+}
+
+.period-plant-backdrop-frame {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100cqw, calc(100cqh * 9 / 16));
+  height: max(100cqh, calc(100cqw * 16 / 9));
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.period-plant-backdrop-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+}
+
+.period-plant-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  container-type: size;
+  opacity: 0;
+  transition: opacity 180ms ease-out 240ms;
+}
+
+.period-plant-overlay.is-revealed {
+  opacity: 1;
+}
+
+.period-plant-stage--closing .period-plant-overlay {
+  opacity: 0;
+  transition: opacity 100ms ease-in;
+}
+
+/* ==========================================================================
+   Settings 2.0 Space Identity Hero Card
+   ========================================================================== */
+
+.settings-identity-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 16px;
+  margin-bottom: 18px;
+  border-radius: 18px;
+  border: 1px solid rgba(180, 150, 114, 0.42);
+  background: linear-gradient(135deg, #fffdf8 0%, #f6ebda 100%);
+  box-shadow: 0 8px 20px rgba(60, 46, 38, 0.07);
+}
+
+.settings-identity-card--interactive {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-identity-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.settings-identity-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid rgba(125, 75, 45, 0.16);
+}
+
+.settings-identity-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.settings-identity-copy strong {
+  font-size: 15px;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-identity-copy small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.settings-identity-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .todo-book-stage,
+  .todo-book-paper,
+  .ann-arch-stage,
+  .ann-arch-overlay,
+  .todo-desk-actions-slot {
+    transition: none;
+  }
+}

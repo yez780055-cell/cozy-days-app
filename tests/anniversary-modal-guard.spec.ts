@@ -1,17 +1,18 @@
+import { openAnniversaryDetails, openAnniversary, addAnniversary } from './anniversary-actions';
 import { test, expect } from '@playwright/test';
 
 for(const operation of ['save','remove'] as const) test(`anniversary ${operation}: busy close attempt cannot lock dialog after a failed write`,async({page})=>{
-  await page.setViewportSize({width:393,height:852});await page.goto('/');await page.getByRole('navigation').getByRole('button',{name:'纪念日',exact:true}).click();
-  await page.getByRole('button',{name:'新增纪念日',exact:true}).click();await page.getByLabel('纪念日名称').fill('关闭守护测试');await page.getByRole('button',{name:'保存纪念日',exact:true}).click();await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button',{name:'查看详情：关闭守护测试',exact:true}).click();
-  const action = page.getByRole('button',{name:operation==='save'?'编辑纪念日':'删除纪念日',exact:true});
-  const closeName = operation === 'save' ? '取消' : '关闭弹窗';
+  await page.setViewportSize({width:393,height:852});await page.goto('/');await openAnniversary(page);
+  await addAnniversary(page).click();await page.getByLabel('纪念日名称').fill('关闭守护测试');await page.getByRole('button',{name:'保存',exact:true}).click();await expect(page.getByRole('dialog')).toHaveCount(0);
+  await openAnniversaryDetails(page, '关闭守护测试');
+  const action = page.getByRole('button',{name:operation==='save'?'编辑':'删除',exact:true});
+  const closeName = '关闭弹窗';
   await action.click();
   await page.evaluate(async operation=>{const path='/src/data/database.ts';const {anniversaryRepository}=await import(path);anniversaryRepository[operation]=()=>new Promise((_,reject)=>{(window as unknown as {failWrite:()=>void}).failWrite=()=>reject(new Error('Synthetic delayed failure'));});},operation);
   const dialog=page.getByRole('dialog');
   if(operation==='save')await page.getByLabel('纪念日名称').fill('未保存的修改');
-  await dialog.getByRole('button',{name:operation==='save'?'保存纪念日':'确认删除',exact:true}).click();
-  await dialog.getByRole('button',{name:closeName,exact:true}).click();
+  await dialog.getByRole('button',{name:operation==='save'?'保存':'删除',exact:true}).click();
+  await page.keyboard.press('Escape');
   await page.waitForTimeout(350);await expect(dialog).toBeVisible();
   await page.evaluate(()=>(window as unknown as {failWrite:()=>void}).failWrite());await expect(dialog.getByRole('alert')).toContainText(operation==='save'?'保存失败':'删除失败');
   await page.screenshot({path:`artifacts/integration/m5-modal-guard/${operation}-failure.png`});
@@ -23,7 +24,7 @@ for(const operation of ['save','remove'] as const) test(`anniversary ${operation
   await dialog.evaluate((el, { operation, closeName }) => {
     el.querySelector<HTMLButtonElement>(`[aria-label="${closeName}"]`)!.click();
     if (operation === 'save') el.querySelector('form')!.requestSubmit();
-    else Array.from(el.querySelectorAll('button')).find(button => button.textContent === '确认删除')!.click();
+    else Array.from(el.querySelectorAll('button')).find(button => button.textContent === '删除')!.click();
   }, { operation, closeName });
   await page.waitForTimeout(350);await expect(dialog).toBeVisible();
   await page.evaluate(()=>(window as unknown as {failWrite:()=>void}).failWrite());await expect(dialog.getByRole('alert')).toContainText(operation==='save'?'保存失败':'删除失败');

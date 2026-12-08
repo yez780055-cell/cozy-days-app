@@ -1,4 +1,33 @@
-import { expect, type Locator } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { anniversaryEntrance, returnToIsland } from './island-actions';
+
+export const anniversaryGallery = (page: Page) => page.getByRole('region', { name: '纪念日拱门画廊' });
+export const addAnniversary = (page: Page) => anniversaryGallery(page).getByRole('button', { name: /^(?:新增纪念日|\+ 添加纪念日)$/ });
+export const anniversaryCard = (page: Page, name: string) => anniversaryGallery(page).getByTestId('anniversary-card')
+  .filter({ has: page.getByRole('heading', { name, exact: true, level: 2, includeHidden: true }) });
+
+export async function openAnniversary(page: Page) {
+  await returnToIsland(page);
+  await anniversaryEntrance(page).click();
+  await expect(anniversaryGallery(page)).toBeVisible();
+}
+
+export async function openAnniversaryDetails(page: Page, name: string) {
+  const card = anniversaryCard(page, name);
+  await expect(card).toBeAttached();
+  if (!(await card.evaluate(element => element.classList.contains('ann-polaroid-slot--center')))) {
+    const position = await anniversaryGallery(page).getByTestId('anniversary-card').evaluateAll(
+      (cards, name) => cards.findIndex(card => card.querySelector('h2')?.textContent === name) + 1,
+      name,
+    );
+    const tab = anniversaryGallery(page).getByRole('tab', { name: `第 ${position} 张：${name}`, exact: true });
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+  }
+  if (!(await card.evaluate(element => element.classList.contains('is-flipped')))) await card.click();
+  await expect(card).toHaveClass(/is-flipped/);
+  return card;
+}
 
 export async function chooseDate(form: Locator, key: string) {
   await form.getByRole('button', { name: '选择日期', exact: true }).click();

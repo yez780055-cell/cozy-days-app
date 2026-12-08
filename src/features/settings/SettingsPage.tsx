@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CalendarDays, ChevronRight, Cloud, DatabaseBackup, Type } from 'lucide-react';
+import { CalendarDays, ChevronRight, Cloud, DatabaseBackup, Sparkles, Type } from 'lucide-react';
 import { CloudAccount, useCloudAccount } from '../cloud/CloudAccount';
 import { Button } from '../../components/Button';
 import { CycleInfoPage } from '../period/CycleInfoPage';
@@ -7,6 +7,8 @@ import { BackupPage } from './BackupPage';
 import { SettingsHeader } from './SettingsHeader';
 import { DEFAULT_HEADING_FONT_STACK, fontRegistry, getFontOption, type FontId } from '../../styles/fontRegistry';
 import { AndroidWebUpdate } from '../../native/AndroidWebUpdate';
+import { updateWorldPreferences, useWorldPreferences } from '../../world/worldPreferences';
+import type { WorldLightingMode } from '../../world/types';
 
 export function SettingsPage({ fontId, pendingFontId, failedFontId, onSelect, onBack }: {
   fontId: FontId; pendingFontId: FontId | null; failedFontId: FontId | null;
@@ -15,6 +17,7 @@ export function SettingsPage({ fontId, pendingFontId, failedFontId, onSelect, on
   const [section, setSection] = useState<'appearance' | 'cycle' | 'backup' | 'cloud'>();
   const [navDir, setNavDir] = useState<'' | 'forward' | 'backward'>('');
   const account = useCloudAccount();
+  const worldPrefs = useWorldPreferences();
   const openSection = (next: 'appearance' | 'cycle' | 'backup' | 'cloud') => {
     setNavDir('forward');
     setSection(next);
@@ -52,6 +55,26 @@ export function SettingsPage({ fontId, pendingFontId, failedFontId, onSelect, on
       <p>字体加载失败，当前字体选择没有更改。</p>
       <Button variant="soft" onClick={() => onSelect(failedFontId)}>重试加载{getFontOption(failedFontId).name}</Button>
     </div>}
+
+    <h2 className="settings-section-title">微缩生态岛光影</h2>
+    <div className="settings-group font-options" role="radiogroup" aria-label="微缩生态岛光影">
+      {([
+        { id: 'auto', name: '随真实时间变化', desc: '清晨杏仁阳光 · 午后暖金 · 夜晚暖灯' },
+        { id: 'morning', name: '恒定晨光', desc: '始终保持明亮通透的暖杏色晨光' },
+        { id: 'evening', name: '恒定暖夜', desc: '柔和暮色夜空与台灯花园微光' },
+      ] as { id: WorldLightingMode; name: string; desc: string }[]).map(opt => (
+        <label key={opt.id} className="font-option">
+          <span><strong>{opt.name}</strong><small>{opt.desc}</small></span>
+          <input
+            type="radio"
+            name="world-lighting"
+            aria-label={`光影：${opt.name}`}
+            checked={worldPrefs.lighting === opt.id}
+            onChange={() => updateWorldPreferences({ lighting: opt.id })}
+          />
+        </label>
+      ))}
+    </div>
   </section></div>;
 
   const cloudStatus = account
@@ -69,7 +92,32 @@ export function SettingsPage({ fontId, pendingFontId, failedFontId, onSelect, on
     : undefined;
 
   return <div key="root" className={stageClass}><section className="settings-page" aria-label="应用设置">
-    <SettingsHeader title="设置" eyebrow="小饱日常" backLabel="返回上一页" onBack={onBack}/>
+    <SettingsHeader title="设置" eyebrow="小饱日常 · 2.0" backLabel="返回上一页" onBack={onBack}/>
+    {account && cloudStatus ? (
+      <button type="button" className="settings-identity-card settings-identity-card--interactive" onClick={() => openSection('cloud')}>
+        <div className="settings-identity-left">
+          <span className="settings-identity-avatar" aria-hidden="true"><Cloud size={21}/></span>
+          <div className="settings-identity-copy">
+            <strong>{account.email}</strong>
+            <small>{account.scope.members >= 2 ? '双人共享微缩空间 · 已配对' : '个人云端微缩空间'}</small>
+          </div>
+        </div>
+        <div className="settings-identity-right">
+          <small className={`settings-status-pill settings-status-pill--${cloudStatus.tone}`}>{cloudStatus.text}</small>
+          <ChevronRight size={17} aria-hidden="true"/>
+        </div>
+      </button>
+    ) : (
+      <div className="settings-identity-card">
+        <div className="settings-identity-left">
+          <span className="settings-identity-avatar" aria-hidden="true"><Sparkles size={20}/></span>
+          <div className="settings-identity-copy">
+            <strong>浮空微缩生态岛</strong>
+            <small>本机离线优先 · 记录安全保存在当前设备</small>
+          </div>
+        </div>
+      </div>
+    )}
     <section aria-labelledby="settings-preferences">
       <h2 id="settings-preferences" className="settings-section-title">偏好与记录</h2>
       <div className="settings-group">

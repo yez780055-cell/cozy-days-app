@@ -1,3 +1,5 @@
+import { returnToIsland, todoEntrance } from './island-actions';
+import { openTodos } from './task-actions';
 import { expect, test, type Page } from '@playwright/test';
 import { mockShell, type Fixture } from '../tests-android/support/shell-fixture';
 
@@ -122,7 +124,7 @@ test('quick navigation waits for startup reads and returning home uses fresh dat
   });
   await page.addScriptTag({ type: 'module', url: '/src/main.tsx' });
   await expect(page.getByText('正在读取…', { exact: true })).toBeVisible();
-  await page.getByRole('navigation').getByRole('button', { name: '待办', exact: true }).click();
+  await openTodos(page);
   await expect(page.getByRole('button', { name: '新增待办', exact: true })).toBeVisible();
   await frames(page);
   expect((await state(page)).calls).toEqual([]);
@@ -132,8 +134,8 @@ test('quick navigation waits for startup reads and returning home uses fresh dat
     const repoPath = '/src/data/database.ts'; const { todoRepository } = await import(repoPath);
     await todoRepository.add({ text: '返回首页才读取的新任务', date: new Date().toLocaleDateString('sv-SE'), completed: false, createdAt: Date.now() });
   });
-  await page.getByRole('navigation').getByRole('button', { name: '首页', exact: true }).click();
-  await expect(page.getByRole('progressbar', { name: '今日待办进度' })).toHaveAttribute('max', '1');
+  await returnToIsland(page);
+  await expect(todoEntrance(page)).toHaveAccessibleName('进入待办手账，今日已完成 0 / 1');
   expect((await state(page)).calls).toHaveLength(1);
 });
 
@@ -170,9 +172,9 @@ test('a cloud refresh is not overwritten by a late initial home snapshot', async
     await todoRepository.add({ text: '初读之后同步的新任务', date: new Date().toLocaleDateString('sv-SE'), completed: false, createdAt: Date.now() });
     window.dispatchEvent(new Event('cozy-days:cloud-records'));
   });
-  await expect(page.getByRole('progressbar', { name: '今日待办进度' })).toHaveAttribute('max', '1');
+  await expect(todoEntrance(page)).toHaveAccessibleName('进入待办手账，今日已完成 0 / 1');
   expect((await state(page)).calls).toEqual([]);
   await page.evaluate(() => (window as any).startupHarness.releaseData());
   await expect.poll(async () => (await state(page)).acknowledged).toBe(true);
-  await expect(page.getByRole('progressbar', { name: '今日待办进度' })).toHaveAttribute('max', '1');
+  await expect(todoEntrance(page)).toHaveAccessibleName('进入待办手账，今日已完成 0 / 1');
 });

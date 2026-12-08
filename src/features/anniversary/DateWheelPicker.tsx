@@ -73,6 +73,6 @@ export function DateWheelPicker({ value, onConfirm, onCancel, onDirty }: { value
       <Wheel label="日" value={day} options={days} onMoving={active => setMoving(current => ({ ...current, day: active }))} onChange={day => setParts(current => ({ ...current, day }))}/>
     </div>
     {pickerError && <p role="alert" className="error-message">{pickerError}</p>}
-    <p className="ann-picker-hint">{calendar === 'lunar' ? '闰月逢普通年份按同月，小月按最后一天' : '滚动或使用方向键选择日期'}</p>
+    {calendar === 'lunar' && <p className="ann-picker-hint">闰月逢平年按同月，小月按月末</p>}
   </section>;
 }

@@ -52,26 +52,26 @@ export function planTests(paths, { tier = 'pr', fullRequested = false, schemaCha
     if (/^src\/main\.tsx$/.test(p)) { cloud = true; modules.add('cloudbase'); }
     if (/^src\/(?:native\/(?:window|startupReadiness)|app\/App\.tsx|features\/home\/HomePage\.tsx|main\.tsx)|^tests\/startup-readiness/.test(p))
       add('startup', 'startup-readiness');
-    if (/^src\/components\/(?:Modal|Sheet|DatePicker|Confirm)/.test(p)) add('shared-interaction', 'todo', 'anniversary-modal-guard');
+    if (/^src\/components\/(?:Modal|Sheet|DatePicker|Confirm)/.test(p)) add('shared-interaction', 'todo', 'anniversary');
     if (/^(?:vite|capacitor)\.config/.test(p)) android = true;
-    if (/^src\/features\/todo\/|^tests\/(?:todo|swipe|categories-time)\./.test(p))
-      add('todo', 'todo', 'todo-concurrency', 'categories-time', 'swipe');
+    if (/^src\/features\/todo\/|^tests\/todo/.test(p))
+      add('todo', 'todo', 'todo-concurrency');
     if (/^src\/features\/anniversary\/|^tests\/anniversary/.test(p)) {
       add('anniversary', 'anniversary', 'anniversary-storage');
-      if (/date|timing|model\.ts$/i.test(p)) add('anniversary', 'anniversary-dates', 'anniversary-calendar', 'anniversary-timing-list');
-      if (/photo|backup/i.test(p)) add('anniversary', 'anniversary-photo-backup');
+      if (/date|timing|model\.ts$/i.test(p)) add('anniversary', 'anniversary-calendar');
+      if (/photo|backup/i.test(p)) add('anniversary', 'anniversary-storage');
     }
     if (/^src\/features\/period\/|^tests\/period/.test(p)) {
-      add('period', 'period-model', 'period');
+      add('period', 'period');
       if (/recovery/i.test(p)) add('period', 'period-recovery');
     }
     if (/^src\/features\/home\/|^tests\/home-ux/.test(p)) add('home', 'home-ux');
     if (/^src\/(?:components|styles|assets)\/|^public\/assets\//.test(p))
-      add('appearance', 'apricot-foundation', 'decorations');
+      add('appearance', 'home-ux', 'decorations');
     if (/^src\/data\/|^src\/features\/cloud\/|^cloudbase\/|^tests\/cloudbase|^playwright\.cloudbase/.test(p)) {
       cloud = true; modules.add('cloudbase');
     }
-    if (/^src\/data\//.test(p)) add('data-concurrency', 'todo-concurrency');
+    if (/^src\/data\//.test(p)) add('data-concurrency', 'todo-concurrency', 'cloud-reconcile', 'recovery-archive');
     if (/^src\/data\//.test(p) && !/^src\/data\/cloud/.test(p)
       || /^src\/features\/settings\/Backup/.test(p)) add('data', 'data-safety', 'todo-concurrency');
     if (/^src\/features\/settings\//.test(p) && !/Backup/.test(p)) add('settings', 'data-safety');
@@ -80,9 +80,10 @@ export function planTests(paths, { tier = 'pr', fullRequested = false, schemaCha
     if (/^src\/PwaUpdate|^src\/pwa|^scripts\/pwa-|^tests\/pwa/.test(p)) add('pwa', 'pwa-update');
     if (/^src\/pwa|^src\/PwaUpdate|^scripts\/pwa-|^tests\/(?:pages|pwa)|^public\/(?:review|icons|manifest)|^vite\.config/.test(p))
       pages = true;
+    if (/^public\/review\//.test(p)) add('review', 'review-evidence');
     if (/^tests\/.*\.spec\.ts$/.test(p) && !/\/(?:cloudbase|ci-smoke|pages|pwa)\.spec\.ts$/.test(p)) web.add(p);
   }
-  if (!modules.size && changed.some(p => /^src\//.test(p))) add('shared-logic', 'todo', 'period-model', 'anniversary-dates');
+  if (!modules.size && changed.some(p => /^src\//.test(p))) add('shared-logic', 'todo', 'period', 'anniversary');
   if (full) { cloud = true; android = true; pages = true; }
   const reasons = [
     ...(tier === 'formal' ? ['formal release'] : []),

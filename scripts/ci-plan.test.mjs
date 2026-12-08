@@ -114,7 +114,7 @@ test('native update changes run focused checks; final formal releases retain the
 
 test('unmapped shared app logic retains a small regression set', () => {
   const p = planTests(['src/utils/dateMath.ts']);
-  assert.equal(p.full, false); assert.ok(p.webTests.includes('tests/period-model.spec.ts'));
+  assert.equal(p.full, false); assert.ok(p.webTests.includes('tests/period.spec.ts'));
 });
 
 test('shared persistence and backup changes cover local and unified CloudBase paths', () => {
@@ -127,9 +127,9 @@ test('shared persistence and backup changes cover local and unified CloudBase pa
   }
 });
 
-test('anniversary model selects calendar, date and cumulative-node contracts', () => {
+test('anniversary model selects calendar and storage contracts', () => {
   const plan = planTests(['src/features/anniversary/model.ts']);
-  for (const name of ['anniversary-dates', 'anniversary-calendar', 'anniversary-timing-list'])
+  for (const name of ['anniversary', 'anniversary-calendar', 'anniversary-storage'])
     assert.ok(plan.webTests.includes(`tests/${name}.spec.ts`), name);
   assert.equal(plan.full, false);
 });
@@ -183,7 +183,7 @@ test('draft PRs plan only build and smoke, while ready PRs plan full PR diff and
   assert.equal(readyUi.draft, false);
   assert.equal(readyUi.cloud, true);
   assert.ok(readyUi.webTests.includes('tests/todo.spec.ts'));
-  assert.ok(readyUi.webTests.includes('tests/categories-time.spec.ts'));
+  assert.ok(readyUi.webTests.includes('tests/todo-concurrency.spec.ts'));
 
   // Ready PR with critical change / migration / label still triggers full regression
   const readyCritical = planTests(['cloudbase/003_changes.sql'], { tier: 'pr', draft: false });

@@ -33,6 +33,7 @@ async function deleteCategory(page: Page, name: string) {
   await categoryManager(page);
   await page.getByRole('button', { name: `删除分类：${name}`, exact: true }).click();
   await page.getByRole('button', { name: '删除', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: '分类', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: `修改分类：${name}`, exact: true })).toHaveCount(0);
   await closeManager(page);
 }

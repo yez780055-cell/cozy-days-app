@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
+import { openPeriodPlant } from './period-actions';
+import { openTodos } from './task-actions';
 
 let server: Server;
 let url: string;
@@ -51,7 +53,7 @@ test.beforeEach(async () => {
       } else {
         body = await readFile(file);
       }
-      const types: Record<string, string> = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
+      const types: Record<string, string> = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
       res.setHeader('Content-Type', types[extname(path)] || 'application/octet-stream');
       res.setHeader('Cache-Control', 'no-store');
       res.end(body);
@@ -66,7 +68,6 @@ test.afterEach(async () => { await new Promise<void>(resolve => server.close(() 
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Cozy Days 有新版本啦！' });
 const addTodo = (page: Page) => page.getByRole('button', { name: '新增待办', exact: true });
 const releaseMarker = (page: Page) => page.locator('meta[name="test-release"]');
-const openTodos = (page: Page) => page.getByRole('navigation').getByRole('button', { name: '待办', exact: true }).click();
 
 async function openApp(page: Page) {
   await page.goto(url);
@@ -140,8 +141,7 @@ async function persistentData(page: Page, write = false) {
 test('update preserves all six data types and can still reopen offline', async ({ page, context }) => {
   await openApp(page);
   await expect(dialog(page)).toHaveCount(0);
-  // Open Period once so the app creates its normal stores before seeding them.
-  await page.getByRole('button', { name: '生理期', exact: true }).click();
+  await openPeriodPlant(page);
   await expect.poll(() => page.evaluate(async () => (await indexedDB.databases()).map(db => db.name))).toContain('cozy-days-period');
   await persistentData(page, true);
   expect(await persistentData(page)).toEqual(fixtures);
@@ -167,7 +167,7 @@ test('competing tabs activate once and retain old assets until the tabs close', 
   await openApp(page);
   await addTodo(page).click();
   const text = '双标签页保留的待办';
-  await page.getByRole('textbox', { name: '想做些什么？' }).fill(text);
+  await page.getByRole('textbox', { name: '待办内容' }).fill(text);
   await page.getByRole('button', { name: '保存', exact: true }).click();
   const savedTodo = (tab: Page) => tab.getByRole('button', { name: '编辑：' + text });
   await expect(savedTodo(page)).toBeVisible();
@@ -197,7 +197,7 @@ test('competing tabs activate once and retain old assets until the tabs close', 
   await expect(savedTodo(page)).toBeVisible();
   await expect(savedTodo(other)).toBeVisible();
   await addTodo(other).click();
-  const draft = other.getByRole('textbox', { name: '想做些什么？' });
+  const draft = other.getByRole('textbox', { name: '待办内容' });
   await draft.fill('未保存的草稿');
 
   await publish(page, 3);
@@ -230,7 +230,7 @@ test('failed activation request leaves the old release usable and can be retried
   await expect(releaseMarker(page)).toHaveAttribute('content', '1');
   await dialog(page).getByRole('button', { name: '稍后再说' }).click();
   await addTodo(page).click();
-  await page.getByRole('textbox', { name: '想做些什么？' }).fill('更新失败后保存的待办');
+  await page.getByRole('textbox', { name: '待办内容' }).fill('更新失败后保存的待办');
   await page.getByRole('button', { name: '保存', exact: true }).click();
 
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));

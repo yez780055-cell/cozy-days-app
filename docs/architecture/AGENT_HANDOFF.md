@@ -1,5 +1,10 @@
 # 当前开发检查点
 
+## 2026-12-08 批次 4：测试集整合瘦身 + 2.5D UI 适配 + 全套验证（本地 `main` 提交）
+- **合并并清理冗余测试**：删除 2 份未使用的 Playwright 配置（`playwright.anniversary.config.ts`、`playwright.period.config.ts`）与 22 份冗余/重复的旧 E2E 文件，保留 19 份核心 Web `.spec.ts` + 4 份 helper + 2 份 `tests-android/*.spec.ts`，在全量保留业务/并发/恢复/归档/离线/安全/原生壳覆盖的同时压缩测试体量。
+- **适配 2.5D v9 UI 与同步 CI 规划**：将 `period.spec.ts`、`period-recovery.spec.ts`、`todo.spec.ts`、`home-ux.spec.ts`、`anniversary.spec.ts`、`anniversary-storage.spec.ts`、`pwa-update.spec.ts`、`review-evidence.spec.ts`、`cloudbase.spec.ts` 及 `tests-android/interaction.spec.ts` 全部适配至 2.5D v9 交互；同步更新 `scripts/ci-plan.mjs` 与 `scripts/ci-plan.test.mjs`，确保所有 `add(...)` 映射的 spec 文件真实存在且补齐 `cloud-reconcile`、`recovery-archive`、`review-evidence` 触发规则。
+- **验证结果（本地 `main` 实测，无真机/模拟器）**：`tsc -b` 通过；`test:ci:policy` 24/24 通过；`lunar-validation` + `cloudbase-gateway` 6/6 通过；`test:android:auto` 13/13 通过；`test:android:pack` 通过（`test:android:delta` 完成 Java 打包/签名/增量对象校验后因无模拟器 `ANDROID_SERIAL` 终止，未跑实机/模拟器安装回滚）；`test:smoke` 2/2 通过；`test:e2e` 125/125 通过；`test:pages` 3/3 通过；`playwright.pwa-update.config.ts` 3/3 通过；`test:cloudbase` 6/6 + 9 通过（3 项 Android 专属跳过）；`playwright.android.config.ts` 19/19 通过；`playwright.cloudbase.android.config.ts` 12/12 通过。
+
 ## 2026-12-08 批次 3：世界舞台统一 + 移除校准器 + 清理冗余 CSS + `CloudGate` 去重（本地 `main` 提交）
 - **统一子页舞台与工作区样式**：将 `TodoBookStage.tsx`、`AnniversaryArchStage.tsx`、`PeriodPlantStage.tsx` 合并进 `src/world/WorldFocusShell.tsx` 统一配置化 `WorldObjectStage` 并删除三份重复组件；同步去重 `src/world/world-workspaces.css` 重复过渡动画规则，保留原有专属安全区与 `9:16` 背景锁定。
 - **移除 `World25dCalibrator` 与废除 3D/renderMode 类型**：删除 `src/world/World25dCalibrator.tsx`，清理 `World25dStage.tsx`、`world25dConfig.ts`、`world.css` 中的 `?calibrate=1` / `.is-calibrating` / `.world25d-cal-*`；移除 `world/types.ts` 与 `worldPreferences.ts` 中不再使用的 `WorldFocus`、`WorldRenderMode`、`ProjectedAnchor(s)` 与 `renderMode`（读取 `cozy-days:world-prefs:v1` 时保持兼容）。

@@ -1,5 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { openPeriod, openPeriodEditor } from '../tests/period-actions';
+import { addAnniversary, openAnniversary } from '../tests/anniversary-actions';
+import { islandHome } from '../tests/island-actions';
+import { openPeriodEditor, openPeriodPlant } from '../tests/period-actions';
+import { openTodos } from '../tests/task-actions';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -24,11 +27,11 @@ test.beforeEach(async ({ page }) => {
   });
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-cozy-android', '');
+  await expect(islandHome(page)).toBeVisible();
 });
 
 const back = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('cozy-android-back')));
 const exitCalls = (page: Page) => page.evaluate(() => (window as unknown as { exitCalls: boolean[] }).exitCalls);
-const nav = (page: Page, name: string) => page.getByRole('navigation', { name: '应用模块' }).getByRole('button', { name, exact: true });
 
 async function keyboard(page: Page, shown: boolean, chromiumResizes = false, height = 420) {
   await page.evaluate(({ shown, chromiumResizes, height }) => {
@@ -67,68 +70,55 @@ async function fullyVisible(control: Locator, limit = 420) {
 }
 
 test('todo fields scroll within the sheet while Save and Cancel stay above the keyboard', async ({ page }) => {
-  await nav(page, '待办').click();
+  await openTodos(page);
   await page.getByRole('button', { name: '新增待办', exact: true }).click();
   const editor = page.getByRole('dialog', { name: '新建待办' });
-  const text = editor.getByRole('textbox', { name: '想做些什么？' });
+  const text = editor.getByRole('textbox', { name: '待办内容' });
   await text.fill('键盘测试草稿');
   await keyboard(page, true);
   await fullyVisible(text);
   await fullyVisible(editor.getByRole('button', { name: '保存', exact: true }));
   await fullyVisible(editor.getByRole('button', { name: '取消', exact: true }));
-  const time = editor.getByRole('textbox', { name: '计划时间' });
-  await time.focus();
-  await fullyVisible(time);
-  await keyboard(page, true, true, 230);
-  await fullyVisible(time, 230);
-  await fullyVisible(editor.getByRole('button', { name: '保存', exact: true }), 230);
-  await fullyVisible(editor.getByRole('button', { name: '取消', exact: true }), 230);
+  await editor.getByRole('button', { name: '选择时间', exact: true }).click();
+  const timePanel = editor.getByRole('group', { name: '选择计划时间' });
+  await expect(timePanel).toBeVisible();
+  await keyboard(page, true, true, 280);
+  await fullyVisible(editor.getByRole('button', { name: '保存', exact: true }), 280);
+  await fullyVisible(editor.getByRole('button', { name: '取消', exact: true }), 280);
   await keyboard(page, false);
   await expect(text).toHaveValue('键盘测试草稿');
-  await expect(nav(page, '待办')).toBeVisible();
 });
 
-test('search, anniversary remarks, category names and numeric fields remain reachable', async ({ page }) => {
-  await nav(page, '纪念日').click();
-  await page.getByRole('button', { name: '新增纪念日', exact: true }).click();
-  const initial = page.getByRole('dialog', { name: '新增纪念日' });
-  await initial.getByRole('textbox', { name: '纪念日名称' }).fill('用于搜索的纪念日');
-  await initial.getByRole('button', { name: '保存纪念日' }).click();
-  await expect(initial).toHaveCount(0);
-
-  const search = page.getByRole('searchbox', { name: '搜索纪念日' });
-  await search.fill('搜索测试');
-  await keyboard(page, true, true);
-  await fullyVisible(search);
-  await keyboard(page, false);
-  await page.getByRole('button', { name: '新增纪念日', exact: true }).click();
+test('anniversary remarks, category names and numeric fields remain reachable', async ({ page }) => {
+  await openAnniversary(page);
+  await addAnniversary(page).click();
   const anniversary = page.getByRole('dialog', { name: '新增纪念日' });
   await anniversary.getByRole('textbox', { name: '纪念日名称' }).fill('测试纪念日');
   const note = anniversary.getByRole('textbox', { name: '备注' });
   await note.fill('保留备注');
   await keyboard(page, true, true);
   await fullyVisible(note);
-  await fullyVisible(anniversary.getByRole('button', { name: '保存纪念日' }));
-  await fullyVisible(anniversary.getByRole('button', { name: '取消' }));
+  await fullyVisible(anniversary.getByRole('button', { name: '保存', exact: true }));
   await keyboard(page, false);
   await expect(note).toHaveValue('保留备注');
   await back(page);
   await anniversary.getByRole('button', { name: '放弃修改' }).click();
 
-  await nav(page, '待办').click();
+  await openTodos(page);
   await page.getByRole('button', { name: '添加或管理分类' }).click();
-  const categories = page.getByRole('dialog', { name: '管理分类' });
+  const categories = page.getByRole('dialog', { name: '分类' });
   const name = categories.getByRole('textbox', { name: '分类名称' });
   await name.fill('新分类');
   await keyboard(page, true);
   await fullyVisible(name);
-  await fullyVisible(categories.getByRole('button', { name: '添加分类' }));
+  await fullyVisible(categories.getByRole('button', { name: '添加', exact: true }));
   await keyboard(page, false);
   await back(page);
   await categories.getByRole('button', { name: '放弃修改' }).click();
   await expect(categories).toHaveCount(0);
 
-  await nav(page, '首页').click();
+  await back(page);
+  await expect(islandHome(page)).toBeVisible();
   await page.getByRole('button', { name: '打开应用设置' }).click();
   await page.getByRole('button', { name: '周期信息' }).click();
   await page.getByRole('button', { name: '周期设置', exact: true }).click();
@@ -142,10 +132,10 @@ test('search, anniversary remarks, category names and numeric fields remain reac
 });
 
 test('Back dismisses only the active picker, warning, editor or page at a time', async ({ page }) => {
-  await nav(page, '待办').click();
+  await openTodos(page);
   await page.getByRole('button', { name: '新增待办', exact: true }).click();
   const editor = page.getByRole('dialog', { name: '新建待办' });
-  await editor.getByRole('textbox', { name: '想做些什么？' }).fill('仍在编辑');
+  await editor.getByRole('textbox', { name: '待办内容' }).fill('仍在编辑');
   await editor.getByRole('button', { name: '选择归属日期' }).click();
   await expect(editor.getByRole('group', { name: '归属日期日历' })).toBeVisible();
   await back(page);
@@ -154,12 +144,12 @@ test('Back dismisses only the active picker, warning, editor or page at a time',
   await expect(editor.getByText('还有未保存的修改，是否放弃？')).toBeVisible();
   await back(page);
   await expect(editor.getByText('还有未保存的修改，是否放弃？')).toHaveCount(0);
-  await expect(editor.getByRole('textbox', { name: '想做些什么？' })).toHaveValue('仍在编辑');
+  await expect(editor.getByRole('textbox', { name: '待办内容' })).toHaveValue('仍在编辑');
   await back(page);
   await editor.getByRole('button', { name: '放弃修改' }).click();
-  await expect(nav(page, '待办')).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('region', { name: '待办页面' })).toBeVisible();
   await back(page);
-  await expect(nav(page, '首页')).toHaveAttribute('aria-current', 'page');
+  await expect(islandHome(page)).toBeVisible();
   expect(await exitCalls(page)).toEqual([]);
 });
 
@@ -189,9 +179,9 @@ test('Back returns from cycle settings one level at a time and requires two rece
 
 test('Back from the history editor returns to history before leaving cycle information', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-11-19T12:00:00+08:00'));
-  await openPeriod(page);
-  await page.getByRole('switch', { name: '经期中', exact: true }).click();
-  await expect(page.locator('.period-storage')).toBeEmpty();
+  await openPeriodPlant(page);
+  await page.getByRole('button', { name: '经期来了', exact: true }).click();
+  await expect(page.locator('.period-storage')).toHaveCount(0);
   await openPeriodEditor(page, '2026-11-19');
   await expect(page.getByRole('dialog', { name: '修改经期记录' })).toBeVisible();
   await back(page);

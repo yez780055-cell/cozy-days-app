@@ -67,7 +67,7 @@
 @media (hover: hover) {
   .settings-row:hover svg:last-child { transform: translateX(2px); }
 }
-.settings-row small, .settings-intro, .font-preview-card > span, .font-option small { color: var(--muted); font-size: 13px; font-weight: 400; }
+.settings-row small, .settings-intro, .choice-option small { color: var(--muted); font-size: 13px; font-weight: 400; }
 .settings-row small { max-width: 9em; text-align: right; }
 .settings-status-pill {
   padding: 2px 8px;
@@ -80,10 +80,7 @@
 .settings-status-pill--danger { background: var(--blush); color: var(--danger); }
 .settings-status-pill--muted { background: var(--subtle); color: var(--muted); }
 .settings-intro { margin: 12px 0 16px; }
-.font-preview-card { padding: 14px; }
-.font-preview-heading { margin-top: 8px; font-size: 18px; font-weight: 600; color: var(--ink); }
-.font-preview-card p { margin: 4px 0 0; font-size: 16px; color: var(--muted); }
-.font-option {
+.choice-option {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -93,12 +90,12 @@
   cursor: pointer;
   transition: color var(--motion-micro) var(--ease-standard);
 }
-.font-option + .font-option { border-top: 1px solid var(--line); }
-.font-option strong, .font-option small { display: block; }
-.font-option strong { font-size: 15px; }
-.font-option input { flex: none; width: 20px; height: 20px; accent-color: var(--brand); }
-.font-option:has(:checked) { color: var(--brand); }
-.font-option:has(:disabled) { cursor: default; }
+.choice-option + .choice-option { border-top: 1px solid var(--line); }
+.choice-option strong, .choice-option small { display: block; }
+.choice-option strong { font-size: 15px; }
+.choice-option input { flex: none; width: 20px; height: 20px; accent-color: var(--brand); }
+.choice-option:has(:checked) { color: var(--brand); }
+.choice-option:has(:disabled) { cursor: default; }
 .settings-notice, .restore-reload {
   padding: 8px 12px;
   border-radius: var(--control-radius);

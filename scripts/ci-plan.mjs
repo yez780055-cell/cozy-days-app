@@ -67,14 +67,13 @@ export function planTests(paths, { tier = 'pr', fullRequested = false, schemaCha
     if (/^src\/features\/home\/|^tests\/home-ux/.test(p)) add('home', 'home-ux');
     if (/^src\/(?:components|styles|assets)\/|^public\/assets\//.test(p))
       add('appearance', 'apricot-foundation', 'decorations');
-    if (/font/i.test(p) && /^src\//.test(p)) add('appearance', 'font-switcher');
     if (/^src\/data\/|^src\/features\/cloud\/|^cloudbase\/|^tests\/cloudbase|^playwright\.cloudbase/.test(p)) {
       cloud = true; modules.add('cloudbase');
     }
     if (/^src\/data\//.test(p)) add('data-concurrency', 'todo-concurrency');
     if (/^src\/data\//.test(p) && !/^src\/data\/cloud/.test(p)
       || /^src\/features\/settings\/Backup/.test(p)) add('data', 'data-safety', 'todo-concurrency');
-    if (/^src\/features\/settings\//.test(p) && !/Backup/.test(p)) add('settings', 'font-switcher', 'data-safety');
+    if (/^src\/features\/settings\//.test(p) && !/Backup/.test(p)) add('settings', 'data-safety');
     if (/^src\/native\/|^tests-android\/|^android\//.test(p)) { android = true; modules.add('android'); }
     if (/^src\/native\/(?:back|window)|^tests-android\/interaction/.test(p)) nativeInteraction = true;
     if (/^src\/PwaUpdate|^src\/pwa|^scripts\/pwa-|^tests\/pwa/.test(p)) add('pwa', 'pwa-update');

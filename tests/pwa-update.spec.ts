@@ -96,7 +96,7 @@ const fixtures = {
   periods: [{ id: 'pwa-period', start: '2025-01-01', end: '2025-01-05' }],
   days: { '2025-01-03': { date: '2025-01-03', flow: '中', symptoms: ['腹痛'], mood: '平静' } },
   settings: { cycleLength: 31, periodLength: 6 },
-  font: 'system',
+  worldPrefs: '{"lighting":"evening"}',
 };
 
 async function persistentData(page: Page, write = false) {
@@ -120,7 +120,7 @@ async function persistentData(page: Page, write = false) {
             periods: fixtures.periods, days: fixtures.days, settings: fixtures.settings,
           } })),
         ]);
-        localStorage.setItem('cozy-days.font-family', fixtures.font);
+        localStorage.setItem('cozy-days:world-prefs:v1', fixtures.worldPrefs);
         return;
       }
       const [category, todo, anniversary, record] = await Promise.all([
@@ -129,7 +129,7 @@ async function persistentData(page: Page, write = false) {
         request(localTx.objectStore('anniversaries').get(fixtures.anniversary.id)),
         request(periodTx.objectStore('state').get('local')),
       ]);
-      return { category, todo, anniversary, ...record?.value, font: localStorage.getItem('cozy-days.font-family') };
+      return { category, todo, anniversary, ...record?.value, worldPrefs: localStorage.getItem('cozy-days:world-prefs:v1') };
     } finally {
       local.close();
       period.close();

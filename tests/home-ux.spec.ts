@@ -42,6 +42,15 @@ for (const [width, height] of [[360, 740], [393, 852], [430, 932]]) {
     }
     await expect(page.getByRole('button', { name: /数据备份与恢复/ })).toBeVisible();
     await expect(islandHome(page)).toHaveCount(0);
+    await page.getByRole('button', { name: /外观与光影/ }).click();
+    await expect(page.getByRole('heading', { name: '外观与光影' })).toBeVisible();
+    await expect(page.getByRole('radiogroup', { name: '全应用字体' })).toHaveCount(0);
+    await page.getByRole('radio', { name: '光影：恒定暖夜' }).check();
+    await expect(page.getByRole('radio', { name: '光影：恒定暖夜' })).toBeChecked();
+    await page.getByRole('radio', { name: '光影：恒定晨光' }).check();
+    await expect(page.locator('html')).toHaveCSS('--app-font-family', /PingFang SC|system-ui/i);
+    await expect(page.locator('html')).toHaveCSS('--heading-font-family', /Songti SC|serif/i);
+    await page.getByRole('button', { name: '返回设置', exact: true }).click();
     await page.getByRole('button', { name: '周期信息', exact: true }).click();
     await expect(page.getByRole('heading', { name: '周期信息' })).toBeVisible();
     await page.getByRole('button', { name: '返回设置', exact: true }).click();

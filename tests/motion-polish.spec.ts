@@ -52,8 +52,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     // Settings push & sub-section push/pop
     await page.getByRole('button', { name: '打开应用设置', exact: true }).click();
     await expect(page.getByRole('heading', { name: '设置' })).toBeVisible();
-    await page.getByRole('button', { name: /外观与字体/ }).click();
-    await expect(page.getByRole('heading', { name: '外观与字体' })).toBeVisible();
+    await page.getByRole('button', { name: /外观与光影/ }).click();
+    await expect(page.getByRole('heading', { name: '外观与光影' })).toBeVisible();
     await page.getByRole('button', { name: '返回设置', exact: true }).click();
     await page.getByRole('button', { name: '返回上一页', exact: true }).click();
     await expect(page.getByRole('navigation', { name: '应用模块' })).toBeVisible();

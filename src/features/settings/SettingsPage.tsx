@@ -1,19 +1,20 @@
 import { useState } from 'react';
-import { CalendarDays, ChevronRight, Cloud, DatabaseBackup, Sparkles, Type } from 'lucide-react';
+import { CalendarDays, ChevronRight, Cloud, DatabaseBackup, Sparkles } from 'lucide-react';
 import { CloudAccount, useCloudAccount } from '../cloud/CloudAccount';
-import { Button } from '../../components/Button';
 import { CycleInfoPage } from '../period/CycleInfoPage';
 import { BackupPage } from './BackupPage';
 import { SettingsHeader } from './SettingsHeader';
-import { DEFAULT_HEADING_FONT_STACK, fontRegistry, getFontOption, type FontId } from '../../styles/fontRegistry';
 import { AndroidWebUpdate } from '../../native/AndroidWebUpdate';
 import { updateWorldPreferences, useWorldPreferences } from '../../world/worldPreferences';
 import type { WorldLightingMode } from '../../world/types';
 
-export function SettingsPage({ fontId, pendingFontId, failedFontId, onSelect, onBack }: {
-  fontId: FontId; pendingFontId: FontId | null; failedFontId: FontId | null;
-  onSelect: (id: FontId) => void; onBack: () => void;
-}) {
+const LIGHTING_OPTIONS: { id: WorldLightingMode; name: string; desc: string }[] = [
+  { id: 'auto', name: '随真实时间变化', desc: '清晨杏仁阳光 · 午后暖金 · 夜晚暖灯' },
+  { id: 'morning', name: '恒定晨光', desc: '始终保持明亮通透的暖杏色晨光' },
+  { id: 'evening', name: '恒定暖夜', desc: '柔和暮色夜空与台灯花园微光' },
+];
+
+export function SettingsPage({ onBack }: { onBack: () => void }) {
   const [section, setSection] = useState<'appearance' | 'cycle' | 'backup' | 'cloud'>();
   const [navDir, setNavDir] = useState<'' | 'forward' | 'backward'>('');
   const account = useCloudAccount();
@@ -26,44 +27,18 @@ export function SettingsPage({ fontId, pendingFontId, failedFontId, onSelect, on
     setNavDir('backward');
     setSection(undefined);
   };
-  const selected = getFontOption(fontId);
+  const activeLighting = LIGHTING_OPTIONS.find(opt => opt.id === worldPrefs.lighting) ?? LIGHTING_OPTIONS[1];
   const stageClass = `view-stage${navDir ? ` view-stage--${navDir}` : ''}`;
   if (section === 'cycle') return <div key="cycle" className={stageClass}><CycleInfoPage onBack={returnToSettings}/></div>;
   if (section === 'backup') return <div key="backup" className={stageClass}><BackupPage onBack={returnToSettings}/></div>;
   if (section === 'cloud') return <div key="cloud" className={stageClass}><CloudAccount onBack={returnToSettings}/></div>;
 
-  if (section === 'appearance') return <div key="appearance" className={stageClass}><section className="settings-page" aria-label="外观与字体">
-    <SettingsHeader title="外观与字体" onBack={returnToSettings}/>
-    <section className="font-preview-card settings-group" aria-label="当前字体预览">
-      <span>实时预览 · {selected.name}</span>
-      <div className="font-preview-heading" style={{ fontFamily: selected.id === 'system' ? DEFAULT_HEADING_FONT_STACK : selected.familyStack }}>
-        早安，小饱 · Cozy Days
-      </div>
-      <p data-testid="font-preview" style={{ fontFamily: selected.familyStack }}>字体预览 Cozy Days 123</p>
-    </section>
-    <h2 className="settings-section-title">选择字体</h2>
-    <div className="settings-group font-options" role="radiogroup" aria-label="全应用字体" aria-busy={pendingFontId !== null}>
-      {fontRegistry.map(option => <label key={option.id} className="font-option">
-        <span><strong>{option.name}</strong><small>{option.description}</small></span>
-        <input type="radio" name="app-font" aria-label={`选择${option.name}`}
-          checked={fontId === option.id} disabled={pendingFontId !== null}
-          onChange={() => onSelect(option.id)}/>
-      </label>)}
-    </div>
-    {pendingFontId && <p className="settings-notice" role="status">正在准备{getFontOption(pendingFontId).name}…</p>}
-    {failedFontId && !pendingFontId && <div className="settings-notice settings-notice--error" role="alert">
-      <p>字体加载失败，当前字体选择没有更改。</p>
-      <Button variant="soft" onClick={() => onSelect(failedFontId)}>重试加载{getFontOption(failedFontId).name}</Button>
-    </div>}
-
+  if (section === 'appearance') return <div key="appearance" className={stageClass}><section className="settings-page" aria-label="外观与光影">
+    <SettingsHeader title="外观与光影" onBack={returnToSettings}/>
     <h2 className="settings-section-title">微缩生态岛光影</h2>
-    <div className="settings-group font-options" role="radiogroup" aria-label="微缩生态岛光影">
-      {([
-        { id: 'auto', name: '随真实时间变化', desc: '清晨杏仁阳光 · 午后暖金 · 夜晚暖灯' },
-        { id: 'morning', name: '恒定晨光', desc: '始终保持明亮通透的暖杏色晨光' },
-        { id: 'evening', name: '恒定暖夜', desc: '柔和暮色夜空与台灯花园微光' },
-      ] as { id: WorldLightingMode; name: string; desc: string }[]).map(opt => (
-        <label key={opt.id} className="font-option">
+    <div className="settings-group choice-options" role="radiogroup" aria-label="微缩生态岛光影">
+      {LIGHTING_OPTIONS.map(opt => (
+        <label key={opt.id} className="choice-option">
           <span><strong>{opt.name}</strong><small>{opt.desc}</small></span>
           <input
             type="radio"
@@ -122,8 +97,8 @@ export function SettingsPage({ fontId, pendingFontId, failedFontId, onSelect, on
       <h2 id="settings-preferences" className="settings-section-title">偏好与记录</h2>
       <div className="settings-group">
         <button type="button" className="settings-row" onClick={() => openSection('appearance')}>
-          <Type size={20} aria-hidden="true"/><span>外观与字体</span>
-          <small>{selected.name}</small>
+          <Sparkles size={20} aria-hidden="true"/><span>外观与光影</span>
+          <small>{activeLighting.name}</small>
           <ChevronRight size={18} aria-hidden="true"/>
         </button>
         <button type="button" className="settings-row" onClick={() => openSection('cycle')}>

@@ -127,9 +127,18 @@ test('draft asset gate rejects missing, extra, incomplete and altered uploads', 
   for (const change of [{ name: 'extra' }, { size: 1 }, { state: 'new' }, { digest: 'sha256:bad' }])
     assert.throws(() => checkAssets([{ ...asset, ...change }], expected));
 });
-test('automatic publisher is gated by Pages success and credentials stay in signing job', () => {
+test('automatic publisher is gated by Pages success and credentials stay in signing job', async () => {
+  const { isNoopWebInventory } = await import('./android-web-auto.mjs');
+  assert.equal(isNoopWebInventory(
+    [{ path: 'index.html', bytes: 10, sha256: 'a'.repeat(64) }, { path: 'assets/app.js', bytes: 20, sha256: 'b'.repeat(64) }],
+    [{ path: 'assets/app.js', bytes: 20, sha256: 'b'.repeat(64) }, { path: 'index.html', bytes: 10, sha256: 'a'.repeat(64) }],
+  ), true);
+  assert.equal(isNoopWebInventory(
+    [{ path: 'index.html', bytes: 10, sha256: 'a'.repeat(64) }],
+    [{ path: 'index.html', bytes: 11, sha256: 'c'.repeat(64) }],
+  ), false);
   const deploy = readFileSync('.github/workflows/deploy-pages.yml', 'utf8');
-  assert.match(deploy, /android-web:\s+needs: deploy/);
+  assert.match(deploy, /android-web:\s+needs: \[deploy, android-web-verify\]/);
   const workflow = readFileSync('.github/workflows/android-web-auto.yml', 'utf8');
   assert.match(workflow, /workflow_call:/); assert.doesNotMatch(workflow, /pull_request_target:|assembleRelease|cap sync/);
   const [verify, rest] = workflow.split(/\n  sign:\n/);

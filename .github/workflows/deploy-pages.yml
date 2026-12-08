@@ -3,20 +3,36 @@ name: Deploy GitHub Pages
 on:
   push:
     branches: [main]
-    # Publisher-only maintenance must not create a new signed web revision.
+    # Non-product maintenance (docs, tests, CI policies, workers) must not create a new signed web revision.
     # Any other changed path still runs the normal deployment and update release.
     paths-ignore:
       - AGENTS.md
-      - docs/architecture/**
+      - GEMINI.md
+      - docs/**
+      - tests/**
+      - tests-android/**
+      - playwright*.ts
+      - workers/**
       - .github/workflows/deploy-pages.yml
       - .github/workflows/android-web-auto.yml
       - .github/workflows/android-web-publish-retry.yml
+      - .github/workflows/android-apk.yml
+      - .github/workflows/android-delta-tests.yml
+      - .github/workflows/android-web-release.yml
+      - .github/workflows/cloudbase-update-mirror.yml
+      - .github/workflows/full-regression.yml
       - .github/workflows/verify-pr.yml
       - scripts/android-web-auto.mjs
       - scripts/android-web-auto.test.mjs
       - scripts/android-web-http.mjs
       - scripts/android-web-http.test.mjs
-      - docs/android-web-update-release.md
+      - scripts/android-verify-apk.py
+      - scripts/android-device-smoke.sh
+      - scripts/ci-plan.mjs
+      - scripts/ci-plan.test.mjs
+      - scripts/ci-run.mjs
+      - scripts/test-android-*.mjs
+      - scripts/cloudbase-update-*.mjs
   workflow_dispatch:
 
 permissions:
@@ -44,7 +60,15 @@ jobs:
         env:
           VITE_CLOUDBASE_API_BASE: ${{ vars.VITE_CLOUDBASE_API_BASE }}
         run: npm run build:pages
-      - run: npx playwright install --with-deps chromium
+      - uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
       - name: Smoke the actual Pages artifact before deployment
         run: npm run test:smoke
         env:
@@ -68,13 +92,91 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
 
-  android-web:
-    needs: deploy
+  android-web-verify:
     if: github.repository == 'yez780055-cell/cozy-days-app' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      deployments: read
+      actions: read
+    outputs:
+      web: ${{ steps.plan.outputs.web }}
+      published: ${{ steps.plan.outputs.published }}
+      noop: ${{ steps.noop.outputs.noop }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+        with:
+          distribution: temurin
+          java-version: '21'
+      - id: plan
+        name: Reserve a monotonic shell 3 revision (including existing drafts and tags)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/android-web-auto.mjs plan --allow-pending-pages
+      - run: npm ci
+      - uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+      - run: npm run test:ci:policy && npm run test:android:auto && npm run test:android:pack
+      - name: Build and validate the deployed commit with focused Android update checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_TEST_TIER: candidate
+          CI_CHANGE_BASE: ${{ steps.plan.outputs.base }}
+          CI_REUSE_PR_WEB: 'true'
+          VITE_CLOUDBASE_ENABLED: 'true'
+        run: npm run test:ci
+      - id: noop
+        name: Skip release when dist-android bytes match latest public baseline
+        run: node scripts/android-web-auto.mjs check-noop dist-android android-web-auto-plan.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: steps.noop.outputs.noop != 'true'
+        with:
+          name: deployed-tested-android-web
+          path: |
+            dist-android/
+            android-web-auto-plan.json
+            ci-test-plan.json
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: failure()
+        with:
+          name: deployed-android-web-failures
+          path: |
+            ci-test-plan.json
+            test-results/
+            artifacts/ci-smoke-results/
+            artifacts/cloudbase-android-test-results/
+          if-no-files-found: warn
+          retention-days: 7
+
+  android-web:
+    needs: [deploy, android-web-verify]
+    if: github.repository == 'yez780055-cell/cozy-days-app' && github.ref == 'refs/heads/main' && needs.android-web-verify.outputs.noop != 'true'
     permissions:
       contents: write
       deployments: read
     uses: ./.github/workflows/android-web-auto.yml
+    with:
+      verified_externally: true
+      web: ${{ needs.android-web-verify.outputs.web }}
+      published: ${{ needs.android-web-verify.outputs.published }}
     secrets:
       CLOUDBASE_UPDATES_API_KEY: ${{ secrets.CLOUDBASE_UPDATES_API_KEY }}
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

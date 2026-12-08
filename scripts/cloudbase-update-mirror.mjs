@@ -62,11 +62,12 @@ function readRange(url, start, end) {
     request.on('error', reject);
   });
 }
+const INSPECT_RANGE_BYTES = 4 * 1024 * 1024;
 async function inspect(name, expected, allowMissing) {
   console.log(`Checking ${name}: ${expected.length} bytes (direct HTTPS)`);
   const hash = createHash('sha256');
-  for (let start = 0; start < Math.max(1, expected.length); start += 1024 * 1024) {
-    const end = Math.min(expected.length - 1, start + 1024 * 1024 - 1);
+  for (let start = 0; start < Math.max(1, expected.length); start += INSPECT_RANGE_BYTES) {
+    const end = Math.min(expected.length - 1, start + INSPECT_RANGE_BYTES - 1);
     let response;
     for (let attempt = 0; ; attempt++) {
       try { response = await readRange(root + name, start, end); break; }
@@ -123,12 +124,12 @@ try {
       beforeWrite: async (pending, preflight) => {
         // Reserve all post-write verification (including transport retries) before the first write.
         const reads = pending.reduce((n, {item}) => {
-          const range = 1024 * 1024, tail = item.bytes % range;
+          const range = INSPECT_RANGE_BYTES, tail = item.bytes % range;
           return n + Math.floor(item.bytes / range) * range + (tail ? Math.max(tail, 4096) : item.bytes ? 0 : 4096);
         }, 0) * 3;
         assert.ok(usage.cliOperations + pending.length + (activate ? 1 : 0) <= limits.cliOperations,
           'Planned cloud operation budget exceeded');
-        const requests = pending.reduce((n, {item}) => n + Math.max(1, Math.ceil(item.bytes / (1024 * 1024))), 0) * 3;
+        const requests = pending.reduce((n, {item}) => n + Math.max(1, Math.ceil(item.bytes / INSPECT_RANGE_BYTES)), 0) * 3;
         assert.ok(usage.reservedReadBytes + reads + 32768 <= limits.readBytes, 'Post-write read budget exceeded');
         assert.ok(usage.requests + requests + 8 <= limits.requests, 'Post-write request budget exceeded');
         console.log('RESOURCE PREFLIGHT ' + JSON.stringify({ preflight, usage, limits,

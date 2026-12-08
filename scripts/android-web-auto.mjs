@@ -274,20 +274,53 @@ async function restore(tested, root) {
   console.log('Resuming public verification without signing or modifying published assets');
 }
 
+export function isNoopWebInventory(localFiles, manifestFiles) {
+  if (!Array.isArray(localFiles) || !Array.isArray(manifestFiles) || localFiles.length !== manifestFiles.length || !localFiles.length) {
+    return false;
+  }
+  const normalize = list => [...list]
+    .map(file => `${file.path}\0${file.bytes}\0${file.sha256}`)
+    .sort();
+  const a = normalize(localFiles);
+  const b = normalize(manifestFiles);
+  return a.every((entry, idx) => entry === b[idx]);
+}
+
+async function checkNoop(distDir, planPath) {
+  const plan = json(planPath);
+  checkPlan(plan);
+  let noop = false;
+  if (!plan.published && plan.base) {
+    try {
+      const inventory = json(join(distDir, 'cozy-files.json'));
+      const url = `https://github.com/${repository}/releases/download/${plan.base}/web-manifest.json`;
+      const manifest = JSON.parse(await anonymousGet(url, { kind: 'release-asset' }));
+      noop = isNoopWebInventory(inventory.files, manifest.files);
+    } catch (error) {
+      console.log(`No-op check fell back to normal publish: ${error?.message || 'unknown'}`);
+      noop = false;
+    }
+  }
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `noop=${noop}\n`);
+  console.log(`Android web content matches baseline ${plan.base}: noop=${noop}`);
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [command, root] = process.argv.slice(2);
   if (command === 'plan') {
     assert.equal(process.env.GITHUB_REPOSITORY, repository);
     assert.equal(process.env.GITHUB_REF, 'refs/heads/main');
+    const allowPendingPages = process.argv.slice(3).includes('--allow-pending-pages');
     const releases = list('releases');
     const plan = planRelease(releases, list('tags'), process.env.GITHUB_SHA);
-    if (!plan.published) plan.sourceEvidence = releaseSourceEvidence(plan.source, releases);
+    if (!plan.published && !allowPendingPages) plan.sourceEvidence = releaseSourceEvidence(plan.source, releases);
     writeFileSync('android-web-auto-plan.json', JSON.stringify(plan, null, 2) + '\n');
     if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `web=${plan.web}\nbase=${plan.base}\npublished=${plan.published}\n`);
     console.log(JSON.stringify(plan));
-  } else if (command === 'seal') seal(root);
+  } else if (command === 'check-noop') await checkNoop(root, process.argv[4]);
+  else if (command === 'seal') seal(root);
   else if (command === 'restore') await restore(root, process.argv[4]);
   else if (command === 'publish') await publish(root);
   else if (command === 'verify-published') await verifyPublished(root, process.argv[4]);
-  else throw new Error('Expected plan, seal, publish or verify-published');
+  else throw new Error('Expected plan, check-noop, seal, restore, publish or verify-published');
 }

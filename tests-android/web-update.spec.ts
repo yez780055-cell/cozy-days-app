@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { islandHome, todoEntrance } from '../tests/island-actions';
+import { openTodos } from '../tests/task-actions';
 import { mockShell, type Fixture } from './support/shell-fixture';
 
 const settings = (page: Page) => page.getByRole('button', { name: '打开应用设置' }).click();
@@ -83,7 +85,8 @@ for (const width of [320, 430]) {
 
 test('offline keeps local content and the manual import and restore entry points', async ({ page }) => {
   await mockShell(page, { offline: true });
-  await expect(page.getByRole('navigation', { name: '应用模块' })).toBeVisible();
+  await expect(islandHome(page)).toBeVisible();
+  await expect(todoEntrance(page)).toBeVisible();
   await settings(page);
   await expect(page.getByText('当前离线，继续使用本地网页。')).toHaveCount(0);
   await page.getByRole('button', { name: '检查更新' }).click();
@@ -172,8 +175,7 @@ test('two-stage update downloads non-blockingly in background and activates clea
   await expect.poll(() => page.evaluate(() => (window as unknown as { fixture: Fixture }).fixture.stages)).toEqual([3]);
   // App stays interactive (not inert) during background staging.
   await expect(page.locator('.app-shell')).not.toHaveAttribute('inert');
-  await page.getByRole('navigation').getByRole('button', { name: '待办', exact: true }).click();
-  await expect(page.getByRole('navigation').getByRole('button', { name: '待办', exact: true })).toHaveAttribute('aria-current', 'page');
+  await openTodos(page);
 
   await stage(page, 'downloading', 4 * 1024 * 1024);
   await expect(page.getByText('50%', { exact: true })).toBeVisible();

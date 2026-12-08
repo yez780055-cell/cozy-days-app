@@ -218,46 +218,113 @@ test('ready PR dry-run omits unused legacy build before vite-dev webTests', () =
   assert.equal(buildCalls.length, 1, 'Expected only one unified build in ci-run.mjs');
 });
 
-test('verifyMergedPrChecks and candidate PR reuse fail closed on tree mismatch, infra edits, or missing verify run', async () => {
+test('verifyMergedPrChecks and candidate PR reuse fail closed on scope mismatch, workflow provenance, or missing plan', async () => {
   const { verifyMergedPrChecks } = await import('./ci-plan.mjs');
   const mergeSha = 'a'.repeat(40);
   const headSha = 'b'.repeat(40);
   const readOk = path => path.endsWith('/pulls')
     ? [{ number: 52, merged_at: '2026-12-08T00:00:00Z', merge_commit_sha: mergeSha, head: { sha: headSha } }]
-    : { check_runs: [{ name: 'verify', status: 'completed', conclusion: 'success', app: { slug: 'github-actions' } }] };
+    : { workflow_runs: [{ id: 999, head_sha: headSha, event: 'pull_request', status: 'completed', conclusion: 'success' }] };
+  const prPlanOk = {
+    tier: 'pr',
+    draft: false,
+    full: false,
+    source: headSha,
+    smoke: true,
+    pages: false,
+    webTests: ['tests/todo.spec.ts', 'tests/todo-concurrency.spec.ts'],
+  };
 
-  const ok = verifyMergedPrChecks(mergeSha, ['src/features/todo/TodoPage.tsx'], {
-    readApi: readOk,
-    sameTree: () => true,
-  });
+  const ok = verifyMergedPrChecks(
+    mergeSha,
+    ['src/features/todo/TodoPage.tsx'],
+    { webTests: ['tests/todo.spec.ts'], pages: false },
+    { readApi: readOk, sameTree: () => true, readPrPlan: () => prPlanOk },
+  );
   assert.equal(ok.verified, true);
   assert.equal(ok.prNumber, 52);
+  assert.equal(ok.runId, 999);
+
+  // Release baseline diff wider than PR base diff (e.g. extra webTest or pages) must fail closed
+  const widerWebTests = verifyMergedPrChecks(
+    mergeSha,
+    ['src/features/todo/TodoPage.tsx'],
+    { webTests: ['tests/todo.spec.ts', 'tests/anniversary.spec.ts'], pages: false },
+    { readApi: readOk, sameTree: () => true, readPrPlan: () => prPlanOk },
+  );
+  assert.equal(widerWebTests.verified, false);
+  assert.match(widerWebTests.reason, /anniversary\.spec\.ts/);
+
+  const widerPages = verifyMergedPrChecks(
+    mergeSha,
+    ['src/features/todo/TodoPage.tsx'],
+    { webTests: ['tests/todo.spec.ts'], pages: true },
+    { readApi: readOk, sameTree: () => true, readPrPlan: () => prPlanOk },
+  );
+  assert.equal(widerPages.verified, false);
+  assert.match(widerPages.reason, /pages/);
+
+  // Draft or mismatched-source PR plan must fail closed
+  const draftPlan = verifyMergedPrChecks(
+    mergeSha,
+    ['src/features/todo/TodoPage.tsx'],
+    { webTests: ['tests/todo.spec.ts'], pages: false },
+    { readApi: readOk, sameTree: () => true, readPrPlan: () => ({ ...prPlanOk, draft: true }) },
+  );
+  assert.equal(draftPlan.verified, false);
+
+  // Missing validation-plan artifact must fail closed
+  const missingArtifact = verifyMergedPrChecks(
+    mergeSha,
+    ['src/features/todo/TodoPage.tsx'],
+    { webTests: ['tests/todo.spec.ts'], pages: false },
+    { readApi: readOk, sameTree: () => true, readPrPlan: () => { throw new Error('artifact missing'); } },
+  );
+  assert.equal(missingArtifact.verified, false);
 
   // Core build/CI changes must never skip desktop checks
-  const infra = verifyMergedPrChecks(mergeSha, ['vite.config.ts'], { readApi: readOk, sameTree: () => true });
+  const infra = verifyMergedPrChecks(
+    mergeSha,
+    ['vite.config.ts'],
+    { webTests: [], pages: false },
+    { readApi: readOk, sameTree: () => true, readPrPlan: () => prPlanOk },
+  );
   assert.equal(infra.verified, false);
 
   // Diverged merge tree must fail closed
-  const diverged = verifyMergedPrChecks(mergeSha, ['src/features/todo/TodoPage.tsx'], {
-    readApi: readOk,
-    sameTree: () => false,
-  });
+  const diverged = verifyMergedPrChecks(
+    mergeSha,
+    ['src/features/todo/TodoPage.tsx'],
+    { webTests: ['tests/todo.spec.ts'], pages: false },
+    { readApi: readOk, sameTree: () => false, readPrPlan: () => prPlanOk },
+  );
   assert.equal(diverged.verified, false);
 
-  // Missing or failed verify check run must fail closed
-  const failed = verifyMergedPrChecks(mergeSha, ['src/features/todo/TodoPage.tsx'], {
-    readApi: path => path.endsWith('/pulls') ? readOk(path)
-      : { check_runs: [{ name: 'verify', status: 'completed', conclusion: 'failure', app: { slug: 'github-actions' } }] },
-    sameTree: () => true,
-  });
-  assert.equal(failed.verified, false);
+  // Missing or failed verify-pr.yml run must fail closed
+  const failedRun = verifyMergedPrChecks(
+    mergeSha,
+    ['src/features/todo/TodoPage.tsx'],
+    { webTests: ['tests/todo.spec.ts'], pages: false },
+    {
+      readApi: path => path.endsWith('/pulls') ? readOk(path)
+        : { workflow_runs: [{ id: 999, head_sha: headSha, event: 'pull_request', status: 'completed', conclusion: 'failure' }] },
+      sameTree: () => true,
+      readPrPlan: () => prPlanOk,
+    },
+  );
+  assert.equal(failedRun.verified, false);
 
   // Lookup error must fail closed
-  const errored = verifyMergedPrChecks(mergeSha, ['src/features/todo/TodoPage.tsx'], {
-    readApi: () => { throw new Error('network error'); },
-    sameTree: () => true,
-  });
+  const errored = verifyMergedPrChecks(
+    mergeSha,
+    ['src/features/todo/TodoPage.tsx'],
+    { webTests: ['tests/todo.spec.ts'], pages: false },
+    { readApi: () => { throw new Error('network error'); }, sameTree: () => true, readPrPlan: () => prPlanOk },
+  );
   assert.equal(errored.verified, false);
+
+  // CloudBase tests must never be gated off by desktop PR reuse
+  assert.match(readFileSync('scripts/ci-run.mjs', 'utf8'), /if \(plan\.cloud\) run\(\['run', 'test:cloudbase'/);
 });
 
 test('collectPlan and CLI outputs handle draft push, same-SHA ready_for_review, and critical-change label via GITHUB_EVENT_PATH', () => {

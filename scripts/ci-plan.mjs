@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, appendFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 
 export function selectPublishedWebBaseline(releases, shell = 3) {
@@ -113,9 +115,25 @@ export function treesIdentical(a, b) {
   }
 }
 
-export function verifyMergedPrChecks(sourceSha, changedFiles, {
+function readPrPlanArtifact(runId, headSha) {
+  const dir = mkdtempSync(join(tmpdir(), 'cozy-pr-plan-'));
+  try {
+    execFileSync('gh', [
+      'run', 'download', String(runId),
+      '-R', 'yez780055-cell/cozy-days-app',
+      '-n', `validation-plan-${headSha}`,
+      '--dir', dir,
+    ], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+    return JSON.parse(readFileSync(join(dir, 'ci-test-plan.json'), 'utf8'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+export function verifyMergedPrChecks(sourceSha, changedFiles, requiredPlan, {
   readApi = ghApiJson,
   sameTree = treesIdentical,
+  readPrPlan = readPrPlanArtifact,
 } = {}) {
   const coreInfra = changedFiles.some(p =>
     /^(?:vite\.config\.ts|package(?:-lock)?\.json|playwright.*\.ts|scripts\/ci-(?:plan|run)(?:\.test)?\.mjs)$/.test(p));
@@ -129,15 +147,31 @@ export function verifyMergedPrChecks(sourceSha, changedFiles, {
     if (!sameTree(merged.head.sha, sourceSha)) {
       return { verified: false, reason: 'merge tree differs from PR head' };
     }
-    const checkData = readApi(`repos/yez780055-cell/cozy-days-app/commits/${merged.head.sha}/check-runs?check_name=verify&per_page=50`);
-    const verifyPass = (checkData?.check_runs ?? []).some(
-      run => run.name === 'verify'
-        && run.status === 'completed'
-        && run.conclusion === 'success'
-        && run.app?.slug === 'github-actions',
+    const runsData = readApi(
+      `repos/yez780055-cell/cozy-days-app/actions/workflows/verify-pr.yml/runs?head_sha=${merged.head.sha}&event=pull_request&status=completed&per_page=20`,
     );
-    if (!verifyPass) return { verified: false, reason: 'PR verify check-run not green' };
-    return { verified: true, prNumber: merged.number, headSha: merged.head.sha };
+    const prRun = (runsData?.workflow_runs ?? []).find(
+      run => run.head_sha === merged.head.sha
+        && run.event === 'pull_request'
+        && run.status === 'completed'
+        && run.conclusion === 'success',
+    );
+    if (!prRun) return { verified: false, reason: 'no successful verify-pr.yml run for PR head' };
+    const prPlan = readPrPlan(prRun.id, merged.head.sha);
+    if (!prPlan || prPlan.tier !== 'pr' || prPlan.draft !== false || prPlan.source !== merged.head.sha || prPlan.smoke !== true) {
+      return { verified: false, reason: 'PR validation-plan provenance mismatch' };
+    }
+    if (!prPlan.full) {
+      const coveredTests = new Set(Array.isArray(prPlan.webTests) ? prPlan.webTests : []);
+      const missingTests = (requiredPlan?.webTests ?? []).filter(test => !coveredTests.has(test));
+      if (missingTests.length) {
+        return { verified: false, reason: `PR plan missing webTests: ${missingTests.join(', ')}` };
+      }
+      if (requiredPlan?.pages && prPlan.pages !== true) {
+        return { verified: false, reason: 'PR plan did not cover pages checks' };
+      }
+    }
+    return { verified: true, prNumber: merged.number, headSha: merged.head.sha, runId: prRun.id };
   } catch (error) {
     return { verified: false, reason: `PR verification lookup failed: ${error?.message || 'unknown'}` };
   }
@@ -170,7 +204,7 @@ export function collectPlan(env = process.env, readReleases = publishedReleases,
   const plan = planTests(paths, { tier, schemaChanged, fullRequested, draft });
   let prVerification = { verified: false, reason: 'not applicable' };
   if (tier === 'candidate' && !plan.full && env.CI_REUSE_PR_WEB === 'true') {
-    prVerification = verifyPr(sourceSha, paths);
+    prVerification = verifyPr(sourceSha, paths, plan);
   }
   return {
     ...plan,

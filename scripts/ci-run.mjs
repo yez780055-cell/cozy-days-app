@@ -36,7 +36,7 @@ if (plan.android) {
   run(playwright('--config', 'playwright.android.config.ts',
     ...(plan.androidInteraction ? [] : ['web-update.spec.ts'])));
 }
-if (plan.cloud && !skipDuplicateDesktop) run(['run', 'test:cloudbase', '--', '--reporter=line'], { CLOUDBASE_WEB_DIR: 'dist' });
+if (plan.cloud) run(['run', 'test:cloudbase', '--', '--reporter=line'], { CLOUDBASE_WEB_DIR: 'dist' });
 if (plan.android || plan.cloud) {
   run(['run', 'build:android'], unified);
   run(playwright('--config', 'playwright.cloudbase.android.config.ts',

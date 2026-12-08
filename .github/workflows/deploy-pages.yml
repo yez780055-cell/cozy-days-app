@@ -99,6 +99,7 @@ jobs:
     permissions:
       contents: read
       deployments: read
+      actions: read
     outputs:
       web: ${{ steps.plan.outputs.web }}
       published: ${{ steps.plan.outputs.published }}

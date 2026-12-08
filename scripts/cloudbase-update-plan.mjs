@@ -33,7 +33,7 @@ export function feedDecision(previous, next) {
 
 export async function synchronize(items, { mode, inspect, upload, copy, legacyPrefixes = [],
   maxNewBytes = 16 * 1024 * 1024, maxMetadataBytes = 64 * 1024,
-  maxCopyBytes = 48 * 1024 * 1024, beforeWrite = async () => {} }, stats) {
+  maxCopyBytes = 48 * 1024 * 1024, readConcurrency = 4, beforeWrite = async () => {} }, stats) {
   Object.assign(stats, { uploadedObjects: 0, uploadedObjectBytes: 0, uploadedMetadata: 0, uploadedMetadataBytes: 0,
     reusedObjects: 0, reusedObjectBytes: 0, copiedObjects: 0, copiedObjectBytes: 0, reusedMetadata: 0 });
   // Validate the entire allowlist before network access or any mutation.
@@ -42,20 +42,34 @@ export async function synchronize(items, { mode, inspect, upload, copy, legacyPr
       : /^shell-3\/web-[1-9][0-9]*\/(web-manifest\.json|web-manifest\.sig|latest\.json|provenance\.json)$/.test(item.key));
     assert.equal(item.data.length, item.bytes);
   }
+  const results = new Array(items.length);
+  let cursor = 0;
+  const workers = Math.max(1, Math.min(readConcurrency, items.length));
+  await Promise.all(Array.from({ length: workers }, async () => {
+    while (cursor < items.length) {
+      const idx = cursor++;
+      const item = items[idx];
+      if (await inspect(item.key, item.data, mode === 'upload')) {
+        results[idx] = { reused: true, item };
+        continue;
+      }
+      assert.equal(mode, 'upload', 'Missing object in verification mode');
+      let source;
+      if (item.object) for (const prefix of legacyPrefixes) {
+        assert.match(prefix, /^shell-3\/web-[1-9][0-9]*\/$/);
+        if (await inspect(prefix + item.name, item.data, true)) { source = prefix + item.name; break; }
+      }
+      results[idx] = { reused: false, item, source };
+    }
+  }));
   const pending = [];
-  for (const item of items) {
-    if (await inspect(item.key, item.data, mode === 'upload')) {
-      if (item.object) { stats.reusedObjects++; stats.reusedObjectBytes += item.bytes; }
+  for (const entry of results) {
+    if (entry.reused) {
+      if (entry.item.object) { stats.reusedObjects++; stats.reusedObjectBytes += entry.item.bytes; }
       else stats.reusedMetadata++;
-      continue;
+    } else {
+      pending.push({ item: entry.item, source: entry.source });
     }
-    assert.equal(mode, 'upload', 'Missing object in verification mode');
-    let source;
-    if (item.object) for (const prefix of legacyPrefixes) {
-      assert.match(prefix, /^shell-3\/web-[1-9][0-9]*\/$/);
-      if (await inspect(prefix + item.name, item.data, true)) { source = prefix + item.name; break; }
-    }
-    pending.push({ item, source });
   }
   const total = predicate => pending.filter(predicate).reduce((n, p) => n + p.item.bytes, 0);
   stats.preflight = { newObjectBytes: total(p => p.item.object && !p.source),

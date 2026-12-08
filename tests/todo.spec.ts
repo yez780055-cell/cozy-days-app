@@ -203,7 +203,8 @@ test('分类管理（新增/改名/删入生活/防重名/防悬空）与计划�
   await closeDialog(page);
   await expect(page.getByRole('button', { name: '分类：全部', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: '撤销', exact: true }).click();
-  expect((await readIdb(page)).todos.find(t => t.text === '准备灵感清单')).toMatchObject({
+  await expect(page.locator('.undo-toast')).toHaveCount(0);
+  await expect.poll(async () => (await readIdb(page)).todos.find(t => t.text === '准备灵感清单')).toMatchObject({
     completed: false, categoryId: 'life', time: '09:30', favorite: true,
   });
 

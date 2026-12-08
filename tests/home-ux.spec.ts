@@ -290,8 +290,9 @@ test('多条逆序/乱序独立撤销与超长文本自动换行及安全区', a
   for (const t of ['丙', '乙', '甲']) {
     const notice = page.locator('.undo-toast').filter({ has: page.locator('small', { hasText: t }) });
     await notice.getByRole('button', { name: '撤销', exact: true }).click();
+    await expect(notice).toHaveCount(0);
   }
-  expect(await idbTodos(page)).toEqual(before);
+  await expect.poll(() => idbTodos(page)).toEqual(before);
 
   const longText = '这是需要正常换行的长待办内容'.repeat(6) + '\n' + 'verylongunbrokentask'.repeat(10);
   await addQuickTodo(page, longText);

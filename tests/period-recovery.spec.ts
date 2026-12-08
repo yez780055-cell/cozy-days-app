@@ -41,7 +41,11 @@ async function pickTodayChoice(page: Page, name: string) {
 async function closeTodayDiary(page: Page) {
   const sheet = page.getByRole('dialog', { name: '今日记录' });
   if (await sheet.isVisible()) {
-    await sheet.getByRole('button', { name: '关闭今日记录', exact: true }).click();
+    try {
+      await sheet.getByRole('button', { name: '关闭今日记录', exact: true }).click({ timeout: 3000 });
+    } catch {
+      if (await sheet.isVisible()) throw new Error('今日记录关闭失败');
+    }
   }
 }
 

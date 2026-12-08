@@ -12,8 +12,7 @@ const homeDistDir = 'artifacts/home-ux-dist';
 
 test.describe('dist build & home island navigation', () => {
   test.beforeAll(() => {
-    const viteBin = process.platform === 'win32' ? 'node_modules/.bin/vite.cmd' : 'node_modules/.bin/vite';
-    execFileSync(viteBin, ['build', '--outDir', homeDistDir], {
+    execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--outDir', homeDistDir], {
       env: { ...process.env, VITE_CLOUDBASE_ENABLED: 'false' },
       stdio: 'pipe',
     });

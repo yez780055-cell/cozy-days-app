@@ -29,6 +29,7 @@ export type TodoDraft = {
   todoId?: number;
   text: string;
   formDate: string;
+  unscheduled?: boolean;
   categoryId: string;
   time: string;
   favorite: boolean;

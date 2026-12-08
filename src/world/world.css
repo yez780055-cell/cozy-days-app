@@ -437,15 +437,17 @@
   height: 100%;
   font-family: var(--number-font-family);
   font-weight: 800;
-  font-size: 3.1cqw;
+  font-size: 2.95cqw;
   line-height: 1;
   font-variant-numeric: tabular-nums;
   color: rgba(82, 58, 42, 0.92);
   letter-spacing: -0.02em;
+  white-space: nowrap;
 }
 
 .world25d-flip-slot--0 {
-  font-size: 2.35cqw;
+  font-family: var(--heading-font-family);
+  font-size: 1.95cqw;
   transform: translateY(-4%);
 }
 
@@ -454,6 +456,7 @@
 }
 
 .world25d-flip-slot--2 {
+  font-family: var(--heading-font-family);
   transform: translateY(4%);
 }
 

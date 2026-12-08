@@ -201,8 +201,10 @@ test('旧备份恢复按计时方式展示，长文案换行，画廊翻面与�
   }
 
   let detail = await openAnniversaryDetails(page, longName);
-  await expect(detail.locator('.ann-back-dates time').nth(0)).toHaveAttribute('datetime', '2027-11-08');
-  await expect(detail.locator('.ann-back-dates time').nth(1)).toHaveAttribute('datetime', '1990-11-08');
+  await expect(detail.locator('.ann-back-story time').nth(0)).toHaveAttribute('datetime', '2027-11-08');
+  await expect(detail.locator('.ann-back-story time').nth(1)).toHaveAttribute('datetime', '1990-11-08');
+  await expect(detail.locator('.ann-polaroid-back')).not.toContainText('每年重复');
+  await expect(detail.locator('.ann-polaroid-back')).not.toContainText('单次');
   await expect(detail.locator('.ann-back-note')).toHaveText(longNote);
   expect(await detail.locator('.ann-polaroid-back').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 

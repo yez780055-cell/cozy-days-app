@@ -8,6 +8,7 @@ export interface Todo {
   id?: number;
   text: string;
   date: string;
+  unscheduled?: boolean;
   completed: boolean;
   createdAt: number;
   decoration?: TaskDecoration;

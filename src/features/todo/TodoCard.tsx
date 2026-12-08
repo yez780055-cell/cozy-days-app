@@ -4,11 +4,19 @@ import type { Todo } from '../../data/database';
 import { Button } from '../../components/Button';
 import { Modal } from '../../components/Modal';
 import { motion, reducedMotion } from '../../styles/motion';
-import { formatDate } from './dates';
+import { formatDate, shiftDate, todayKey } from './dates';
 import { canonicalTime } from '../../data/categories';
 
 const REVEAL = 80;
 const OPEN_EVENT = 'cozy-card-open';
+
+function relativeDateLabel(date: string, today: string): { label: string; overdue: boolean } {
+  if (date === today) return { label: '今天', overdue: false };
+  if (date === shiftDate(today, 1)) return { label: '明天', overdue: false };
+  if (date === shiftDate(today, -1)) return { label: '昨天', overdue: true };
+  return { label: formatDate(date), overdue: date < today };
+}
+
 export function TodoCard({ todo, category, showDate, onToggle, onEdit, onDelete, onRequestDelete }: {
   todo: Todo; category: string; showDate?: boolean; onToggle: (todo: Todo) => Promise<boolean>;
   onEdit: (todo: Todo) => void; onDelete: (todo: Todo) => Promise<boolean>;
@@ -21,7 +29,9 @@ export function TodoCard({ todo, category, showDate, onToggle, onEdit, onDelete,
   const animations = useRef(new Set<Animation>());
   const gesture = useRef<{id:number; x:number; y:number; base:number; axis:'pending'|'x'|'y'} | null>(null);
   const [menu, setMenu] = useState(false);
-  const time = canonicalTime(todo.time);
+  const time = todo.unscheduled ? '' : canonicalTime(todo.time);
+  const today = todayKey();
+  const dateInfo = !todo.unscheduled && showDate ? relativeDateLabel(todo.date, today) : null;
   function paint(x: number, settle = false) {
     offset.current = x;
     if (!surface.current || !shell.current) return;
@@ -134,7 +144,15 @@ export function TodoCard({ todo, category, showDate, onToggle, onEdit, onDelete,
       <button type="button" className="task-toggle" aria-label={`${todo.completed?'标记未完成':'标记完成'}：${todo.text}`} onClick={()=>void perform('toggle')}><span aria-hidden="true"><Check size={16}/></span></button>
       <button type="button" className="task-content" aria-label={`编辑：${todo.text}`} onClick={()=>{paint(0,true);onEdit(todo);}}>
         <strong>{todo.text}</strong>
-        <small className="task-meta">{showDate && <span>{formatDate(todo.date)} · </span>}{time ? <time dateTime={`${todo.date}T${time}`}>{time}</time> : '全天'} · {category}</small>
+        <small className="task-meta">
+          {dateInfo && (
+            <span className={dateInfo.overdue && !todo.completed ? 'task-meta-overdue' : undefined}>
+              {dateInfo.label} ·{' '}
+            </span>
+          )}
+          {time && <><time dateTime={`${todo.date}T${time}`}>{time}</time> · </>}
+          {category}
+        </small>
       </button>
       {todo.favorite === true && <Star className="task-favorite" size={16} aria-label="已收藏" role="img"/>}
       <div className="task-actions"><button type="button" className="icon-button card-more" aria-label={`更多操作：${todo.text}`}

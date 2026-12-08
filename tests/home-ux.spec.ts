@@ -92,6 +92,7 @@ test.describe('dist build & home island navigation', () => {
     await selectTodoDate(page, '2026-11-18');
     await dialog.getByRole('button', { name: '保存', exact: true }).click();
     await expect(dialog).toHaveCount(0);
+    await page.getByRole('button', { name: '按日期筛选', exact: true }).click();
     await expect(page.getByRole('button', { name: /11月18日 周三/ }).locator('.todo-week-dot')).toHaveAttribute('data-state', 'open');
 
     await openPeriod(page);
@@ -200,7 +201,6 @@ test('UTC+14 时区有效与无效日期校验', async ({ browser }) => {
   await selectTodoDate(page, '2026-02-28');
   await page.getByRole('button', { name: '保存', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button', { name: /^全部未完成/ }).click();
   await expect(page.getByRole('button', { name: '编辑：跨时区计划', exact: true })).toBeVisible();
   await context.close();
 });

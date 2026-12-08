@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { periodEntrance, returnToIsland } from './island-actions';
 import {
-  openCycleInfo, openPeriod, openPeriodCalendar, openPeriodEditor,
+  expandPeriodDiarySections, openCycleInfo, openPeriod, openPeriodCalendar, openPeriodEditor,
   openPeriodPlant, openTodayDiary, periodCalendar, periodDrawer,
   recordClosedPeriod, selectCalendarDate,
 } from './period-actions';
@@ -32,10 +32,12 @@ async function openBackupsModal(page: Page) {
 }
 
 async function pickTodayChoice(page: Page, name: string) {
-  if (!(await page.getByRole('dialog', { name: '今日记录' }).isVisible())) {
+  const sheet = page.getByRole('dialog', { name: '今日记录' });
+  if (!(await sheet.isVisible())) {
     await openTodayDiary(page);
   }
-  await page.getByRole('dialog', { name: '今日记录' }).getByRole('button', { name, exact: true }).click();
+  await expandPeriodDiarySections(sheet);
+  await sheet.getByRole('button', { name, exact: true }).click();
 }
 
 async function closeTodayDiary(page: Page) {
@@ -51,8 +53,10 @@ async function closeTodayDiary(page: Page) {
 
 async function expectTodayChoicePressed(page: Page, ...names: string[]) {
   await openTodayDiary(page);
+  const sheet = page.getByRole('dialog', { name: '今日记录' });
+  await expandPeriodDiarySections(sheet);
   for (const name of names) {
-    await expect(page.getByRole('dialog', { name: '今日记录' }).getByRole('button', { name, exact: true }))
+    await expect(sheet.getByRole('button', { name, exact: true }))
       .toHaveAttribute('aria-pressed', 'true');
   }
   await closeTodayDiary(page);

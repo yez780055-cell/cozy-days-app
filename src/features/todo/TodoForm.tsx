@@ -4,7 +4,7 @@ import { Modal } from '../../components/Modal';
 import { todoBaseline, type Todo } from '../../data/database';
 import { createSeed, decorationIdentity, resolveDecoration, reviseDecoration, type TaskDecoration } from './decorations';
 import { canonicalTime, DEFAULT_CATEGORY, defaultCategories, type Category } from '../../data/categories';
-import { formatDate, isDateKey } from './dates';
+import { formatDate, isDateKey, shiftDate, todayKey } from './dates';
 import { CalendarPanel } from './CalendarPicker';
 import { getPageSession, setPageSession } from '../../app/pageSession';
 
@@ -139,6 +139,7 @@ function TimeWheelColumn({
 export function TodoForm({
   todo,
   date,
+  defaultUnscheduled = false,
   categories = defaultCategories,
   defaultCategoryId = DEFAULT_CATEGORY,
   onSave,
@@ -147,6 +148,7 @@ export function TodoForm({
 }: {
   todo: Todo | null;
   date: string;
+  defaultUnscheduled?: boolean;
   categories?: Category[];
   defaultCategoryId?: string;
   onSave: (
@@ -158,6 +160,7 @@ export function TodoForm({
     categoryId?: string,
     time?: string,
     baseline?: Todo,
+    unscheduled?: boolean,
   ) => Promise<boolean>;
   onClose: () => void;
   saveError?: string;
@@ -170,8 +173,10 @@ export function TodoForm({
   const initialCategoryId = categories.some(c => c.id === (todo?.categoryId ?? defaultCategoryId))
     ? (todo?.categoryId ?? defaultCategoryId)
     : (categories.find(c => c.key === '生活') ?? categories[0])?.id ?? DEFAULT_CATEGORY;
+  const initialUnscheduled = todo ? todo.unscheduled === true : defaultUnscheduled;
   const [text, setText] = useState(savedDraft?.text ?? todo?.text ?? '');
   const [formDate, setFormDate] = useState(savedDraft?.formDate ?? todo?.date ?? date);
+  const [unscheduled, setUnscheduled] = useState(savedDraft?.unscheduled ?? initialUnscheduled);
   const [categoryId, setCategoryId] = useState(() =>
     savedDraft && categories.some(c => c.id === savedDraft.categoryId) ? savedDraft.categoryId : initialCategoryId,
   );
@@ -186,6 +191,7 @@ export function TodoForm({
   const initial = useRef({
     text: todo?.text ?? '',
     formDate: todo?.date ?? date,
+    unscheduled: initialUnscheduled,
     categoryId: initialCategoryId,
     time: canonicalTime(todo?.time),
     favorite: todo?.favorite === true,
@@ -193,14 +199,15 @@ export function TodoForm({
   const dirty =
     text !== initial.current.text ||
     formDate !== initial.current.formDate ||
+    unscheduled !== initial.current.unscheduled ||
     categoryId !== initial.current.categoryId ||
     time !== initial.current.time ||
     favorite !== initial.current.favorite;
 
   useEffect(() => {
-    if (dirty) setPageSession('todoDraft', { todoId: todo?.id, text, formDate, categoryId, time, favorite });
+    if (dirty) setPageSession('todoDraft', { todoId: todo?.id, text, formDate, unscheduled, categoryId, time, favorite });
     else if (getPageSession('todoDraft')?.todoId === todo?.id) setPageSession('todoDraft', undefined);
-  }, [dirty, todo?.id, text, formDate, categoryId, time, favorite]);
+  }, [dirty, todo?.id, text, formDate, unscheduled, categoryId, time, favorite]);
 
   const closeAndClear = () => {
     setPageSession('todoDraft', undefined);
@@ -234,53 +241,89 @@ export function TodoForm({
     setPanel(current => (current === value ? null : value));
   };
 
+  const pickDate = (value: string) => {
+    setFormDate(value);
+    setUnscheduled(false);
+    setPanel(null);
+  };
+
+  const clearDate = () => {
+    setUnscheduled(true);
+    setTime('');
+    setPanel(null);
+  };
+
   const applyWheelHour = (nextHour: string) => {
     setHour(nextHour);
     setTime(`${nextHour}:${minute}`);
+    if (unscheduled) {
+      setFormDate(todayKey());
+      setUnscheduled(false);
+    }
   };
 
   const applyWheelMinute = (nextMinute: string) => {
     setMinute(nextMinute);
     setTime(`${hour}:${nextMinute}`);
+    if (unscheduled) {
+      setFormDate(todayKey());
+      setUnscheduled(false);
+    }
   };
 
   const applyPresetTime = (preset: string) => {
     setHour(preset.slice(0, 2));
     setMinute(preset.slice(3));
     setTime(preset);
+    if (unscheduled) {
+      setFormDate(todayKey());
+      setUnscheduled(false);
+    }
   };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!text.trim() || !formDate || busy) return;
+    if (!text.trim() || busy) return;
     setSaveFailed(false);
     setError('');
-    if (!isDateKey(formDate)) {
+    const effectiveDate = unscheduled ? (isDateKey(formDate) ? formDate : todayKey()) : formDate;
+    if (!isDateKey(effectiveDate)) {
       setError('请选择有效日期。');
       return;
     }
-    if (time && !canonicalTime(time)) {
+    if (!unscheduled && time && !canonicalTime(time)) {
       setError('时间格式需为 HH:MM。');
       return;
     }
     setBusy(true);
     const saved = await onSave(
       text.trim(),
-      formDate,
+      effectiveDate,
       todo?.id,
       reviseDecoration(text.trim(), decoration),
       favorite,
       categoryId,
-      time,
+      unscheduled ? '' : time,
       baseline,
+      unscheduled,
     );
     setBusy(false);
     if (saved) closeAndClear();
     else setSaveFailed(true);
   };
 
+  const today = todayKey();
+  const tomorrow = shiftDate(today, 1);
   const categoryName = categories.find(c => c.id === categoryId)?.name ?? '生活';
-  const dateLabel = isDateKey(formDate) ? formatDate(formDate) : formDate;
+  const dateLabel = unscheduled
+    ? '无日期'
+    : formDate === today
+      ? '今天'
+      : formDate === tomorrow
+        ? '明天'
+        : isDateKey(formDate)
+          ? formatDate(formDate)
+          : formDate;
 
   return (
     <Modal
@@ -315,7 +358,7 @@ export function TodoForm({
           <div className="todo-meta-bar" role="group" aria-label="待办属性">
             <button
               type="button"
-              className={`todo-meta-chip${panel === 'date' ? ' is-open' : ''}`}
+              className={`todo-meta-chip${panel === 'date' ? ' is-open' : ''}${!unscheduled ? ' has-value' : ''}`}
               aria-label="选择归属日期"
               aria-expanded={panel === 'date'}
               aria-controls="form-date-panel"
@@ -339,14 +382,14 @@ export function TodoForm({
 
             <button
               type="button"
-              className={`todo-meta-chip${panel === 'time' ? ' is-open' : ''}${time ? ' has-value' : ''}`}
+              className={`todo-meta-chip${panel === 'time' ? ' is-open' : ''}${!unscheduled && time ? ' has-value' : ''}`}
               aria-label="选择时间"
               aria-expanded={panel === 'time'}
               aria-controls="form-time-panel"
               onClick={() => togglePanel('time')}
             >
               <Clock size={14} aria-hidden="true" />
-              <span>{time || '时间'}</span>
+              <span>{!unscheduled && time ? time : '时间'}</span>
             </button>
 
             <button
@@ -363,13 +406,33 @@ export function TodoForm({
           {/* Frameless subpanels separated only by a subtle horizontal divider */}
           {panel === 'date' && (
             <div id="form-date-panel" className="todo-subpanel" role="group" aria-label="归属日期日历">
+              <div className="todo-date-presets">
+                <button
+                  type="button"
+                  className={`time-preset-pill${unscheduled ? ' is-active' : ''}`}
+                  onClick={clearDate}
+                >
+                  无日期
+                </button>
+                <button
+                  type="button"
+                  className={`time-preset-pill${!unscheduled && formDate === today ? ' is-active' : ''}`}
+                  onClick={() => pickDate(today)}
+                >
+                  今天
+                </button>
+                <button
+                  type="button"
+                  className={`time-preset-pill${!unscheduled && formDate === tomorrow ? ' is-active' : ''}`}
+                  onClick={() => pickDate(tomorrow)}
+                >
+                  明天
+                </button>
+              </div>
               <CalendarPanel
                 key={formDate}
                 value={isDateKey(formDate) ? formDate : date}
-                onSelect={value => {
-                  setFormDate(value);
-                  setPanel(null);
-                }}
+                onSelect={pickDate}
               />
             </div>
           )}
@@ -439,7 +502,7 @@ export function TodoForm({
             <button
               type="submit"
               className="todo-note-save"
-              disabled={!text.trim() || !formDate || busy}
+              disabled={!text.trim() || (!unscheduled && !formDate) || busy}
             >
               {busy ? '保存中…' : '保存'}
             </button>

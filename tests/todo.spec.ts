@@ -139,9 +139,12 @@ test('全部未完成、日历导航、空内容防护、离线新增及各模�
 
   await addTodo(page, '过去仍未完成', { date: '2026-11-01' });
   await addTodo(page, '未来的小计划', { date: '2026-12-01' });
-  await page.getByRole('button', { name: /^全部未完成/ }).click();
+  await addTodo(page, '随手记无日期');
+  // Task-centered default view already shows all pending tasks including unscheduled ones
   await expect(card(page, '过去仍未完成')).toBeVisible();
   await expect(card(page, '未来的小计划')).toBeVisible();
+  await expect(card(page, '随手记无日期')).toBeVisible();
+  await page.getByRole('button', { name: '按日期筛选', exact: true }).click();
   await page.getByRole('button', { name: '选择日期', exact: true }).click();
   await page.getByRole('button', { name: '上个月', exact: true }).click();
   await page.getByRole('button', { name: '下个月', exact: true }).click();
@@ -152,6 +155,8 @@ test('全部未完成、日历导航、空内容防护、离线新增及各模�
   await expect(card(page, '默认归属浏览日期')).toBeVisible();
   await page.getByRole('button', { name: '今天', exact: true }).click();
   await expect(card(page, '默认归属浏览日期')).toHaveCount(0);
+  await page.getByRole('button', { name: /^全部/ }).first().click();
+  await expect(card(page, '随手记无日期')).toBeVisible();
 
   await openPeriod(page);
   await expect(page.locator('.period-calendar')).toBeVisible();
@@ -221,6 +226,7 @@ test('分类管理（新增/改名/删入生活/防重名/防悬空）与计划�
   await page.getByRole('group', { name: '选择所属分类' }).getByRole('button', { name: '学习', exact: true }).click();
   await page.getByRole('button', { name: '保存', exact: true }).click();
   await expect(page.getByRole('dialog')).not.toBeVisible();
+  await page.getByRole('button', { name: '按日期筛选', exact: true }).click();
   await page.getByRole('button', { name: '后一天', exact: true }).click();
   await expect(card(page, '没有约定时间').locator('time')).toHaveText('14:20');
   await page.getByRole('button', { name: '编辑：没有约定时间', exact: true }).click();
@@ -230,7 +236,7 @@ test('分类管理（新增/改名/删入生活/防重名/防悬空）与计划�
   await expect(page.getByRole('dialog')).not.toBeVisible();
   await page.reload();
   await openTodos(page);
-  await page.getByRole('button', { name: /^全部未完成/ }).click();
+  await page.getByRole('button', { name: /^全部/ }).first().click();
   await page.getByRole('button', { name: '分类：学习', exact: true }).click();
   const saved = (await readIdb(page)).todos.find(t => t.text === '没有约定时间');
   expect(saved).toMatchObject({ date: nextDate, categoryId: 'study' });
@@ -270,6 +276,7 @@ test('v2 旧任务迁移保留命名分类/完成/收藏，周条 44px 与长列
   expect(data.todos[2]).toMatchObject({ id: 3, createdAt: 9, categoryId: 'life' });
   expect(data.todos[2].time).toBeUndefined();
 
+  await page.getByRole('button', { name: '按日期筛选', exact: true }).click();
   const week = page.getByRole('group', { name: '本周日期' });
   const targets = await week.getByRole('button').evaluateAll(buttons =>
     buttons.map(b => Math.min(b.getBoundingClientRect().width, b.getBoundingClientRect().height)),

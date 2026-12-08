@@ -3,7 +3,7 @@ import { nextImportantDate, type Anniversary } from '../features/anniversary/mod
 import { cycleStats, dateStatus, type PeriodData } from '../features/period/model';
 import type { WorldSummary } from './types';
 
-const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const CN_MONTHS = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'] as const;
 
 export function buildWorldSummary({
   todos,
@@ -18,9 +18,9 @@ export function buildWorldSummary({
   today: string;
   isPairedSpace: boolean;
 }): WorldSummary {
-  const todayTasks = todos.filter(item => item.date === today);
+  const todayTasks = todos.filter(item => !item.unscheduled && item.date === today);
   const done = todayTasks.filter(item => item.completed).length;
-  const overdue = todos.filter(item => !item.completed && item.date < today).length;
+  const overdue = todos.filter(item => !item.completed && !item.unscheduled && item.date < today).length;
 
   const upcoming = nextImportantDate(anniversaries, today);
   const secondary = anniversaries
@@ -54,24 +54,24 @@ export function buildWorldSummary({
           : `已过预测 ${-stats.remaining} 天`;
 
   // Populate the 3 hanging flip cards on the wooden branch:
-  // - During active period: ['D', '0', '2']
-  // - Otherwise with predicted next start: ['Dec', '1', '9']
+  // - During active period: ['第', '2', '天']
+  // - Otherwise with predicted next start: ['12月', '1', '9']
   // - Fallback: today's month & day
   let flipCards: [string, string, string];
   if (periodState === 'actual' && stats.cycleDay !== undefined) {
-    const dStr = String(Math.max(1, Math.min(99, stats.cycleDay))).padStart(2, '0');
-    flipCards = ['D', dStr[0], dStr[1]];
+    const dayNum = Math.max(1, Math.min(99, stats.cycleDay));
+    flipCards = ['第', String(dayNum), '天'];
   } else if (stats.next) {
     const mIdx = Math.max(0, Math.min(11, Number(stats.next.slice(5, 7)) - 1));
     const dStr = stats.next.slice(8, 10).padStart(2, '0');
-    flipCards = [SHORT_MONTHS[mIdx], dStr[0], dStr[1]];
+    flipCards = [CN_MONTHS[mIdx], dStr[0], dStr[1]];
   } else if (stats.cycleDay !== undefined) {
-    const dStr = String(Math.max(1, Math.min(99, stats.cycleDay))).padStart(2, '0');
-    flipCards = ['D', dStr[0], dStr[1]];
+    const dayNum = Math.max(1, Math.min(99, stats.cycleDay));
+    flipCards = ['第', String(dayNum), '天'];
   } else {
     const mIdx = Math.max(0, Math.min(11, Number(today.slice(5, 7)) - 1));
     const dStr = today.slice(8, 10).padStart(2, '0');
-    flipCards = [SHORT_MONTHS[mIdx], dStr[0], dStr[1]];
+    flipCards = [CN_MONTHS[mIdx], dStr[0], dStr[1]];
   }
 
   return {

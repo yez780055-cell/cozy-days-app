@@ -31,7 +31,9 @@ function TimeWheelColumn({
 }) {
   const listRef = useRef<HTMLDivElement>(null);
   const syncingRef = useRef(false);
+  const targetTopRef = useRef<number | null>(null);
   const scrollTimerRef = useRef<number | null>(null);
+  const syncTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     const el = listRef.current;
@@ -40,10 +42,18 @@ function TimeWheelColumn({
     if (idx < 0) return;
     const targetTop = idx * WHEEL_ITEM_HEIGHT;
     if (Math.abs(el.scrollTop - targetTop) > 2) {
+      if (scrollTimerRef.current !== null) {
+        window.clearTimeout(scrollTimerRef.current);
+        scrollTimerRef.current = null;
+      }
       syncingRef.current = true;
+      targetTopRef.current = targetTop;
       el.scrollTo({ top: targetTop, behavior: 'auto' });
       window.requestAnimationFrame(() => {
         syncingRef.current = false;
+        if (targetTopRef.current === targetTop && Math.abs(el.scrollTop - targetTop) <= 2) {
+          targetTopRef.current = null;
+        }
       });
     }
   }, [selected, values]);
@@ -51,6 +61,7 @@ function TimeWheelColumn({
   useEffect(() => {
     return () => {
       if (scrollTimerRef.current !== null) window.clearTimeout(scrollTimerRef.current);
+      if (syncTimerRef.current !== null) window.clearTimeout(syncTimerRef.current);
     };
   }, []);
 
@@ -58,6 +69,16 @@ function TimeWheelColumn({
     if (syncingRef.current) return;
     const el = listRef.current;
     if (!el) return;
+    if (targetTopRef.current !== null) {
+      if (Math.abs(el.scrollTop - targetTopRef.current) <= 2) {
+        targetTopRef.current = null;
+        if (syncTimerRef.current !== null) {
+          window.clearTimeout(syncTimerRef.current);
+          syncTimerRef.current = null;
+        }
+      }
+      return;
+    }
     const idx = Math.max(0, Math.min(values.length - 1, Math.round(el.scrollTop / WHEEL_ITEM_HEIGHT)));
     const next = values[idx];
     if (next && next !== selected) {
@@ -65,6 +86,7 @@ function TimeWheelColumn({
     }
     if (scrollTimerRef.current !== null) window.clearTimeout(scrollTimerRef.current);
     scrollTimerRef.current = window.setTimeout(() => {
+      if (targetTopRef.current !== null) return;
       const snappedIdx = Math.max(0, Math.min(values.length - 1, Math.round(el.scrollTop / WHEEL_ITEM_HEIGHT)));
       const snappedVal = values[snappedIdx];
       if (snappedVal && snappedVal !== selected) onSelect(snappedVal);
@@ -72,8 +94,19 @@ function TimeWheelColumn({
   }
 
   function handlePick(val: string, idx: number) {
+    if (scrollTimerRef.current !== null) {
+      window.clearTimeout(scrollTimerRef.current);
+      scrollTimerRef.current = null;
+    }
+    const targetTop = idx * WHEEL_ITEM_HEIGHT;
+    targetTopRef.current = targetTop;
+    if (syncTimerRef.current !== null) window.clearTimeout(syncTimerRef.current);
+    syncTimerRef.current = window.setTimeout(() => {
+      targetTopRef.current = null;
+      syncTimerRef.current = null;
+    }, 450);
     onSelect(val);
-    listRef.current?.scrollTo({ top: idx * WHEEL_ITEM_HEIGHT, behavior: 'smooth' });
+    listRef.current?.scrollTo({ top: targetTop, behavior: 'smooth' });
   }
 
   return (

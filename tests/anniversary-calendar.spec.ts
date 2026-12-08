@@ -93,6 +93,14 @@ test('紧凑卡片、滚轮闰月、编辑持久化和截图', async ({ page }) 
   for (const width of [360, 393, 430]) {
     await page.setViewportSize({ width, height: 852 });
     await expect(page.locator('body')).toHaveJSProperty('scrollWidth', width);
+    // The tab becomes selected before the Polaroid finishes sliding into place.
+    await together.evaluate(async slot => {
+      slot.getBoundingClientRect();
+      const moves = slot.getAnimations().filter(animation =>
+        animation instanceof CSSTransition && ['left', 'top', 'transform'].includes(animation.transitionProperty),
+      );
+      await Promise.all(moves.map(animation => animation.finished));
+    });
     const frame = together.locator('.ann-polaroid-photo');
     await expect(frame).toBeInViewport();
     const box = (await frame.boundingBox())!;

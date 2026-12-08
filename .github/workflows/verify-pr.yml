@@ -2,15 +2,17 @@ name: PR validation
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, labeled, unlabeled]
 permissions:
   contents: read
+  pull-requests: read
 concurrency:
   group: pr-validation-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   cloudbase-mirror-check:
     name: CloudBase signed mirror verification
+    if: github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -44,11 +46,14 @@ jobs:
           path: artifacts/cloudbase-update-evidence/
           if-no-files-found: warn
   native-delta:
+    if: github.event.pull_request.draft == false
     uses: ./.github/workflows/android-delta-tests.yml
   validation:
     name: affected checks
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
     env:
       CI_TEST_TIER: pr
     steps:
@@ -63,6 +68,7 @@ jobs:
       - run: npm ci
       - run: npm run test:ci:policy
       - name: Validate the isolated CloudBase proxy (no credentials or deployment)
+        if: github.event.pull_request.draft == false
         run: |
           npm --prefix workers/cloudbase-proxy ci --ignore-scripts --no-audit --no-fund
           npm --prefix workers/cloudbase-proxy test
@@ -71,8 +77,10 @@ jobs:
           WRANGLER_SEND_METRICS: 'false'
           CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: 'false'
       - name: Check Android release Secret wiring and fail-closed preflight
+        if: github.event.pull_request.draft == false
         run: npm run test:android:auto
       - name: Test anonymous HTTP handling and collect runner-specific diagnostics for publisher changes
+        if: github.event.pull_request.draft == false
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
@@ -81,7 +89,8 @@ jobs:
             node scripts/android-web-http.mjs probe android-web-shell-3-web-3
           fi
       - run: npx playwright install --with-deps chromium
-      - name: Plan tests from the PR diff and critical-change labels
+      - id: plan
+        name: Plan tests from the PR diff and critical-change labels
         run: node scripts/ci-plan.mjs
       - name: Build, smoke and affected module checks
         run: npm run test:ci
@@ -104,14 +113,30 @@ jobs:
     needs: [validation, native-delta, cloudbase-mirror-check]
     runs-on: ubuntu-latest
     steps:
-      - name: Require every applicable validation job to succeed
+      - id: pr_state
+        name: Verify live PR draft state
+        if: always() && github.event.pull_request.draft == false
         env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          live_draft="$(gh api "repos/${REPO}/pulls/${PR_NUMBER}" --jq '.draft')"
+          echo "live_draft=${live_draft}" >> "$GITHUB_OUTPUT"
+      - name: Require formal PR verification and every applicable job to succeed
+        env:
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+          LIVE_PR_DRAFT: ${{ steps.pr_state.outputs.live_draft }}
+          VALIDATION_MODE: ${{ needs.validation.outputs.mode }}
           VALIDATION_RESULT: ${{ needs.validation.result }}
           NATIVE_RESULT: ${{ needs.native-delta.result }}
           CLOUDBASE_MIRROR_RESULT: ${{ needs.cloudbase-mirror-check.result }}
         run: |
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
+          assert.equal(process.env.PR_DRAFT, 'false', 'Draft PRs only run lightweight build and smoke checks and cannot satisfy the verify merge gate');
+          assert.equal(process.env.LIVE_PR_DRAFT, 'false', 'Live PR state must not be draft before verify can pass');
+          assert.equal(process.env.VALIDATION_MODE, 'formal-pr', 'Validation must complete in formal PR mode before verify can pass');
           assert.equal(process.env.VALIDATION_RESULT, 'success', 'Affected checks did not succeed');
           assert.equal(process.env.NATIVE_RESULT, 'success', 'Native scope and applicable ART checks did not succeed');
           assert.equal(process.env.CLOUDBASE_MIRROR_RESULT, 'success', 'Applicable CloudBase mirror verification did not succeed');

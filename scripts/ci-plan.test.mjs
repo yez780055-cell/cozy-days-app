@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { planTests, selectPublishedWebBaseline, collectPlan } from './ci-plan.mjs';
 
@@ -166,15 +166,136 @@ function gatePasses(script, env) {
   assert.ifError(result.error);
   return result.status === 0;
 }
-test('final verify fails for every non-success dependency', () => {
+test('draft PRs plan only build and smoke, while ready PRs plan full PR diff and critical changes trigger full', () => {
+  const draftUi = planTests(['src/features/todo/TodoPage.tsx', 'src/data/cloudSync.ts'], { tier: 'pr', draft: true });
+  assert.equal(draftUi.draft, true);
+  assert.equal(draftUi.smoke, true);
+  assert.equal(draftUi.full, false);
+  assert.equal(draftUi.cloud, false);
+  assert.equal(draftUi.android, false);
+  assert.equal(draftUi.pages, false);
+  assert.equal(draftUi.nativeDelta, false);
+  assert.deepEqual(draftUi.webTests, []);
+  assert.deepEqual(draftUi.modules, []);
+
+  // Same SHA converted from draft -> ready_for_review plans full affected scope against base
+  const readyUi = planTests(['src/features/todo/TodoPage.tsx', 'src/data/cloudSync.ts'], { tier: 'pr', draft: false });
+  assert.equal(readyUi.draft, false);
+  assert.equal(readyUi.cloud, true);
+  assert.ok(readyUi.webTests.includes('tests/todo.spec.ts'));
+  assert.ok(readyUi.webTests.includes('tests/categories-time.spec.ts'));
+
+  // Ready PR with critical change / migration / label still triggers full regression
+  const readyCritical = planTests(['cloudbase/003_changes.sql'], { tier: 'pr', draft: false });
+  assert.equal(readyCritical.full, true);
+  assert.equal(readyCritical.nativeDelta, true);
+  assert.equal(planTests(['src/styles/global.css'], { tier: 'pr', fullRequested: true, draft: false }).full, true);
+
+  // Formal / full / candidate tiers can never be narrowed by draft flag
+  assert.equal(planTests(['README.md'], { tier: 'formal', draft: true }).full, true);
+  assert.equal(planTests(['README.md'], { tier: 'full', draft: true }).full, true);
+  assert.equal(planTests(['src/features/home/HomePage.tsx'], { tier: 'candidate', draft: true }).android, true);
+});
+
+test('draft PR dry-run executes only unified build and startup smoke', () => {
+  const result = spawnSync(process.execPath, ['scripts/ci-run.mjs'], {
+    encoding: 'utf8',
+    env: { ...process.env, CI: 'false', CI_DRY_RUN: 'true', CI_TEST_TIER: 'pr', CI_PR_DRAFT: 'true', CI_CHANGE_BASE: '4969796' },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /> npm run build/);
+  assert.match(result.stdout, /playwright\.smoke\.config\.ts/);
+  assert.doesNotMatch(result.stdout, /test:e2e|test:pages|test:cloudbase|build:android|playwright\.android\.config\.ts/);
+});
+
+test('collectPlan and CLI outputs handle draft push, same-SHA ready_for_review, and critical-change label via GITHUB_EVENT_PATH', () => {
+  const tmpDir = '/tmp/cozy-ci-plan-test-' + process.pid;
+  mkdirSync(tmpDir, { recursive: true });
+  try {
+    const baseSha = spawnSync('git', ['rev-parse', '4969796'], { encoding: 'utf8' }).stdout.trim();
+    const writeEvent = (name, payload) => {
+      const p = `${tmpDir}/${name}.json`;
+      writeFileSync(p, JSON.stringify(payload));
+      return p;
+    };
+
+    // 1. Draft push -> lightweight mode=draft, native=false
+    const draftEvent = writeEvent('draft', { action: 'synchronize', pull_request: { draft: true, base: { sha: baseSha }, labels: [] } });
+    const draftOut = `${tmpDir}/draft.out`;
+    const draftCli = spawnSync(process.execPath, ['scripts/ci-plan.mjs'], {
+      encoding: 'utf8',
+      env: { ...process.env, CI_TEST_TIER: 'pr', GITHUB_EVENT_PATH: draftEvent, GITHUB_OUTPUT: draftOut },
+    });
+    assert.equal(draftCli.status, 0, draftCli.stderr);
+    const draftPlan = JSON.parse(draftCli.stdout);
+    assert.equal(draftPlan.draft, true);
+    assert.equal(draftPlan.full, false);
+    assert.deepEqual(draftPlan.webTests, []);
+    assert.match(readFileSync(draftOut, 'utf8'), /native=false\nmode=draft\n/);
+
+    // 2. Same SHA converted to ready_for_review -> formal-pr mode, full PR diff (includes lunar SQL migration -> full=true)
+    const readyEvent = writeEvent('ready', { action: 'ready_for_review', pull_request: { draft: false, base: { sha: baseSha }, labels: [] } });
+    const readyOut = `${tmpDir}/ready.out`;
+    const readyCli = spawnSync(process.execPath, ['scripts/ci-plan.mjs'], {
+      encoding: 'utf8',
+      env: { ...process.env, CI_TEST_TIER: 'pr', GITHUB_EVENT_PATH: readyEvent, GITHUB_OUTPUT: readyOut },
+    });
+    assert.equal(readyCli.status, 0, readyCli.stderr);
+    const readyPlan = JSON.parse(readyCli.stdout);
+    assert.equal(readyPlan.draft, false);
+    assert.equal(readyPlan.source, draftPlan.source);
+    assert.equal(readyPlan.full, true);
+    assert.match(readFileSync(readyOut, 'utf8'), /native=true\nmode=formal-pr\n/);
+
+    // 3. Ready PR subsequent push with ci:full label -> formal-pr mode, full=true
+    const labelEvent = writeEvent('label', { action: 'synchronize', pull_request: { draft: false, base: { sha: 'HEAD' }, labels: [{ name: 'ci:full' }] } });
+    const labelPlan = collectPlan({ CI_TEST_TIER: 'pr', GITHUB_EVENT_PATH: labelEvent });
+    assert.equal(labelPlan.draft, false);
+    assert.equal(labelPlan.full, true);
+    assert.equal(labelPlan.nativeDelta, true);
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
+    rmSync('ci-test-plan.json', { force: true });
+  }
+});
+
+test('final verify fails for draft PRs, live draft, non-formal-pr mode, or every non-success dependency', () => {
   const path = '.github/workflows/verify-pr.yml';
   const text = readFileSync(path, 'utf8');
+  assert.match(text, /types: \[opened, synchronize, reopened, ready_for_review, converted_to_draft, labeled, unlabeled\]/);
   assert.match(text, /verify:\s+name: verify\s+if: always\(\)\s+needs: \[validation, native-delta, cloudbase-mirror-check\]/);
   const script = gateScript(path, 'verify');
   const statuses = ['success', 'failure', 'cancelled', 'skipped', ''];
   for (const validation of statuses) for (const native of statuses) for (const mirror of statuses)
-    assert.equal(gatePasses(script, { VALIDATION_RESULT: validation, NATIVE_RESULT: native, CLOUDBASE_MIRROR_RESULT: mirror }),
-      validation === 'success' && native === 'success' && mirror === 'success', `${validation}/${native}/${mirror}`);
+    assert.equal(gatePasses(script, {
+      PR_DRAFT: 'false',
+      LIVE_PR_DRAFT: 'false',
+      VALIDATION_MODE: 'formal-pr',
+      VALIDATION_RESULT: validation,
+      NATIVE_RESULT: native,
+      CLOUDBASE_MIRROR_RESULT: mirror,
+    }), validation === 'success' && native === 'success' && mirror === 'success', `${validation}/${native}/${mirror}`);
+
+  // Draft event, live draft (e.g. re-run old ready event after converted_to_draft), or non-formal-pr/unknown mode must fail closed
+  for (const [prDraft, liveDraft, mode] of [
+    ['true', 'false', 'formal-pr'],
+    ['true', '', 'draft'],
+    ['', 'false', 'formal-pr'],
+    ['false', 'true', 'formal-pr'],
+    ['false', '', 'formal-pr'],
+    ['false', 'false', 'draft'],
+    ['false', 'false', ''],
+    ['false', 'false', 'unknown'],
+  ]) {
+    assert.equal(gatePasses(script, {
+      PR_DRAFT: prDraft,
+      LIVE_PR_DRAFT: liveDraft,
+      VALIDATION_MODE: mode,
+      VALIDATION_RESULT: 'success',
+      NATIVE_RESULT: 'success',
+      CLOUDBASE_MIRROR_RESULT: 'success',
+    }), false, `${prDraft}/${liveDraft}/${mode}`);
+  }
 });
 test('reusable ART gate only permits an explicit inapplicable skip', () => {
   const path = '.github/workflows/android-delta-tests.yml';

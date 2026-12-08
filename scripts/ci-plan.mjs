@@ -99,7 +99,51 @@ export function planTests(paths, { tier = 'pr', fullRequested = false, schemaCha
 }
 
 function git(...args) { return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim(); }
-export function collectPlan(env = process.env, readReleases = publishedReleases) {
+
+function ghApiJson(path) {
+  return JSON.parse(execFileSync('gh', ['api', path], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }));
+}
+
+export function treesIdentical(a, b) {
+  try {
+    execFileSync('git', ['diff', '--quiet', a, b, '--']);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function verifyMergedPrChecks(sourceSha, changedFiles, {
+  readApi = ghApiJson,
+  sameTree = treesIdentical,
+} = {}) {
+  const coreInfra = changedFiles.some(p =>
+    /^(?:vite\.config\.ts|package(?:-lock)?\.json|playwright.*\.ts|scripts\/ci-(?:plan|run)(?:\.test)?\.mjs)$/.test(p));
+  if (coreInfra) return { verified: false, reason: 'core build or CI policy changed' };
+  try {
+    const pulls = readApi(`repos/yez780055-cell/cozy-days-app/commits/${sourceSha}/pulls`);
+    const merged = (Array.isArray(pulls) ? pulls : []).find(
+      pr => pr.merged_at && pr.merge_commit_sha === sourceSha && /^[a-f0-9]{40}$/.test(pr.head?.sha || ''),
+    );
+    if (!merged) return { verified: false, reason: 'no matching merged PR found' };
+    if (!sameTree(merged.head.sha, sourceSha)) {
+      return { verified: false, reason: 'merge tree differs from PR head' };
+    }
+    const checkData = readApi(`repos/yez780055-cell/cozy-days-app/commits/${merged.head.sha}/check-runs?check_name=verify&per_page=50`);
+    const verifyPass = (checkData?.check_runs ?? []).some(
+      run => run.name === 'verify'
+        && run.status === 'completed'
+        && run.conclusion === 'success'
+        && run.app?.slug === 'github-actions',
+    );
+    if (!verifyPass) return { verified: false, reason: 'PR verify check-run not green' };
+    return { verified: true, prNumber: merged.number, headSha: merged.head.sha };
+  } catch (error) {
+    return { verified: false, reason: `PR verification lookup failed: ${error?.message || 'unknown'}` };
+  }
+}
+
+export function collectPlan(env = process.env, readReleases = publishedReleases, verifyPr = verifyMergedPrChecks) {
   const event = env.GITHUB_EVENT_PATH ? JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8')) : {};
   const tier = env.CI_TEST_TIER || 'pr';
   const draft = tier === 'pr' && (env.CI_PR_DRAFT !== undefined ? env.CI_PR_DRAFT === 'true' : event.pull_request?.draft === true);
@@ -114,6 +158,7 @@ export function collectPlan(env = process.env, readReleases = publishedReleases)
       ? 'HEAD' : selectPublishedWebBaseline(readReleases(), shell).tag_name;
   }
   const baseSha = git('rev-parse', '--verify', '--end-of-options', base + '^{commit}');
+  const sourceSha = git('rev-parse', 'HEAD');
   const paths = git('diff', '--name-only', '-z', baseSha, 'HEAD', '--').split('\0').filter(Boolean);
   const schemaChanged = draft ? false : git('diff', '--unified=0', baseSha, 'HEAD', '--',
     'src/data/database.ts', 'src/data/localDatabase.ts', 'src/data/periodDatabase.ts', 'cloudbase',
@@ -123,7 +168,19 @@ export function collectPlan(env = process.env, readReleases = publishedReleases)
     .split('\n').some(line => /^[+-](?![+-])/.test(line)
       && /(?:\.version\s*\(|\.stores\s*\(|\.upgrade\s*\(|\b(?:DATABASE_VERSION|SCHEMA_VERSION)\b|\b(?:CREATE|ALTER|DROP)\s+(?:TABLE|SCHEMA|COLUMN)\b)/i.test(line));
   const plan = planTests(paths, { tier, schemaChanged, fullRequested, draft });
-  return { ...plan, targetShell: shell, base: baseSha, source: git('rev-parse', 'HEAD'), changedFiles: paths };
+  let prVerification = { verified: false, reason: 'not applicable' };
+  if (tier === 'candidate' && !plan.full && env.CI_REUSE_PR_WEB === 'true') {
+    prVerification = verifyPr(sourceSha, paths);
+  }
+  return {
+    ...plan,
+    reusePrWebChecks: prVerification.verified,
+    prVerification,
+    targetShell: shell,
+    base: baseSha,
+    source: sourceSha,
+    changedFiles: paths,
+  };
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const plan = collectPlan();
@@ -134,6 +191,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY,
     '## Validation plan\n\nTier: **' + (plan.draft ? 'draft' : plan.full ? 'full' : plan.tier) + '**\n\nModules: '
-    + (plan.modules.join(', ') || 'build and smoke only') + '\n\nFull gate: '
-    + (plan.reasons.join('; ') || 'not requested') + '\n');
+    + (plan.modules.join(', ') || 'build and smoke only') + '\n\nPR reuse: '
+    + (plan.reusePrWebChecks ? `verified (#${plan.prVerification.prNumber})` : plan.prVerification.reason)
+    + '\n\nFull gate: ' + (plan.reasons.join('; ') || 'not requested') + '\n');
 }

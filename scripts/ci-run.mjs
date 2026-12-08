@@ -23,12 +23,12 @@ const unified = { VITE_CLOUDBASE_ENABLED: 'true' };
 const playwright = (...args) => ['exec', '--', 'playwright', 'test', ...args, '--reporter=line'];
 run(['run', 'build'], unified);
 run(playwright('--config', 'playwright.smoke.config.ts'));
-// Full Web includes PWA update tests which read the Pages output directly.
-if (plan.pages) run(['run', 'build:pages'], legacy);
-if (plan.full || plan.webTests.length) {
+const skipDuplicateDesktop = plan.tier === 'candidate' && !plan.full && plan.reusePrWebChecks === true;
+if (plan.pages && !skipDuplicateDesktop) run(['run', 'build:pages'], legacy);
+if ((plan.full || plan.webTests.length) && !skipDuplicateDesktop) {
   run(plan.full ? ['run', 'test:e2e', '--', '--reporter=line'] : playwright(...plan.webTests));
 }
-if (plan.pages) {
+if (plan.pages && !skipDuplicateDesktop) {
   run(['run', 'test:pages', '--', '--reporter=line']);
 }
 if (plan.android) {
@@ -36,7 +36,7 @@ if (plan.android) {
   run(playwright('--config', 'playwright.android.config.ts',
     ...(plan.androidInteraction ? [] : ['web-update.spec.ts'])));
 }
-if (plan.cloud) run(['run', 'test:cloudbase', '--', '--reporter=line'], { CLOUDBASE_WEB_DIR: 'dist' });
+if (plan.cloud && !skipDuplicateDesktop) run(['run', 'test:cloudbase', '--', '--reporter=line'], { CLOUDBASE_WEB_DIR: 'dist' });
 if (plan.android || plan.cloud) {
   run(['run', 'build:android'], unified);
   run(playwright('--config', 'playwright.cloudbase.android.config.ts',

@@ -218,6 +218,48 @@ test('ready PR dry-run omits unused legacy build before vite-dev webTests', () =
   assert.equal(buildCalls.length, 1, 'Expected only one unified build in ci-run.mjs');
 });
 
+test('verifyMergedPrChecks and candidate PR reuse fail closed on tree mismatch, infra edits, or missing verify run', async () => {
+  const { verifyMergedPrChecks } = await import('./ci-plan.mjs');
+  const mergeSha = 'a'.repeat(40);
+  const headSha = 'b'.repeat(40);
+  const readOk = path => path.endsWith('/pulls')
+    ? [{ number: 52, merged_at: '2026-12-08T00:00:00Z', merge_commit_sha: mergeSha, head: { sha: headSha } }]
+    : { check_runs: [{ name: 'verify', status: 'completed', conclusion: 'success', app: { slug: 'github-actions' } }] };
+
+  const ok = verifyMergedPrChecks(mergeSha, ['src/features/todo/TodoPage.tsx'], {
+    readApi: readOk,
+    sameTree: () => true,
+  });
+  assert.equal(ok.verified, true);
+  assert.equal(ok.prNumber, 52);
+
+  // Core build/CI changes must never skip desktop checks
+  const infra = verifyMergedPrChecks(mergeSha, ['vite.config.ts'], { readApi: readOk, sameTree: () => true });
+  assert.equal(infra.verified, false);
+
+  // Diverged merge tree must fail closed
+  const diverged = verifyMergedPrChecks(mergeSha, ['src/features/todo/TodoPage.tsx'], {
+    readApi: readOk,
+    sameTree: () => false,
+  });
+  assert.equal(diverged.verified, false);
+
+  // Missing or failed verify check run must fail closed
+  const failed = verifyMergedPrChecks(mergeSha, ['src/features/todo/TodoPage.tsx'], {
+    readApi: path => path.endsWith('/pulls') ? readOk(path)
+      : { check_runs: [{ name: 'verify', status: 'completed', conclusion: 'failure', app: { slug: 'github-actions' } }] },
+    sameTree: () => true,
+  });
+  assert.equal(failed.verified, false);
+
+  // Lookup error must fail closed
+  const errored = verifyMergedPrChecks(mergeSha, ['src/features/todo/TodoPage.tsx'], {
+    readApi: () => { throw new Error('network error'); },
+    sameTree: () => true,
+  });
+  assert.equal(errored.verified, false);
+});
+
 test('collectPlan and CLI outputs handle draft push, same-SHA ready_for_review, and critical-change label via GITHUB_EVENT_PATH', () => {
   const tmpDir = '/tmp/cozy-ci-plan-test-' + process.pid;
   mkdirSync(tmpDir, { recursive: true });

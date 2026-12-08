@@ -3,6 +3,16 @@ name: Publish deployed Android web
 # Only the successful Pages deployment may call this workflow. No PR/signing trigger.
 on:
   workflow_call:
+    inputs:
+      verified_externally:
+        type: boolean
+        default: false
+      web:
+        type: string
+        default: ''
+      published:
+        type: string
+        default: ''
     secrets:
       CLOUDBASE_UPDATES_API_KEY:
         required: false
@@ -24,6 +34,7 @@ concurrency:
 
 jobs:
   verify:
+    if: inputs.verified_externally != true
     permissions:
       contents: read
       deployments: read
@@ -90,6 +101,7 @@ jobs:
 
   sign:
     needs: verify
+    if: always() && (needs.verify.result == 'success' || (inputs.verified_externally == true && needs.verify.result == 'skipped' && inputs.web != ''))
     runs-on: ubuntu-24.04
     environment: android-release
     timeout-minutes: 10
@@ -123,13 +135,13 @@ jobs:
           name: deployed-tested-android-web
           path: tested
       - name: Resume an already public release without changing its bytes
-        if: needs.verify.outputs.published == 'true'
+        if: (inputs.verified_externally == true && inputs.published || needs.verify.outputs.published) == 'true'
         run: node scripts/android-web-auto.mjs restore tested signed
       - name: Sign the tested bytes with the original APK key and verify both signatures
-        if: needs.verify.outputs.published != 'true'
+        if: (inputs.verified_externally == true && inputs.published || needs.verify.outputs.published) != 'true'
         shell: bash
         env:
-          WEB_REVISION: ${{ needs.verify.outputs.web }}
+          WEB_REVISION: ${{ inputs.verified_externally == true && inputs.web || needs.verify.outputs.web }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}

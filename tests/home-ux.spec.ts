@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { test, expect, type Page } from '@playwright/test';
 import { addAnniversary, anniversaryGallery, chooseDate, openAnniversary } from './anniversary-actions';
 import { anniversaryEntrance, islandHome, periodEntrance, returnToIsland, todoEntrance } from './island-actions';
@@ -7,12 +8,22 @@ import { resolveDecoration } from '../src/features/todo/decorations';
 
 test.use({ timezoneId: 'Asia/Shanghai' });
 
+const homeDistDir = 'artifacts/home-ux-dist';
+
 test.describe('dist build & home island navigation', () => {
+  test.beforeAll(() => {
+    const viteBin = process.platform === 'win32' ? 'node_modules/.bin/vite.cmd' : 'node_modules/.bin/vite';
+    execFileSync(viteBin, ['build', '--outDir', homeDistDir], {
+      env: { ...process.env, VITE_CLOUDBASE_ENABLED: 'false' },
+      stdio: 'pipe',
+    });
+  });
+
   test.beforeEach(async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-11-19T12:00:00+08:00'));
     await page.route('http://cozy-days.test/**', async route => {
       const path = new URL(route.request().url()).pathname;
-      try { await route.fulfill({ path: 'dist' + (path === '/' ? '/index.html' : path) }); }
+      try { await route.fulfill({ path: homeDistDir + (path === '/' ? '/index.html' : path) }); }
       catch { await route.fulfill({ status: 404 }); }
     });
     await page.goto('http://cozy-days.test/');

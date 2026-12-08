@@ -308,27 +308,17 @@ export function TodoView({
                 ) : null}
               </>
             ) : pending.length > 0 ? (
-              pendingGroups.length <= 1 ? (
-                <>
-                  <div className="list-heading">
-                    <h2>{pendingGroups[0]?.key === 'overdue' ? '已过期' : '待办事项'}</h2>
-                    <span>{pending.length}</span>
-                  </div>
-                  <div className="task-list">{pending.map(renderRow)}</div>
-                </>
-              ) : (
-                <div className="task-groups">
-                  {pendingGroups.map(group => (
-                    <div key={group.key} className="task-group">
-                      <div className={`task-group-head${group.tone === 'overdue' ? ' is-overdue' : ''}`}>
-                        <h2>{group.label}</h2>
-                        <span>{group.items.length}</span>
-                      </div>
-                      <div className="task-list">{group.items.map(renderRow)}</div>
+              <div className="task-groups">
+                {pendingGroups.map(group => (
+                  <div key={group.key} className="task-group">
+                    <div className={`task-group-head${group.tone === 'overdue' ? ' is-overdue' : ''}`}>
+                      <h2>{pendingGroups.length === 1 && group.key !== 'overdue' ? '待办事项' : group.label}</h2>
+                      <span>{group.items.length}</span>
                     </div>
-                  ))}
-                </div>
-              )
+                    <div className="task-list">{group.items.map(renderRow)}</div>
+                  </div>
+                ))}
+              </div>
             ) : completed.length === 0 ? (
               <div className="todo-empty-card">
                 <p className="todo-empty">{emptyCopy}</p>

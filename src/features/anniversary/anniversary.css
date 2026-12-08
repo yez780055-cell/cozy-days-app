@@ -254,14 +254,15 @@
 .ann-polaroid-front {
   display: flex;
   flex-direction: column;
-  padding: 3.2cqw 3.2cqw 3.4cqw;
-  gap: 2.6cqw;
+  padding: 3.2cqw 3.2cqw 2.8cqw;
+  gap: 2.2cqw;
 }
 
 .ann-polaroid-photo {
   position: relative;
-  flex: 1;
-  min-height: 0;
+  flex: none;
+  width: 100%;
+  aspect-ratio: 1 / 1;
   border-radius: 1.2cqw;
   overflow: hidden;
   border: 1px solid rgba(122, 86, 56, 0.1);

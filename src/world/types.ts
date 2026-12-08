@@ -1,5 +1,4 @@
 export type WorldZone = 'todo' | 'anniversary' | 'period';
-export type WorldFocus = 'overview' | WorldZone;
 
 export interface WorldZoneOriginRect {
   top: number;
@@ -11,11 +10,9 @@ export interface WorldZoneOriginRect {
 }
 
 export type WorldLightingMode = 'auto' | 'morning' | 'evening';
-export type WorldRenderMode = '3d' | 'lite';
 
 export interface WorldPreferences {
   lighting: WorldLightingMode;
-  renderMode: WorldRenderMode;
 }
 
 export interface WorldTodoSummary {
@@ -65,13 +62,3 @@ export interface WorldSummary {
   anniversary: WorldAnniversarySummary;
   period: WorldPeriodSummary;
 }
-
-export interface ProjectedAnchor {
-  x: number; // 0..1 normalized viewport x
-  y: number; // 0..1 normalized viewport y
-  depth: number; // smaller = closer to camera
-  frontScore: number; // -1..1 (1 = facing front)
-  visible: boolean;
-}
-
-export type ProjectedAnchors = Record<WorldZone, ProjectedAnchor>;

@@ -1,17 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { prefersReducedMotion, resolveTimeTheme, useWorldPreferences } from './worldPreferences';
 import type { WorldSummary, WorldZone } from './types';
 import {
   buildHotspotTransform,
-  loadWorld25dConfig,
-  resetWorld25dConfig,
-  saveWorld25dConfig,
+  DEFAULT_WORLD_25D_CONFIG,
   world25dAssetUrl,
-  type World25dConfig,
-  type World25dHotspotBox,
-  type World25dHotspotKey,
 } from './world25dConfig';
-import { World25dCalibrator } from './World25dCalibrator';
 import './world.css';
 
 const THEME_FALLBACK_BG: Record<string, string> = {
@@ -21,10 +15,16 @@ const THEME_FALLBACK_BG: Record<string, string> = {
   sea: 'linear-gradient(150deg, #d7e8f2 0%, #a9cce0 55%, #82b0cb 100%)',
 };
 
-function canShowCalibrator(): boolean {
-  if (import.meta.env.DEV) return true;
-  if (typeof window === 'undefined') return false;
-  return new URLSearchParams(window.location.search).get('calibrate') === '1';
+const config = DEFAULT_WORLD_25D_CONFIG;
+
+function hotspotBoxStyle(box: (typeof config)[keyof typeof config]): CSSProperties {
+  return {
+    top: `${box.top}%`,
+    left: `${box.left}%`,
+    width: `${box.width}%`,
+    height: `${box.height}%`,
+    transform: buildHotspotTransform(box),
+  };
 }
 
 export function World25dStage({
@@ -39,13 +39,6 @@ export function World25dStage({
   const prefs = useWorldPreferences();
   const timeTheme = resolveTimeTheme(prefs.lighting);
   const reducedMotion = prefersReducedMotion();
-  const showCalibrator = useMemo(() => canShowCalibrator(), []);
-  const urlCalibrate =
-    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('calibrate') === '1';
-
-  const [config, setConfig] = useState<World25dConfig>(() => loadWorld25dConfig());
-  const [calibratorOpen, setCalibratorOpen] = useState<boolean>(urlCalibrate);
-  const [activeKey, setActiveKey] = useState<World25dHotspotKey>('todo');
 
   // Subtle parallax tilt (±5.5deg max) driven by pointer drag/move or device orientation
   const [tilt, setTilt] = useState<{ rx: number; ry: number; tx: number; ty: number }>({
@@ -56,17 +49,9 @@ export function World25dStage({
   });
 
   const viewportRef = useRef<HTMLDivElement>(null);
-  const stageFrameRef = useRef<HTMLDivElement>(null);
   const todoHotspotRef = useRef<HTMLDivElement>(null);
   const annHotspotRef = useRef<HTMLDivElement>(null);
   const periodHotspotRef = useRef<HTMLDivElement>(null);
-  const dragHotspotRef = useRef<{
-    key: World25dHotspotKey;
-    startX: number;
-    startY: number;
-    origLeft: number;
-    origTop: number;
-  } | null>(null);
   const pointerParallaxRef = useRef<{ active: boolean; startX: number; startY: number } | null>(null);
 
   // Reset subtle parallax tilt whenever island recedes behind an expanded card
@@ -78,7 +63,7 @@ export function World25dStage({
 
   // Gentle device orientation parallax on mobile
   useEffect(() => {
-    if (reducedMotion || calibratorOpen || receded || typeof window === 'undefined') return;
+    if (reducedMotion || receded || typeof window === 'undefined') return;
     const onOrientation = (event: DeviceOrientationEvent) => {
       if (event.gamma === null || event.beta === null) return;
       const nx = Math.max(-1, Math.min(1, event.gamma / 28));
@@ -92,22 +77,7 @@ export function World25dStage({
     };
     window.addEventListener('deviceorientation', onOrientation, { passive: true });
     return () => window.removeEventListener('deviceorientation', onOrientation);
-  }, [reducedMotion, calibratorOpen, receded]);
-
-  function updateHotspotBox(key: World25dHotspotKey, patch: Partial<World25dHotspotBox>) {
-    setConfig(prev => {
-      const next: World25dConfig = {
-        ...prev,
-        [key]: { ...prev[key], ...patch },
-      };
-      saveWorld25dConfig(next);
-      return next;
-    });
-  }
-
-  function handleResetConfig() {
-    setConfig(resetWorld25dConfig());
-  }
+  }, [reducedMotion, receded]);
 
   function measureZoneOrigin(zone: WorldZone) {
     const vp = viewportRef.current;
@@ -131,31 +101,20 @@ export function World25dStage({
   }
 
   function triggerZoneNavigation(zone: WorldZone) {
-    if (calibratorOpen || receded) return;
+    if (receded) return;
     setTilt({ rx: 0, ry: 0, tx: 0, ty: 0 });
     const originRect = measureZoneOrigin(zone);
     onSelectZone(zone, originRect);
   }
 
   function handleViewportPointerDown(e: ReactPointerEvent<HTMLDivElement>) {
-    if (reducedMotion || calibratorOpen || receded) return;
+    if (reducedMotion || receded) return;
     if ((e.target as HTMLElement).closest('button')) return;
     pointerParallaxRef.current = { active: true, startX: e.clientX, startY: e.clientY };
   }
 
   function handleViewportPointerMove(e: ReactPointerEvent<HTMLDivElement>) {
-    if (calibratorOpen && dragHotspotRef.current && stageFrameRef.current) {
-      const rect = stageFrameRef.current.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-      const dxPct = ((e.clientX - dragHotspotRef.current.startX) / rect.width) * 100;
-      const dyPct = ((e.clientY - dragHotspotRef.current.startY) / rect.height) * 100;
-      const nextLeft = Math.max(0, Math.min(95, Number((dragHotspotRef.current.origLeft + dxPct).toFixed(1))));
-      const nextTop = Math.max(0, Math.min(95, Number((dragHotspotRef.current.origTop + dyPct).toFixed(1))));
-      updateHotspotBox(dragHotspotRef.current.key, { left: nextLeft, top: nextTop });
-      return;
-    }
-
-    if (reducedMotion || calibratorOpen || receded) return;
+    if (reducedMotion || receded) return;
     const target = e.currentTarget;
     const rect = target.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
@@ -175,7 +134,6 @@ export function World25dStage({
   }
 
   function handleViewportPointerUp() {
-    dragHotspotRef.current = null;
     if (pointerParallaxRef.current?.active) {
       pointerParallaxRef.current = null;
       setTilt({ rx: 0, ry: 0, tx: 0, ty: 0 });
@@ -183,23 +141,8 @@ export function World25dStage({
   }
 
   function handleViewportPointerLeave() {
-    dragHotspotRef.current = null;
     pointerParallaxRef.current = null;
     setTilt({ rx: 0, ry: 0, tx: 0, ty: 0 });
-  }
-
-  function startHotspotDrag(key: World25dHotspotKey, e: ReactPointerEvent<HTMLDivElement>) {
-    if (!calibratorOpen) return;
-    e.stopPropagation();
-    setActiveKey(key);
-    dragHotspotRef.current = {
-      key,
-      startX: e.clientX,
-      startY: e.clientY,
-      origLeft: config[key].left,
-      origTop: config[key].top,
-    };
-    e.currentTarget.setPointerCapture(e.pointerId);
   }
 
   const cameraStyle = {
@@ -230,7 +173,7 @@ export function World25dStage({
   return (
     <div
       ref={viewportRef}
-      className={`world25d-viewport world25d-viewport--${timeTheme}${receded ? ' is-receded' : ''}${calibratorOpen ? ' is-calibrating' : ''}`}
+      className={`world25d-viewport world25d-viewport--${timeTheme}${receded ? ' is-receded' : ''}`}
       style={cameraStyle}
       onPointerDown={handleViewportPointerDown}
       onPointerMove={handleViewportPointerMove}
@@ -241,7 +184,7 @@ export function World25dStage({
       {/* Strict 9:16 inner stage frame: image + perspective hotspots share exact coordinates on all phone aspect ratios */}
       <div className="world25d-camera-layer">
         <div className="world25d-parallax-layer">
-          <div ref={stageFrameRef} className="world25d-stage-frame">
+          <div className="world25d-stage-frame">
             <div className="world25d-visual-float">
               <img
                 src={world25dAssetUrl('island-base.webp')}
@@ -254,15 +197,8 @@ export function World25dStage({
               {/* 1. Desk Linen Book Cover — Minimalist done/total */}
               <div
                 ref={todoHotspotRef}
-                className={`world25d-hotspot world25d-hotspot--todo${calibratorOpen && activeKey === 'todo' ? ' is-active' : ''}`}
-                style={{
-                  top: `${config.todo.top}%`,
-                  left: `${config.todo.left}%`,
-                  width: `${config.todo.width}%`,
-                  height: `${config.todo.height}%`,
-                  transform: buildHotspotTransform(config.todo),
-                }}
-                onPointerDown={e => startHotspotDrag('todo', e)}
+                className="world25d-hotspot world25d-hotspot--todo"
+                style={hotspotBoxStyle(config.todo)}
                 aria-hidden="true"
               >
                 <span className="world25d-book-ratio">
@@ -273,15 +209,8 @@ export function World25dStage({
               {/* 2. Anniversary Arch — Center Polaroid (Photo + Title) */}
               <div
                 ref={annHotspotRef}
-                className={`world25d-hotspot world25d-hotspot--anniversary${calibratorOpen && activeKey === 'anniversary' ? ' is-active' : ''}`}
-                style={{
-                  top: `${config.anniversary.top}%`,
-                  left: `${config.anniversary.left}%`,
-                  width: `${config.anniversary.width}%`,
-                  height: `${config.anniversary.height}%`,
-                  transform: buildHotspotTransform(config.anniversary),
-                }}
-                onPointerDown={e => startHotspotDrag('anniversary', e)}
+                className="world25d-hotspot world25d-hotspot--anniversary"
+                style={hotspotBoxStyle(config.anniversary)}
                 aria-hidden="true"
               >
                 <div className={`world25d-polaroid-photo${featuredAnn ? ' has-entry' : ''}`} style={polaroidBgStyle}>
@@ -294,15 +223,8 @@ export function World25dStage({
 
               {/* 2b. Anniversary Arch — Left Wooden Countdown Tag */}
               <div
-                className={`world25d-hotspot world25d-hotspot--anniversary-sign${calibratorOpen && activeKey === 'anniversarySign' ? ' is-active' : ''}`}
-                style={{
-                  top: `${config.anniversarySign.top}%`,
-                  left: `${config.anniversarySign.left}%`,
-                  width: `${config.anniversarySign.width}%`,
-                  height: `${config.anniversarySign.height}%`,
-                  transform: buildHotspotTransform(config.anniversarySign),
-                }}
-                onPointerDown={e => startHotspotDrag('anniversarySign', e)}
+                className="world25d-hotspot world25d-hotspot--anniversary-sign"
+                style={hotspotBoxStyle(config.anniversarySign)}
                 aria-hidden="true"
               >
                 <span className="world25d-wood-tag">{annCountdownText}</span>
@@ -311,15 +233,8 @@ export function World25dStage({
               {/* 3. Period Botanical Flip Calendar — 3 White Cards */}
               <div
                 ref={periodHotspotRef}
-                className={`world25d-hotspot world25d-hotspot--period${calibratorOpen && activeKey === 'period' ? ' is-active' : ''}`}
-                style={{
-                  top: `${config.period.top}%`,
-                  left: `${config.period.left}%`,
-                  width: `${config.period.width}%`,
-                  height: `${config.period.height}%`,
-                  transform: buildHotspotTransform(config.period),
-                }}
-                onPointerDown={e => startHotspotDrag('period', e)}
+                className="world25d-hotspot world25d-hotspot--period"
+                style={hotspotBoxStyle(config.period)}
                 aria-hidden="true"
               >
                 <span className="world25d-flip-slot world25d-flip-slot--0">{summary.period.flipCards[0]}</span>
@@ -329,50 +244,34 @@ export function World25dStage({
             </div>
 
             {/* Accessible tactile hit targets covering the 3 interactive diorama objects */}
-            {!calibratorOpen && (
-              <>
-                <button
-                  type="button"
-                  className="world25d-hit world25d-hit--todo"
-                  aria-label={`进入待办手账，今日已完成 ${summary.todo.done} / ${summary.todo.total}`}
-                  onClick={() => triggerZoneNavigation('todo')}
-                />
-                <button
-                  type="button"
-                  className="world25d-hit world25d-hit--anniversary"
-                  aria-label={
-                    featuredAnn
-                      ? `进入纪念日拱门，${featuredAnn.name} ${annCountdownText}`
-                      : '进入纪念日拱门'
-                  }
-                  onClick={() => triggerZoneNavigation('anniversary')}
-                />
-                <button
-                  type="button"
-                  className="world25d-hit world25d-hit--period"
-                  aria-label={`进入生理期植物翻牌，${summary.period.countdownText}`}
-                  onClick={() => triggerZoneNavigation('period')}
-                />
-              </>
-            )}
+            <button
+              type="button"
+              className="world25d-hit world25d-hit--todo"
+              aria-label={`进入待办手账，今日已完成 ${summary.todo.done} / ${summary.todo.total}`}
+              onClick={() => triggerZoneNavigation('todo')}
+            />
+            <button
+              type="button"
+              className="world25d-hit world25d-hit--anniversary"
+              aria-label={
+                featuredAnn
+                  ? `进入纪念日拱门，${featuredAnn.name} ${annCountdownText}`
+                  : '进入纪念日拱门'
+              }
+              onClick={() => triggerZoneNavigation('anniversary')}
+            />
+            <button
+              type="button"
+              className="world25d-hit world25d-hit--period"
+              aria-label={`进入生理期植物翻牌，${summary.period.countdownText}`}
+              onClick={() => triggerZoneNavigation('period')}
+            />
           </div>
         </div>
       </div>
 
       {/* Subtle warm night atmospheric tint only when user explicitly selects evening mode */}
       {timeTheme === 'evening' && <div className="world25d-evening-veil" aria-hidden="true" />}
-
-      {showCalibrator && (
-        <World25dCalibrator
-          open={calibratorOpen}
-          activeKey={activeKey}
-          config={config}
-          onToggleOpen={() => setCalibratorOpen(open => !open)}
-          onSelectKey={setActiveKey}
-          onChangeBox={updateHotspotBox}
-          onReset={handleResetConfig}
-        />
-      )}
     </div>
   );
 }

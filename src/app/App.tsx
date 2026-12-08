@@ -11,7 +11,6 @@ import AnniversaryPage from '../features/anniversary/AnniversaryPage';
 import { motion } from '../styles/motion';
 import { dataChangedEvent, dataRestoredEvent } from '../data/storageAccess';
 import { SettingsPage } from '../features/settings/SettingsPage';
-import { applyFontStack, DEFAULT_FONT_ID, FONT_PREFERENCE_KEY, getStoredFontId, loadFont, type FontId } from '../styles/fontRegistry';
 import { backFromAndroidHome, resetAndroidExit, useAndroidBack } from '../native/back';
 import { UndoToast } from '../features/todo/UndoToast';
 import { useCloudAccount } from '../features/cloud/CloudAccount';
@@ -59,14 +58,6 @@ export default function App() {
   const [returnPage, setReturnPage] = useState<'home' | WorldZone>('home');
   const [quickAdd, setQuickAdd] = useState(false);
   const [showAllTodos, setShowAllTodos] = useState(false);
-  const fontBusy = useRef(false);
-  const [fontId, setFontId] = useState<FontId>(() => {
-    const id = getStoredFontId();
-    if (id) applyFontStack(id);
-    return id ?? DEFAULT_FONT_ID;
-  });
-  const [pendingFontId, setPendingFontId] = useState<FontId | null>(null);
-  const [failedFontId, setFailedFontId] = useState<FontId | null>(null);
   const [device, setDevice] = useState<typeof devices[number]>();
   const todoUndo = useTodoUndo();
   const cloudAccount = useCloudAccount();
@@ -164,32 +155,9 @@ export default function App() {
       window.removeEventListener(dataRestoredEvent, onRestored);
     };
   }, []);
-  useEffect(() => {
-    let active = true;
-    void loadFont(fontId).catch(() => { if (active) setFailedFontId(fontId); });
-    return () => { active = false; };
-  }, [fontId]);
   function openSettings() {
     setReturnPage(page === 'settings' ? returnPage : page);
     navigateTo('settings');
-  }
-  async function selectFont(id: FontId) {
-    if ((id === fontId && failedFontId !== id) || fontBusy.current) return;
-    fontBusy.current = true;
-    setPendingFontId(id);
-    setFailedFontId(null);
-    try {
-      await loadFont(id);
-      applyFontStack(id);
-      try { localStorage.setItem(FONT_PREFERENCE_KEY, id); } catch { /* The current choice still applies for this session. */ }
-      setFontId(id);
-      setFailedFontId(null);
-    } catch {
-      setFailedFontId(id);
-    } finally {
-      fontBusy.current = false;
-      setPendingFontId(null);
-    }
   }
   useEffect(() => {
     const root = document.documentElement;
@@ -286,7 +254,7 @@ export default function App() {
           </div>
         ) : (
           <div key={page} className={`view-stage${viewTransition ? ` view-stage--${viewTransition}` : ''}`}>
-            <SettingsPage fontId={fontId} pendingFontId={pendingFontId} failedFontId={failedFontId} onSelect={id => void selectFont(id)} onBack={() => navigateTo(returnPage)}/>
+            <SettingsPage onBack={() => navigateTo(returnPage)}/>
           </div>
         )}
       </main>

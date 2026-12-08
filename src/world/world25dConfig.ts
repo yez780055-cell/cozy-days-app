@@ -1,5 +1,3 @@
-import type { WorldZone } from './types';
-
 export type World25dHotspotKey = 'todo' | 'anniversary' | 'anniversarySign' | 'period';
 
 export interface World25dHotspotBox {
@@ -15,13 +13,6 @@ export interface World25dHotspotBox {
 }
 
 export type World25dConfig = Record<World25dHotspotKey, World25dHotspotBox>;
-
-export const WORLD_25D_HOTSPOT_LABELS: Record<World25dHotspotKey, string> = {
-  todo: '书本封面',
-  anniversary: '拱门拍立得',
-  anniversarySign: '拱门倒计时牌',
-  period: '植物三联翻牌',
-};
 
 /**
  * Default perspective-aligned coordinates inside the strict 9:16 island-base.webp stage.
@@ -73,77 +64,6 @@ export const DEFAULT_WORLD_25D_CONFIG: World25dConfig = {
     skewY: 13,
   },
 };
-
-/** Camera zoom transform-origin (in 9:16 stage percentages) when pushing into each zone. */
-export const WORLD_25D_ZOOM_ORIGINS: Record<WorldZone, { x: number; y: number }> = {
-  todo: { x: 33, y: 48 },
-  anniversary: { x: 50, y: 36 },
-  period: { x: 76, y: 43 },
-};
-
-const CALIBRATION_STORAGE_KEY = 'cozy-days:world-25d-calibration:v2';
-
-function isValidBox(value: unknown): value is World25dHotspotBox {
-  if (!value || typeof value !== 'object') return false;
-  const candidate = value as Record<string, unknown>;
-  return (
-    typeof candidate.top === 'number' &&
-    typeof candidate.left === 'number' &&
-    typeof candidate.width === 'number' &&
-    typeof candidate.height === 'number' &&
-    typeof candidate.rotate === 'number' &&
-    typeof candidate.rotateX === 'number' &&
-    typeof candidate.rotateY === 'number' &&
-    typeof candidate.skewX === 'number' &&
-    typeof candidate.skewY === 'number'
-  );
-}
-
-export function loadWorld25dConfig(): World25dConfig {
-  try {
-    const raw = localStorage.getItem(CALIBRATION_STORAGE_KEY);
-    if (!raw) return cloneConfig(DEFAULT_WORLD_25D_CONFIG);
-    const parsed = JSON.parse(raw) as Partial<Record<World25dHotspotKey, unknown>>;
-    return {
-      todo: isValidBox(parsed.todo) ? { ...parsed.todo } : { ...DEFAULT_WORLD_25D_CONFIG.todo },
-      anniversary: isValidBox(parsed.anniversary)
-        ? { ...parsed.anniversary }
-        : { ...DEFAULT_WORLD_25D_CONFIG.anniversary },
-      anniversarySign: isValidBox(parsed.anniversarySign)
-        ? { ...parsed.anniversarySign }
-        : { ...DEFAULT_WORLD_25D_CONFIG.anniversarySign },
-      period: isValidBox(parsed.period) ? { ...parsed.period } : { ...DEFAULT_WORLD_25D_CONFIG.period },
-    };
-  } catch {
-    return cloneConfig(DEFAULT_WORLD_25D_CONFIG);
-  }
-}
-
-export function saveWorld25dConfig(config: World25dConfig): void {
-  try {
-    localStorage.setItem(CALIBRATION_STORAGE_KEY, JSON.stringify(config));
-  } catch {
-    // Ignore storage quota / private mode failures in dev calibration.
-  }
-}
-
-export function resetWorld25dConfig(): World25dConfig {
-  try {
-    localStorage.removeItem(CALIBRATION_STORAGE_KEY);
-  } catch {
-    // Ignore storage failures.
-  }
-  return cloneConfig(DEFAULT_WORLD_25D_CONFIG);
-}
-
-export function cloneConfig(config: World25dConfig): World25dConfig {
-  return {
-    todo: { ...config.todo },
-    anniversary: { ...config.anniversary },
-    anniversarySign: { ...config.anniversarySign },
-    period: { ...config.period },
-  };
-}
 
 export function world25dAssetUrl(filename: string): string {
   const base = import.meta.env.BASE_URL || './';

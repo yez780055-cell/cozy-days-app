@@ -249,21 +249,6 @@
   transform: rotate(180deg);
 }
 
-.period-today-panel {
-  max-height: 42dvh;
-  overflow-y: auto;
-  scrollbar-width: none;
-  padding: 2px 14px 12px;
-  border-top: 1px solid var(--p-hairline);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.period-today-panel::-webkit-scrollbar {
-  display: none;
-}
-
 .period-quick-group {
   display: flex;
   flex-direction: column;
@@ -450,12 +435,7 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: none;
   padding: 12px 16px max(22px, calc(14px + env(safe-area-inset-bottom)));
-}
-
-.period-drawer-scroll::-webkit-scrollbar {
-  display: none;
 }
 
 /* Warm-Paper Calendar (Frameless, zero #FFFFFF) */
@@ -884,12 +864,6 @@
 .modal.period-dialog {
   background: var(--p-paper);
   color: var(--p-ink);
-  scrollbar-width: none;
-}
-
-.modal.period-dialog::-webkit-scrollbar,
-.modal.period-dialog *::-webkit-scrollbar {
-  display: none;
 }
 
 .modal.period-dialog p {

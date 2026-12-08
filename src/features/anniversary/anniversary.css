@@ -537,16 +537,11 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  scrollbar-width: none;
   font-size: 2.9cqw;
   line-height: 1.5;
   color: #624a38;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-
-.ann-back-note::-webkit-scrollbar {
-  display: none;
 }
 
 .ann-back-actions {
@@ -682,12 +677,6 @@
 .modal.ann-modal {
   background: #fbf4e4;
   color: var(--ann-ink);
-  scrollbar-width: none;
-}
-
-.modal.ann-modal::-webkit-scrollbar,
-.modal.ann-modal *::-webkit-scrollbar {
-  display: none;
 }
 
 .modal.ann-modal .modal-header .icon-button {
@@ -942,15 +931,10 @@
   height: 200px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: none;
   touch-action: pan-y;
   outline: none;
   mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
   -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
-}
-
-.ann-wheel::-webkit-scrollbar {
-  display: none;
 }
 
 .ann-wheel [role='option'] {
@@ -1201,10 +1185,6 @@
   color: var(--ann-muted);
   font-size: 13px;
   margin: 8px 0 0;
-}
-
-.button.ann-destructive-link {
-  color: #a4493b;
 }
 
 @media (prefers-reduced-motion: reduce) {

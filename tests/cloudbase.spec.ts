@@ -2,10 +2,13 @@ import { readFile } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { returnToIsland } from './island-actions';
+import { openTodos } from './task-actions';
 import { openPeriod, recordClosedPeriod } from './period-actions';
-import { chooseDate } from './anniversary-actions';
+import { addAnniversary, anniversaryCard, chooseDate, openAnniversary, openAnniversaryDetails } from './anniversary-actions';
 import { mergeThreeWay } from '../src/data/conflictMerge';
 import { validRecoveryEntries } from '../src/data/recoveryArchive';
+import { buildLunarValidationSql } from '../scripts/generate-lunar-sql.mjs';
 
 import { mockShell, type Fixture } from '../tests-android/support/shell-fixture';
 
@@ -32,7 +35,7 @@ async function fixture() {
   `);
   await db.exec(await readFile(new URL('../cloudbase/001_shared_space.sql', import.meta.url), 'utf8'));
   await db.exec(await readFile(new URL('../cloudbase/002_email_signup_identity.sql', import.meta.url), 'utf8'));
-  await db.exec(await readFile(new URL('../cloudbase/003_lunar_validation.sql', import.meta.url), 'utf8'));
+  await db.exec(buildLunarValidationSql());
   const { rows: invitations } = await db.query<{ code: string }>(
     await readFile(new URL('../cloudbase/issue_invitations.sql', import.meta.url), 'utf8'));
 
@@ -299,7 +302,11 @@ test('unregistered email can register and retry OTP, account creation and invita
     await expect(page.getByRole('button', { name:'打开应用设置' })).toBeVisible();
   } finally { await f.db.close(); }
 });
-const go = (page: Page, name: string) => page.getByRole('navigation').getByRole('button', { name, exact:true }).click();
+async function go(page: Page, name: '首页' | '待办' | '纪念日') {
+  if (name === '首页') await returnToIsland(page);
+  else if (name === '待办') await openTodos(page);
+  else await openAnniversary(page);
+}
 
 test('CloudBase registration and reload preserve all existing single-user databases', async ({ page, context }) => {
   const f = await fixture();
@@ -357,16 +364,16 @@ test('CloudBase registration and reload preserve all existing single-user databa
 });
 
 const kick = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('focus')));
-const detail = (page: Page, name: string) => page.getByRole('button', { name:'查看详情：' + name });
+const detail = (page: Page, name: string) => anniversaryCard(page, name);
 async function anniversary(page: Page, name: string, previous?: string) {
   if (previous) {
-    await detail(page, previous).click();
-    await page.getByRole('button', { name:'编辑纪念日', exact:true }).click();
-  } else await page.getByRole('button', { name:'新增纪念日', exact:true }).click();
+    const card = await openAnniversaryDetails(page, previous);
+    await card.getByRole('button', { name: '编辑', exact: true }).click();
+  } else await addAnniversary(page).click();
   const form = page.getByRole('dialog');
   await form.getByLabel('纪念日名称').fill(name);
   await chooseDate(form, '2026-11-21');
-  await form.getByRole('button', { name:'保存纪念日' }).click();
+  await form.getByRole('button', { name: '保存', exact: true }).click();
   await expect(form).toHaveCount(0);
 }
 async function settings(page: Page) {
@@ -609,7 +616,10 @@ test('expired auth pauses sync in place, preserves drafts, resumes on same-accou
     // Local writes continue working offline/paused while network sync stays frozen.
     const rpcCountAtPause = f.requests.rpc;
     await page.getByRole('button', { name: '添加', exact: true }).click();
-    await expect(page.getByText('过期前写到一半的草稿')).toBeVisible();
+    await expect(page.getByRole('button', { name: '进入待办手账，今日已完成 0 / 1' })).toBeVisible();
+    await openTodos(page);
+    await expect(page.getByRole('button', { name: '编辑：过期前写到一半的草稿' })).toBeVisible();
+    await returnToIsland(page);
     await kick(page);
     await page.waitForTimeout(300);
     expect(f.requests.rpc).toBe(rpcCountAtPause);
@@ -662,7 +672,7 @@ test('expired auth pauses sync in place, preserves drafts, resumes on same-accou
     await page.getByRole('button', { name: '返回上一页', exact: true }).click();
     await go(page, '待办');
     await page.getByRole('button', { name: '新增待办', exact: true }).click();
-    await page.getByLabel('想做些什么？').fill('A 的未提交待办草稿');
+    await page.getByRole('textbox', { name: '待办内容' }).fill('A 的未提交待办草稿');
     f.expireTokens();
     await kick(page);
     await kick(page2);
@@ -687,7 +697,7 @@ test('expired auth pauses sync in place, preserves drafts, resumes on same-accou
     await join(page, 0);
     await go(page, '待办');
     await page.getByRole('button', { name: '新增待办', exact: true }).click();
-    await expect(page.getByLabel('想做些什么？')).toHaveValue('A 的未提交待办草稿');
+    await expect(page.getByRole('textbox', { name: '待办内容' })).toHaveValue('A 的未提交待办草稿');
   } finally {
     await context.close();
     await f.db.close();
@@ -851,21 +861,21 @@ test('disjoint concurrent edits auto-merge while true conflicts archive on resol
 
     // Disjoint edits: A edits note offline; B edits theme online.
     await aContext.setOffline(true);
-    await detail(a, '周年纪念').click();
-    await a.getByRole('button', { name: '编辑纪念日', exact: true }).click();
+    const cardA = await openAnniversaryDetails(a, '周年纪念');
+    await cardA.getByRole('button', { name: '编辑', exact: true }).click();
     const formA = a.getByRole('dialog');
     await formA.getByLabel('备注').fill('A 的新备注');
-    await formA.getByRole('button', { name: '保存纪念日' }).click();
+    await formA.getByRole('button', { name: '保存', exact: true }).click();
     await expect(formA).toHaveCount(0);
-    await a.getByRole('button', { name: '返回纪念日列表' }).click();
+    await cardA.getByRole('button', { name: '翻回正面', exact: true }).click();
 
-    await detail(b, '周年纪念').click();
-    await b.getByRole('button', { name: '编辑纪念日', exact: true }).click();
+    const cardB = await openAnniversaryDetails(b, '周年纪念');
+    await cardB.getByRole('button', { name: '编辑', exact: true }).click();
     const formB = b.getByRole('dialog');
-    await formB.getByRole('group', { name: '主题票根色' }).getByRole('button', { name: '恋爱' }).click();
-    await formB.getByRole('button', { name: '保存纪念日' }).click();
+    await formB.getByRole('group', { name: '主题' }).getByRole('button', { name: '恋爱' }).click();
+    await formB.getByRole('button', { name: '保存', exact: true }).click();
     await expect(formB).toHaveCount(0);
-    await b.getByRole('button', { name: '返回纪念日列表' }).click();
+    await cardB.getByRole('button', { name: '翻回正面', exact: true }).click();
     await expect.poll(async () => (await remoteAnn())?.theme).toBe('恋爱');
 
     // A reconnects -> auto-merges without conflict; cloud receives both note and theme.

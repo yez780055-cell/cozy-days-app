@@ -1,12 +1,11 @@
 import { useSyncExternalStore } from 'react';
-import type { WorldLightingMode, WorldPreferences, WorldRenderMode } from './types';
+import type { WorldLightingMode, WorldPreferences } from './types';
 
 const PREFS_KEY = 'cozy-days:world-prefs:v1';
 const listeners = new Set<() => void>();
 
 const DEFAULT_PREFS: WorldPreferences = {
   lighting: 'morning',
-  renderMode: '3d',
 };
 
 let cached: WorldPreferences | null = null;
@@ -24,9 +23,7 @@ function readPrefs(): WorldPreferences {
       parsed.lighting === 'morning' || parsed.lighting === 'evening' || parsed.lighting === 'auto'
         ? parsed.lighting
         : 'morning';
-    const renderMode: WorldRenderMode =
-      parsed.renderMode === 'lite' || parsed.renderMode === '3d' ? parsed.renderMode : '3d';
-    cached = { lighting, renderMode };
+    cached = { lighting };
     return cached;
   } catch {
     cached = DEFAULT_PREFS;

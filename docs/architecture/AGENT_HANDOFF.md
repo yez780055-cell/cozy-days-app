@@ -1,6 +1,13 @@
 # 当前开发检查点
 
-## 2026-12-08 批次 2：按需生成农历 SQL + 移除归档媒体与未用旧 2D 素材（本地 `main` 提交）
+## 2026-12-08 批次 3：世界舞台统一 + 移除校准器 + 清理冗余 CSS + `CloudGate` 去重（本地 `main` 提交）
+- **统一子页舞台与工作区样式**：将 `TodoBookStage.tsx`、`AnniversaryArchStage.tsx`、`PeriodPlantStage.tsx` 合并进 `src/world/WorldFocusShell.tsx` 统一配置化 `WorldObjectStage` 并删除三份重复组件；同步去重 `src/world/world-workspaces.css` 重复过渡动画规则，保留原有专属安全区与 `9:16` 背景锁定。
+- **移除 `World25dCalibrator` 与废除 3D/renderMode 类型**：删除 `src/world/World25dCalibrator.tsx`，清理 `World25dStage.tsx`、`world25dConfig.ts`、`world.css` 中的 `?calibrate=1` / `.is-calibrating` / `.world25d-cal-*`；移除 `world/types.ts` 与 `worldPreferences.ts` 中不再使用的 `WorldFocus`、`WorldRenderMode`、`ProjectedAnchor(s)` 与 `renderMode`（读取 `cozy-days:world-prefs:v1` 时保持兼容）。
+- **清理旧 2.0 死 CSS 与重复滚动条规则**：精简 `home.css` 移除旧 2.0 首页场景与卡片样式（-331 行），清理 `global.css` 与 `window.css` 的 `.bottom-nav*`、`tokens.css` 的 `.home-empty`、`period.css` 的 `.period-today-panel`、`anniversary.css` 的 `.ann-destructive-link`、`todo.css` 的 `.todo-option` 及已被 `global.css` `*` 全局覆盖的重复滚动条规则（主样式产物 `index.css` 104.58 kB → 88.61 kB）。
+- **去重 `CloudGate.tsx`**：抽离局部辅助 hook/组件（`normalizeEmail`、`resolveVerifiedProof`、`useEmailCooldown`、`AuthModeToggle`、`SecretField`、`VerificationActions`），主登录流与重新验证弹窗复用同一套密码显示切换、倒计时与验证码校验缓存逻辑，完整保留 `proof`/`reauthProof` 隔离、按小写邮箱冷却与切换/失败清空密码等安全边界（`CloudGate.js` 20.49 kB → 19.40 kB；批次净减 1,181 行源码）。
+- **验证**：`build`（cloud 与 local）、`build:pages`、`build:android`、`test:ci:policy` (24/24) 全部通过。
+
+## 2026-12-08 批次 2：按需生成农历 SQL + 移除归档媒体与未用旧 2D 素材（本地 `main` `bb3c5a0`）
 - 农历查表迁移（`scripts/generate-lunar-sql.mjs`）：导出 `buildLunarValidationSql()` 供 `scripts/lunar-validation.test.mjs` 与 `tests/cloudbase.spec.ts` 直接调用，仅 CLI 直接运行时生成 `cloudbase/003_lunar_validation.sql`；删除仓库追踪的 9,073 行（2.53 MB）生成 SQL 并加入 `.gitignore`，同步在 `scripts/ci-plan.mjs` 与 `ci-plan.test.mjs` 保留对 `scripts/generate-lunar-sql.mjs` 的 `schema/full` 门禁触发。
 - `/review/` 静态壳瘦身：保留 `public/review/` 的 4 个轻量纯静态文件（`index.html`、`review.css`、`review.js`、`archive-manifest.json`，保持相对路径与子路径兼容），移除仓库中已归档至 Release `review-evidence-archive-20261130` 的 8 个历史媒体子目录（-48.41 MB）。
 - 未用旧 2D 素材与一次性脚本清理：清理 `src/` 零引用的 10 张旧图（`bedroom_header`、`paper_texture`、`washi_pink`、`sparkle_gold`、`star_cream`、`original/{plant,cheer,books-bubble}`、`cats_empty_state`、`book_open_decor`，-5.4 MB）与 `period`/`anniversary` manifest，同步精简 `src/assets/manifest.ts` 与 `src/assets/ready-catalog.json`（20 → 10 项），移除 `tests/anniversary-m5-metadata.spec.ts`、`tests/apricot-capture.mjs`、`docs/v021/`、`docs/integration/m5-visual.mjs` 与历史 `*-results.json`。

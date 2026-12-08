@@ -52,15 +52,6 @@ button:disabled { opacity: .42; }
 .checkbox.is-checked > span, .task-card--done .task-toggle > span { background:var(--success);border-color:var(--success);color:var(--on-primary); }
 .checkbox.is-checked > span { animation:cozy-check-pop var(--motion-check) var(--ease-spring); }
 .checkbox.is-checked svg { opacity:1;transform:scale(1); }
-.bottom-nav { position:relative;flex:none;display:flex;height:var(--nav-total);padding-bottom:var(--safe-bottom);border-top:1px solid var(--line);background:var(--surface);z-index:var(--layer-nav); }
-.bottom-nav-indicator { position:absolute;top:0;left:0;width:25%;height:var(--nav-height);display:grid;place-content:center;justify-items:center;gap:2px;pointer-events:none;z-index:0;transform:translate3d(calc(var(--nav-index, 0) * 100%),0,0);transition:transform var(--motion-view) var(--ease-standard); }
-.bottom-nav-pill { display:block;width:44px;height:25px;border-radius:12px;background:var(--selection); }
-.bottom-nav-spacer { font-size:12px;line-height:1.55;visibility:hidden;user-select:none; }
-.bottom-nav button { position:relative;z-index:1;flex:1;min-width:0;min-height:var(--touch);display:grid;place-content:center;justify-items:center;gap:2px;padding:0 4px;font-size:12px;color:var(--muted);border:0;background:transparent;user-select:none;-webkit-touch-callout:none; }
-.bottom-nav button:active:not(:disabled) { transform:scale(.94); }
-.bottom-nav button > span { display:grid;place-items:center;width:44px;height:25px;border-radius:12px;transition:transform var(--motion-check) var(--ease-spring); }
-.bottom-nav button[aria-current="page"] { color:var(--brand);font-weight:700; }
-.bottom-nav button[aria-current="page"] > span { transform:scale(1.04); }
 .phone--no-nav .restore-reload { bottom: calc(16px + var(--safe-bottom)); }
 .modal-backdrop { position:absolute;inset:0;z-index:var(--layer-sheet);display:flex;align-items:flex-end;justify-content:center;background:rgba(52, 38, 26, 0.34);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px); }
 .modal-backdrop--confirm { align-items:center;z-index:var(--layer-confirm); }

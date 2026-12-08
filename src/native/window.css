@@ -23,10 +23,6 @@
   max-height: min(85%, calc(100% - var(--safe-top)));
 }
 
-[data-cozy-keyboard] .bottom-nav {
-  display: none;
-}
-
 [data-cozy-android][data-cozy-keyboard] .modal {
   max-height: calc(100% - var(--safe-top));
   padding-block: 0 8px;

@@ -211,11 +211,6 @@
   will-change: transform;
 }
 
-.world25d-viewport.is-calibrating .world25d-parallax-layer {
-  transform: scale(1);
-  transition: none;
-}
-
 /* Strictly locked 9:16 inner stage container covering any phone aspect ratio from center */
 .world25d-stage-frame {
   position: absolute;
@@ -234,7 +229,6 @@
   will-change: transform;
 }
 
-.world25d-viewport.is-calibrating .world25d-visual-float,
 .world25d-viewport.is-receded .world25d-visual-float {
   animation: none;
 }
@@ -328,19 +322,6 @@
   justify-content: center;
   transform-origin: center center;
   pointer-events: none;
-}
-
-.world25d-viewport.is-calibrating .world25d-hotspot {
-  pointer-events: auto;
-  cursor: grab;
-  outline: 1.5px dashed rgba(214, 72, 48, 0.82);
-  background: rgba(255, 238, 196, 0.22);
-}
-
-.world25d-viewport.is-calibrating .world25d-hotspot.is-active {
-  outline: 2px solid #d64830;
-  background: rgba(214, 72, 48, 0.16);
-  z-index: 28;
 }
 
 /* 1. Desk Book Cover — Minimalist done/total printed onto cover */
@@ -474,136 +455,6 @@
 
 .world25d-flip-slot--2 {
   transform: translateY(4%);
-}
-
-/* ==========================================================================
-   Dev-Only Coordinate Calibrator Panel
-   ========================================================================== */
-
-.world25d-cal-trigger {
-  position: absolute;
-  right: 14px;
-  bottom: max(14px, env(safe-area-inset-bottom));
-  z-index: 60;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 32px;
-  padding: 0 11px;
-  border-radius: 999px;
-  border: 1px solid rgba(139, 87, 55, 0.32);
-  background: rgba(255, 251, 243, 0.85);
-  color: #5b3b24;
-  font-size: 11.5px;
-  font-weight: 600;
-  box-shadow: 0 4px 12px rgba(60, 42, 28, 0.14);
-  backdrop-filter: blur(8px);
-}
-
-.world25d-cal-panel {
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: max(10px, env(safe-area-inset-bottom));
-  z-index: 65;
-  padding: 10px 12px;
-  border-radius: 16px;
-  border: 1px solid rgba(164, 126, 88, 0.48);
-  background: rgba(34, 28, 24, 0.92);
-  color: #faf3e8;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.34);
-  backdrop-filter: blur(12px);
-  font-size: 11.5px;
-}
-
-.world25d-cal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.world25d-cal-header strong {
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.world25d-cal-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.world25d-cal-actions button {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 26px;
-  padding: 0 8px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 244, 228, 0.2);
-  background: rgba(255, 244, 228, 0.12);
-  color: #faf3e8;
-  font-size: 11px;
-}
-
-.world25d-cal-tabs {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
-  margin-bottom: 8px;
-}
-
-.world25d-cal-tabs button {
-  min-height: 28px;
-  padding: 2px 4px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 244, 228, 0.16);
-  background: transparent;
-  color: rgba(250, 243, 232, 0.76);
-  font-size: 11px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.world25d-cal-tabs button[aria-selected='true'] {
-  background: #d89b60;
-  border-color: #d89b60;
-  color: #2b1a0e;
-  font-weight: 700;
-}
-
-.world25d-cal-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px 10px;
-}
-
-.world25d-cal-row {
-  display: grid;
-  grid-template-columns: 44px 1fr 40px;
-  align-items: center;
-  gap: 4px;
-}
-
-.world25d-cal-row span {
-  color: rgba(250, 243, 232, 0.78);
-  font-size: 10.5px;
-}
-
-.world25d-cal-row input[type='range'] {
-  width: 100%;
-  margin: 0;
-  accent-color: #e4ab72;
-}
-
-.world25d-cal-row code {
-  text-align: right;
-  font-size: 10.5px;
-  color: #f6d5a9;
-  font-variant-numeric: tabular-nums;
 }
 
 @media (prefers-reduced-motion: reduce) {

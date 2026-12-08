@@ -74,8 +74,7 @@
     transition-duration: .01ms !important;
     scroll-behavior: auto !important;
   }
-  .loading-message,
-  .home-empty[role="status"] {
+  .loading-message {
     animation: none !important;
     opacity: 1;
   }

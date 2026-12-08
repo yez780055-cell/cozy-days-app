@@ -27,64 +27,34 @@
   z-index: 10;
 }
 
-.world-focus-shell {
-  flex: 1;
-  min-height: 0;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: var(--canvas);
-}
-
-.world-workspace {
-  position: relative;
-  z-index: 2;
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
-  background: var(--canvas);
-}
-
-.world-workspace--flat {
-  margin-top: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-
 /* ==========================================================================
-   Todo Book Stage — Pure 2D Shared-Element Expansion (iOS Card Feel, 60fps)
-   Zero rotateY / rotateX / virtual book cover / blur
+   Shared-Element Subpage Stages (Todo Book, Anniversary Arch, Period Plant)
    ========================================================================== */
 
-.todo-book-stage {
+.world-object-stage {
   position: relative;
   flex: 1;
   min-height: 0;
   height: 100%;
-  display: flex;
-  flex-direction: column;
+  width: 100%;
   overflow: hidden;
-  background: #b9753c;
-  transform-origin: var(--se-origin-x, 34%) var(--se-origin-y, 48%);
+  transform-origin: var(--se-origin-x, 50%) var(--se-origin-y, 50%);
   will-change: clip-path, transform, opacity;
 }
 
-.todo-book-stage--entering {
+.world-object-stage--entering {
   clip-path: inset(
     var(--se-top, 44%)
-    var(--se-right, 56%)
+    var(--se-right, 30%)
     var(--se-bottom, 48%)
-    var(--se-left, 24%)
+    var(--se-left, 30%)
     round 16px
   );
   transform: scale(0.96);
   opacity: 0.92;
 }
 
-.todo-book-stage--open {
+.world-object-stage--open {
   clip-path: inset(0px 0px 0px 0px round 0px);
   transform: scale(1);
   opacity: 1;
@@ -94,12 +64,12 @@
     opacity 200ms ease-out;
 }
 
-.todo-book-stage--closing {
+.world-object-stage--closing {
   clip-path: inset(
     var(--se-top, 44%)
-    var(--se-right, 56%)
+    var(--se-right, 30%)
     var(--se-bottom, 48%)
-    var(--se-left, 24%)
+    var(--se-left, 30%)
     round 16px
   );
   transform: scale(0.96);
@@ -108,6 +78,22 @@
     clip-path 360ms cubic-bezier(0.22, 1, 0.36, 1),
     transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
     opacity 240ms ease-in 120ms;
+}
+
+.todo-book-stage {
+  display: flex;
+  flex-direction: column;
+  background: #b9753c;
+}
+
+.ann-arch-stage {
+  background: #f8e5ca;
+  container-type: size;
+}
+
+.period-plant-stage {
+  background: #fde8cd;
+  container-type: size;
 }
 
 .todo-book-backdrop {
@@ -137,71 +123,18 @@
   transition: opacity 180ms ease-out 260ms;
 }
 
-.todo-book-paper.is-revealed {
+.todo-book-paper.is-revealed,
+.world-stage-overlay.is-revealed {
   opacity: 1;
 }
 
-.todo-book-stage--closing .todo-book-paper {
+.world-object-stage--closing .todo-book-paper,
+.world-object-stage--closing .world-stage-overlay {
   opacity: 0;
   transition: opacity 100ms ease-in;
 }
 
-/* ==========================================================================
-   Anniversary Arch Stage — Pure 2D Shared-Element Expansion + 9:16 Lock
-   ========================================================================== */
-
-.ann-arch-stage {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  height: 100%;
-  width: 100%;
-  overflow: hidden;
-  background: #f8e5ca;
-  container-type: size;
-  transform-origin: var(--se-origin-x, 50%) var(--se-origin-y, 32%);
-  will-change: clip-path, transform, opacity;
-}
-
-.ann-arch-stage--entering {
-  clip-path: inset(
-    var(--se-top, 22%)
-    var(--se-right, 30%)
-    var(--se-bottom, 62%)
-    var(--se-left, 30%)
-    round 16px
-  );
-  transform: scale(0.96);
-  opacity: 0.92;
-}
-
-.ann-arch-stage--open {
-  clip-path: inset(0px 0px 0px 0px round 0px);
-  transform: scale(1);
-  opacity: 1;
-  transition:
-    clip-path 420ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 200ms ease-out;
-}
-
-.ann-arch-stage--closing {
-  clip-path: inset(
-    var(--se-top, 22%)
-    var(--se-right, 30%)
-    var(--se-bottom, 62%)
-    var(--se-left, 30%)
-    round 16px
-  );
-  transform: scale(0.96);
-  opacity: 0;
-  transition:
-    clip-path 360ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 240ms ease-in 120ms;
-}
-
-.ann-arch-backdrop-frame {
+.world-stage-backdrop-frame {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -212,7 +145,7 @@
   z-index: 0;
 }
 
-.ann-arch-backdrop-img {
+.world-stage-backdrop-img {
   display: block;
   width: 100%;
   height: 100%;
@@ -220,7 +153,7 @@
   user-select: none;
 }
 
-.ann-arch-overlay {
+.world-stage-overlay {
   position: absolute;
   inset: 0;
   z-index: 10;
@@ -229,109 +162,6 @@
   container-type: size;
   opacity: 0;
   transition: opacity 180ms ease-out 240ms;
-}
-
-.ann-arch-overlay.is-revealed {
-  opacity: 1;
-}
-
-.ann-arch-stage--closing .ann-arch-overlay {
-  opacity: 0;
-  transition: opacity 100ms ease-in;
-}
-
-/* ==========================================================================
-   Period Plant Stage — Pure 2D Shared-Element Expansion + 9:16 Lock
-   ========================================================================== */
-
-.period-plant-stage {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  height: 100%;
-  width: 100%;
-  overflow: hidden;
-  background: #fde8cd;
-  container-type: size;
-  transform-origin: var(--se-origin-x, 72%) var(--se-origin-y, 64%);
-  will-change: clip-path, transform, opacity;
-}
-
-.period-plant-stage--entering {
-  clip-path: inset(
-    var(--se-top, 52%)
-    var(--se-right, 14%)
-    var(--se-bottom, 26%)
-    var(--se-left, 56%)
-    round 16px
-  );
-  transform: scale(0.96);
-  opacity: 0.92;
-}
-
-.period-plant-stage--open {
-  clip-path: inset(0px 0px 0px 0px round 0px);
-  transform: scale(1);
-  opacity: 1;
-  transition:
-    clip-path 420ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 200ms ease-out;
-}
-
-.period-plant-stage--closing {
-  clip-path: inset(
-    var(--se-top, 52%)
-    var(--se-right, 14%)
-    var(--se-bottom, 26%)
-    var(--se-left, 56%)
-    round 16px
-  );
-  transform: scale(0.96);
-  opacity: 0;
-  transition:
-    clip-path 360ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 360ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 240ms ease-in 120ms;
-}
-
-.period-plant-backdrop-frame {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: max(100cqw, calc(100cqh * 9 / 16));
-  height: max(100cqh, calc(100cqw * 16 / 9));
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  z-index: 0;
-}
-
-.period-plant-backdrop-img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  user-select: none;
-}
-
-.period-plant-overlay {
-  position: absolute;
-  inset: 0;
-  z-index: 10;
-  display: flex;
-  flex-direction: column;
-  container-type: size;
-  opacity: 0;
-  transition: opacity 180ms ease-out 240ms;
-}
-
-.period-plant-overlay.is-revealed {
-  opacity: 1;
-}
-
-.period-plant-stage--closing .period-plant-overlay {
-  opacity: 0;
-  transition: opacity 100ms ease-in;
 }
 
 /* ==========================================================================
@@ -405,11 +235,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .todo-book-stage,
+  .world-object-stage,
   .todo-book-paper,
-  .ann-arch-stage,
-  .ann-arch-overlay,
-  .todo-desk-actions-slot {
+  .world-stage-overlay {
     transition: none;
   }
 }

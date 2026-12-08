@@ -16,11 +16,9 @@
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
-  scrollbar-width: none;
   -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 88%, transparent 100%);
   mask-image: linear-gradient(to bottom, #000 0%, #000 88%, transparent 100%);
 }
-.task-area::-webkit-scrollbar { display: none; }
 .todo-month, .todo-month > div, .todo-view-controls, .todo-views, .category-row {
   display: flex;
   align-items: center;
@@ -155,14 +153,10 @@
   margin: -4px 0 -4px -2px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  scrollbar-width: none;
   -ms-overflow-style: none;
   -webkit-overflow-scrolling: touch;
   -webkit-mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
   mask-image: linear-gradient(to right, #000 0%, #000 88%, transparent 100%);
-}
-.category-tabs::-webkit-scrollbar {
-  display: none;
 }
 .category-tabs button {
   flex: none;
@@ -176,7 +170,7 @@
   font-size: 12px;
   white-space: nowrap;
 }
-.category-tabs button[aria-pressed="true"], .todo-option[aria-pressed="true"] {
+.category-tabs button[aria-pressed="true"] {
   background: rgba(128, 76, 44, 0.86);
   border-color: rgba(128, 76, 44, 0.86);
   color: #fdf6ea;
@@ -584,11 +578,7 @@
   scroll-snap-type: y mandatory;
   overscroll-behavior: contain;
   padding-block: 40px;
-  scrollbar-width: none;
   -ms-overflow-style: none;
-}
-.time-wheel-col::-webkit-scrollbar {
-  display: none;
 }
 .time-wheel-item {
   display: flex;

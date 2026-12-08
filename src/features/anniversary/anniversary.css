@@ -732,10 +732,17 @@
   box-shadow: none;
 }
 
+.modal.ann-modal.modal--sheet:has(.modal-actions) {
+  padding-bottom: 0;
+  scroll-padding-bottom: 68px;
+}
+
 .modal.ann-modal .modal-actions {
-  position: static;
-  background: transparent;
-  padding-top: 6px;
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: #fbf4e4;
+  padding: 8px 0 max(16px, var(--safe-bottom));
 }
 
 .modal.ann-modal .ann-title-input::placeholder {

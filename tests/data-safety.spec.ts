@@ -239,3 +239,44 @@ test('starts and saves an actual period when crypto.randomUUID is unavailable', 
   await expect(page.getByRole('button', { name: '经期结束了', exact: true })).toBeVisible();
   await expect.poll(async () => (await snapshot(page)).records.period?.periods).toHaveLength(1);
 });
+
+test('backup export, merge, and replace preserve unscheduled todos alongside dated todos', async ({ page, browser }) => {
+  const sourceRecords = fixture('备份', '05');
+  sourceRecords.todos = [
+    { id: 1, text: '有日期待办', date: '2026-05-01', completed: false, categoryId: 'life', favorite: false, time: '09:00', createdAt: 1 },
+    { id: 2, text: '无日期待办', date: '2026-05-01', unscheduled: true, completed: false, categoryId: 'life', favorite: true, createdAt: 2 },
+  ];
+  await seed(page, sourceRecords);
+  await openBackup(page);
+  const json = await downloaded(page, '导出完整 JSON');
+  const parsed = JSON.parse(json);
+  expect(parsed.records.todos.find((t: { text: string }) => t.text === '无日期待办')?.unscheduled).toBe(true);
+  expect(parsed.records.todos.find((t: { text: string }) => t.text === '有日期待办')?.unscheduled).toBeUndefined();
+
+  const target = await browser.newContext();
+  try {
+    const receiver = await target.newPage();
+    await seed(receiver, fixture('本机', '06'));
+    await openBackup(receiver);
+    await upload(receiver, json);
+    await receiver.getByRole('button', { name: '确认合并' }).click();
+    await continueAfterRestore(receiver);
+    const mergedTodos = (await snapshot(receiver)).records.todos;
+    expect(mergedTodos.find(t => t.text === '无日期待办')?.unscheduled).toBe(true);
+    expect(mergedTodos.find(t => t.text === '有日期待办')).toMatchObject({ date: '2026-05-01', time: '09:00' });
+    expect(mergedTodos.find(t => t.text === '有日期待办')?.unscheduled).toBeUndefined();
+    expect(mergedTodos.find(t => t.text === '本机待办')).toMatchObject({ date: '2026-01-01' });
+
+    await openBackup(receiver);
+    await upload(receiver, json);
+    await receiver.getByRole('radio', { name: '替换本机数据' }).check();
+    await receiver.getByRole('button', { name: '确认替换', exact: true }).click();
+    await continueAfterRestore(receiver);
+    const replacedTodos = (await snapshot(receiver)).records.todos;
+    expect(replacedTodos).toHaveLength(2);
+    expect(replacedTodos.find(t => t.text === '无日期待办')?.unscheduled).toBe(true);
+    expect(replacedTodos.find(t => t.text === '有日期待办')?.unscheduled).toBeUndefined();
+  } finally {
+    await target.close();
+  }
+});

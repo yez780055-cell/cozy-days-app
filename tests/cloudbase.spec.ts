@@ -215,7 +215,13 @@ test('PostgreSQL enforces two verified members and isolates private records', as
     const push = (user: string, kind: string, id: string, op: string, version: number, content: unknown) =>
       rpc(user, 'push', [user, room, kind, id, op.repeat(32), version, content]);
     const task = { id:42, text:'只给自己看', date:'2026-11-20', completed:false, createdAt:1 };
+    const unscheduledTask = { id:44, text:'无日期待办', date:'2026-11-20', unscheduled:true, completed:false, createdAt:2 };
     expect(await push(a, 'todo', '42', 'a', 0, task)).toMatchObject({ status:'applied' });
+    expect(await push(a, 'todo', '44', 'f', 0, unscheduledTask)).toMatchObject({ status:'applied' });
+    expect(await rpc(a, 'pull', [a, room, 0])).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind:'todo', id:'42', value:task }),
+      expect.objectContaining({ kind:'todo', id:'44', value:unscheduledTask }),
+    ]));
     const anniversary = { id:43, name:'合成纪念日', date:'2023-03-22', calendar:'lunar',
       lunarDate:{year:2023,month:-2,day:1}, note:'', icon:'', theme:'生活', color:'pink', yearly:true, createdAt:1, updatedAt:1 };
     const savedAnniversary = await push(a, 'anniversary', '43', '1', 0, anniversary);

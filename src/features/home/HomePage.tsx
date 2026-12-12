@@ -13,7 +13,7 @@ import { type Anniversary } from '../anniversary/model';
 import { emptyData, type PeriodData } from '../period/model';
 import { periodRepository } from '../period/repository';
 import { todayKey, weekday } from '../todo/dates';
-import { World25dStage } from '../../world/World25dStage';
+import { IslandStage } from '../../world/IslandStage';
 import { buildWorldSummary } from '../../world/summary';
 import type { WorldZone, WorldZoneOriginRect } from '../../world/types';
 import './home.css';
@@ -290,7 +290,7 @@ export function HomePage({ onNavigate, onSettings, startup, receded = false, onI
           </div>
         )}
 
-        <World25dStage
+        <IslandStage
           summary={worldSummary}
           receded={receded}
           onSelectZone={(zone, originRect) => onNavigate(zone, false, true, originRect)}

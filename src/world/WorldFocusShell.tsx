@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { IslandContext } from './IslandContext';
+import { useContext, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useAndroidBack } from '../native/back';
 import { prefersReducedMotion } from './worldPreferences';
 import type { WorldSummary, WorldZone, WorldZoneOriginRect } from './types';
@@ -82,6 +83,7 @@ export function WorldFocusShell({
   registerBackHandler?: (handler: (() => void) | null) => void;
   children: ReactNode;
 }) {
+  const live = useContext(IslandContext)?.ready;
   const cfg = STAGE_CONFIGS[zone];
   const reducedMotion = prefersReducedMotion();
   const [phase, setPhase] = useState<ExpandPhase>(() => (reducedMotion ? 'open' : 'entering'));
@@ -160,10 +162,10 @@ export function WorldFocusShell({
 
   return (
     <div
-      className={`world-object-stage world-object-stage--${phase} ${cfg.stageClass} ${cfg.stageClass}--${phase}`}
+      className={`world-object-stage ${live ? 'live-island' : ''} world-object-stage--${phase} ${cfg.stageClass} ${cfg.stageClass}--${phase}`}
       style={stageStyle}
     >
-      {cfg.backdropFrameClass ? (
+      {live ? <button className="island-return" type="button" onClick={handleBack}>‹ 回小岛</button> : cfg.backdropFrameClass ? (
         <div className={cfg.backdropFrameClass} aria-hidden="true">
           {backdrop}
         </div>

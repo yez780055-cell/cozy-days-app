@@ -1,3 +1,4 @@
+import { IslandProvider } from '../world/IslandContext';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Smartphone } from 'lucide-react';
 import { Button } from '../components/Button';
@@ -202,6 +203,7 @@ export default function App() {
             <Suspense fallback={<p>载入预览…</p>}><PreviewStates/></Suspense>
           </div>
         ) : page !== 'settings' ? (
+          <IslandProvider zone={page === 'home' || subpageClosing ? null : page}>
           <div className="world25d-stack">
             <div
               className="world25d-stack-home"
@@ -252,6 +254,7 @@ export default function App() {
               </div>
             )}
           </div>
+          </IslandProvider>
         ) : (
           <div key={page} className={`view-stage${viewTransition ? ` view-stage--${viewTransition}` : ''}`}>
             <SettingsPage onBack={() => navigateTo(returnPage)}/>

@@ -28,6 +28,43 @@ test.describe('dist build & home island navigation', () => {
     await page.goto('http://cozy-days.test/');
   });
 
+  test('触屏手账翻页、桌灯与减少动态效果', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    const lamp = page.getByRole('button', { name: '桌灯' });
+    await lamp.click();
+    await expect(lamp).toHaveAttribute('aria-pressed', 'false');
+    await todoEntrance(page).click();
+    const canvas = page.locator('.island-sky canvas');
+    await expect(canvas).toBeAttached();
+    await expect(page.locator('.todo-book-backdrop')).toHaveCount(0);
+    await page.getByRole('button', { name: '手账下一天' }).click();
+    await expect(page.getByRole('button', { name: '当前筛选日期：11月20日' })).toBeVisible();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const box = (await page.getByRole('group', { name: '手账翻页' }).boundingBox())!;
+    await page.mouse.move(85, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(225, box.y + box.height / 2);
+    await page.mouse.up();
+    await expect(page.getByRole('button', { name: '按日期筛选' })).toBeVisible();
+    await page.getByRole('button', { name: '回小岛' }).click();
+    await expect(lamp).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('WebGL 不可用时保留原小岛和导航', async ({ page }) => {
+    await page.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+        return kind === 'webgl2' ? null : original.apply(this, [kind, ...args]);
+      } as typeof original;
+    });
+    await page.reload();
+    await expect(page.locator('.world25d-base-img')).toHaveJSProperty('complete', true);
+    expect(await page.locator('.world25d-base-img').evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    await todoEntrance(page).click();
+    await expect(page.locator('.todo-book-backdrop')).toBeVisible();
+    await returnToIsland(page);
+  });
+
   for (const [width, height] of [[360, 740], [393, 852]]) {
     test(`首页导航、默认字体与光影设置 (${width}x${height})`, async ({ page }) => {
       await page.setViewportSize({ width, height });
@@ -42,8 +79,9 @@ test.describe('dist build & home island navigation', () => {
         await entrance.focus();
         await expect(entrance).toBeFocused();
       }
-      await expect(page.locator('.world25d-base-img')).toHaveJSProperty('complete', true);
-      expect(await page.locator('.world25d-base-img').evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+      const canvas = page.locator('.island-sky canvas');
+      await expect(canvas).toBeVisible();
+      expect(await canvas.evaluate(el => !!(el as HTMLCanvasElement).getContext('webgl2'))).toBe(true);
 
       await expect(todoEntrance(page)).toHaveAccessibleName('进入待办手账，今日已完成 0 / 0');
       await page.getByRole('button', { name: '快速记一条待办', exact: true }).click();
@@ -313,7 +351,7 @@ test('多条逆序/乱序独立撤销与超长文本自动换行及安全区', a
 });
 
 for (const colorScheme of ['light', 'dark'] as const) {
-  test(`深浅色主题、交互与 2.5D 动效顺滑 (${colorScheme})`, async ({ page }) => {
+  test(`深浅色主题、交互与小岛动效顺滑 (${colorScheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
     await page.setViewportSize({ width: 393, height: 852 });
     await page.goto('/');

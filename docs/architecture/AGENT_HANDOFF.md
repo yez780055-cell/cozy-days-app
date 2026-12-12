@@ -2,7 +2,7 @@
 
 ## 2026-12-12 · 独立 3D 小岛试玩
 
-仅在 `feature/cozy-island-3d` 开发，基于 `bb9375c`。按本次要求保留分支，勿合并或发布。启动本地试玩可用 `VITE_CLOUDBASE_ENABLED=false npm run dev`。手机竖屏点手账，轻触左右页、左右滑或按箭头切换日期。检查桌灯、纪念日、周期及系统减少动态效果。WebGL 2 不可用时沿用原 2.5D 入口。真机 Safari 和 Android WebView 仍待验收。
+继续使用 `feature/cozy-island-3d`，本轮从 `3b88382` 开始。保持独立，不合并、不发布。可用 `VITE_CLOUDBASE_ENABLED=false npm run dev` 启动本地试玩。手机竖屏点击左前方桌上的手账，待镜头停稳后直接使用原待办页面。右上日期条支持滑动或按箭头切换日期。左上返回或系统返回会合书退回。纪念日、周期保留原内页。无 WebGL 2 时使用原 2.5D 入口。真机 Safari 和 Android WebView 待验收。
 
 ## 2026-12-08 批次 4：测试集整合瘦身 + 2.5D UI 适配 + 全套验证（本地 `main` 提交）
 - **合并并清理冗余测试**：删除 2 份未使用的 Playwright 配置（`playwright.anniversary.config.ts`、`playwright.period.config.ts`）与 22 份冗余/重复的旧 E2E 文件，保留 19 份核心 Web `.spec.ts` + 4 份 helper + 2 份 `tests-android/*.spec.ts`，在全量保留业务/并发/恢复/归档/离线/安全/原生壳覆盖的同时压缩测试体量。

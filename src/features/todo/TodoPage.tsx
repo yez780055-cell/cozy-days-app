@@ -76,11 +76,11 @@ export function TodoView({
     [scopedTodos, date],
   );
   const island = useContext(IslandContext);
-  const updateJournal = island?.setJournal;
+  const updateJournal = island?.setDate;
   const swipe = useRef<number | null>(null);
   useEffect(() => {
-    updateJournal?.({ date, tasks: dateTodos.map(({ text, completed }) => ({ text, completed })) });
-  }, [date, dateTodos, updateJournal]);
+    updateJournal?.(date);
+  }, [date, updateJournal]);
 
   const todayPendingCount = useMemo(
     () => scopedTodos.filter(todo => !todo.completed && !todo.unscheduled && todo.date === today).length,
@@ -214,10 +214,14 @@ export function TodoView({
 
   return <>
     {island?.ready && <div className="journal-turn" role="group" aria-label="手账翻页"
-      onPointerDown={event => { swipe.current = event.clientX; }}
+      onPointerDown={event => {
+        swipe.current = event.clientX;
+        if (event.target === event.currentTarget) event.currentTarget.setPointerCapture(event.pointerId);
+      }}
       onPointerCancel={() => { swipe.current = null; }}
       onPointerUp={event => {
-        const dx = event.clientX - (swipe.current ?? event.clientX);
+        if (swipe.current === null) return;
+        const dx = event.clientX - swipe.current;
         swipe.current = null;
         if (Math.abs(dx) > 32) selectDate(dx < 0 ? next : previous);
         else if (event.target === event.currentTarget) {
@@ -226,6 +230,7 @@ export function TodoView({
         }
       }}>
       <button type="button" aria-label="手账上一天" onClick={() => selectDate(previous)}><ChevronLeft /></button>
+      <span>{formatDate(date)}</span>
       <button type="button" aria-label="手账下一天" onClick={() => selectDate(next)}><ChevronRight /></button>
     </div>}
     <section className="todo-page" aria-label="待办页面">

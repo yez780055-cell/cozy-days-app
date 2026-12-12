@@ -1,4 +1,4 @@
-import { IslandContext } from './IslandContext';
+import { DESK_RETURN_MS, IslandContext } from './IslandContext';
 import { useContext, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useAndroidBack } from '../native/back';
 import { prefersReducedMotion } from './worldPreferences';
@@ -17,7 +17,10 @@ interface StageConfig {
   backdropFrameClass?: string;
   backdropImgClass: string;
   overlayClass: string;
-  fallback: Record<'--se-top' | '--se-right' | '--se-bottom' | '--se-left' | '--se-origin-x' | '--se-origin-y', string>;
+  fallback: Record<
+    '--se-top' | '--se-right' | '--se-bottom' | '--se-left' | '--se-origin-x' | '--se-origin-y',
+    string
+  >;
 }
 
 const STAGE_CONFIGS: Record<WorldZone, StageConfig> = {
@@ -83,10 +86,12 @@ export function WorldFocusShell({
   registerBackHandler?: (handler: (() => void) | null) => void;
   children: ReactNode;
 }) {
-  const live = useContext(IslandContext)?.ready;
+  const island = useContext(IslandContext);
+  const live = zone === 'todo' && island?.ready;
   const cfg = STAGE_CONFIGS[zone];
   const reducedMotion = prefersReducedMotion();
   const [phase, setPhase] = useState<ExpandPhase>(() => (reducedMotion ? 'open' : 'entering'));
+  const revealed = phase === 'open' && (!live || island?.settled);
   const closingRef = useRef(false);
   const timerRef = useRef<number | null>(null);
 
@@ -98,6 +103,7 @@ export function WorldFocusShell({
     let raf2 = 0;
     const raf1 = window.requestAnimationFrame(() => {
       raf2 = window.requestAnimationFrame(() => {
+        if (closingRef.current) return;
         setPhase('open');
         timerRef.current = window.setTimeout(() => {
           timerRef.current = null;
@@ -122,11 +128,14 @@ export function WorldFocusShell({
     if (timerRef.current !== null) window.clearTimeout(timerRef.current);
     onClosingStart?.();
     setPhase('closing');
-    timerRef.current = window.setTimeout(() => {
-      timerRef.current = null;
-      onBackHome();
-    }, COLLAPSE_MS);
-  }, [onBackHome, onClosingStart, reducedMotion]);
+    timerRef.current = window.setTimeout(
+      () => {
+        timerRef.current = null;
+        onBackHome();
+      },
+      live ? DESK_RETURN_MS : COLLAPSE_MS,
+    );
+  }, [live, onBackHome, onClosingStart, reducedMotion]);
 
   // Register animated shared-element collapse handler for popstate / Esc / Android back
   useEffect(() => {
@@ -165,7 +174,12 @@ export function WorldFocusShell({
       className={`world-object-stage ${live ? 'live-island' : ''} world-object-stage--${phase} ${cfg.stageClass} ${cfg.stageClass}--${phase}`}
       style={stageStyle}
     >
-      {live ? <button className="island-return" type="button" onClick={handleBack}>‹ 回小岛</button> : cfg.backdropFrameClass ? (
+      {island?.ready && (
+        <button className="island-return" type="button" onClick={handleBack}>
+          ‹ 回小岛
+        </button>
+      )}
+      {live ? null : cfg.backdropFrameClass ? (
         <div className={cfg.backdropFrameClass} aria-hidden="true">
           {backdrop}
         </div>
@@ -173,7 +187,10 @@ export function WorldFocusShell({
         backdrop
       )}
 
-      <div className={`${cfg.overlayClass}${phase === 'open' ? ' is-revealed' : ''}`}>
+      <div
+        aria-hidden={live && !revealed ? true : undefined}
+        className={`${cfg.overlayClass}${revealed ? ' is-revealed' : ''}`}
+      >
         {children}
       </div>
     </div>

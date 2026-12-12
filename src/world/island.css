@@ -1,13 +1,25 @@
 .island-sky {
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(ellipse at 28% 28%, #fff9dd, transparent 54%), linear-gradient(#f5ccac, #ffe7bc 60%, #f4c09d);
+  background: radial-gradient(ellipse at 35% 28%, #ffe7bc, transparent 65%), #f6d8b0;
 }
 .island-sky.evening {
   background: linear-gradient(#eebfac, #bd94a1 52%, #efb393);
 }
+.sky-clouds {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  mask-image: linear-gradient(black 14%, transparent 25%, transparent 80%, black 88%);
+  -webkit-mask-image: linear-gradient(black 14%, transparent 25%, transparent 80%, black 88%);
+}
+.evening .sky-clouds {
+  opacity: 0.45;
+}
 .island-sky canvas {
+  position: relative;
   display: block;
   width: 100%;
   height: 100%;
@@ -15,96 +27,77 @@
 .island-objects button {
   position: absolute;
   transform: translate(-50%, -50%);
-  display: flex;
-  justify-content: center;
-  align-items: end;
-  white-space: nowrap;
   background: transparent;
   border: none;
-  color: transparent;
   border-radius: 40%;
   min-width: 44px;
   min-height: 44px;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
-.island-objects button span {
-  position: absolute;
-  bottom: -12px;
-  padding: 4px 11px;
-  border-radius: 24px;
-  font: 600 13px/1.3 var(--app-font-family);
-  color: #68402c;
-  background: #fff6dfef;
-  box-shadow: 0 2px 6px #68331a33;
-}
-.island-objects button:active span {
-  background: #f4cf9e;
+.island-objects button:focus-visible {
+  outline: 2px solid #764623;
+  outline-offset: 2px;
 }
 .live-island.world-object-stage {
   background: transparent;
   transform: none;
   clip-path: none;
-  transition: opacity 180ms ease;
+  transition: opacity 140ms ease;
 }
 .live-island:not(.world-object-stage--open) {
   opacity: 0;
 }
 .live-island .todo-book-paper {
-  inset: 0;
-  border-radius: 0;
+  overflow: visible;
+  transition: opacity 175ms ease;
 }
-.live-island .todo-page {
-  margin-top: 36cqh;
-  padding: 10px 0 env(safe-area-inset-bottom);
-  background: #fff9eefa;
-  border-radius: 24px 24px 0 0;
-  box-shadow: 0 -5px 20px #71331420;
-  pointer-events: auto;
+.live-island .todo-book-paper:not(.is-revealed) {
+  visibility: hidden;
+  pointer-events: none;
 }
-.live-island.todo-book-stage {
-  container-type: size;
-}
-
-.journal-turn {
+.journal-turn,
+.island-return {
   position: absolute;
-  inset: 7% 0 65%;
-  pointer-events: auto;
+  top: max(12px, env(safe-area-inset-top));
+  color: #5e361f;
+  height: 44px;
+  border-radius: 24px;
+  border: 1px solid #fff2d47d;
+  background: #ffefd4e8;
+  box-shadow: 0 2px 6px #6632162e;
+  font-size: 14px;
+}
+.journal-turn {
+  top: calc(max(12px, env(safe-area-inset-top)) - clamp(138px, 18.2dvh, 174px));
+  right: 0;
   touch-action: pan-y;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 2px;
 }
-.journal-turn button,
-.island-return {
-  min-width: 44px;
+.journal-turn button {
+  color: inherit;
   height: 44px;
-  border-radius: 24px;
+  width: 44px;
   border: none;
-  color: #62402d;
-  background: #fff7e8e6;
+  background: transparent;
   display: grid;
   place-items: center;
   cursor: pointer;
 }
 .island-return {
-  position: absolute;
-  top: max(6px, env(safe-area-inset-top));
   left: 10px;
   padding: 0 14px;
   z-index: 11;
-}
-.live-island .period-cards-frame {
-  opacity: 0;
+  cursor: pointer;
 }
 @media (prefers-reduced-motion: reduce) {
-  .live-island.world-object-stage {
+  .live-island.world-object-stage,
+  .live-island .todo-book-paper {
     transition: none;
   }
 }
-.live-island .period-dock {
-  background: #fff6e9f5;
-  border-radius: 24px 24px 0 0;
-}
-.live-island .ann-polaroid-empty-card {
-  background: #fff5df;
+.world25d-stack-home[aria-hidden='true'] .world-topbar {
+  opacity: 0;
 }

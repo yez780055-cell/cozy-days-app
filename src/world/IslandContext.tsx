@@ -1,25 +1,26 @@
 import { createContext, useState, type ReactNode } from 'react';
 import type { WorldZone } from './types';
 
-export type Journal = { date: string; tasks: { text: string; completed: boolean }[] };
+export const DESK_RETURN_MS = 880;
+
 type IslandState = {
   zone: WorldZone | null;
   ready: boolean;
   setReady: (value: boolean) => void;
-  cards?: string[];
-  setCards: (cards: string[]) => void;
-  journal?: Journal;
-  setJournal: (value: Journal) => void;
+  settled: boolean;
+  setSettled: (value: boolean) => void;
+  date?: string;
+  setDate: (date: string) => void;
 };
 
 export const IslandContext = createContext<IslandState | null>(null);
 
 export function IslandProvider({ zone, children }: { zone: WorldZone | null; children: ReactNode }) {
   const [ready, setReady] = useState(false);
-  const [cards, setCards] = useState<string[]>();
-  const [journal, setJournal] = useState<Journal>();
+  const [settled, setSettled] = useState(false);
+  const [date, setDate] = useState<string>();
   return (
-    <IslandContext.Provider value={{ zone, cards, setCards, ready, setReady, journal, setJournal }}>
+    <IslandContext.Provider value={{ zone, ready, setReady, settled, setSettled, date, setDate }}>
       {children}
     </IslandContext.Provider>
   );

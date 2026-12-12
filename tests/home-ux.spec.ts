@@ -41,13 +41,39 @@ test.describe('dist build & home island navigation', () => {
     await expect(page.getByRole('button', { name: '当前筛选日期：11月20日' })).toBeVisible();
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const box = (await page.getByRole('group', { name: '手账翻页' }).boundingBox())!;
-    await page.mouse.move(85, box.y + box.height / 2);
+    await page.mouse.move(box.x + box.width * .38, box.y + box.height / 2);
     await page.mouse.down();
-    await page.mouse.move(225, box.y + box.height / 2);
+    await page.mouse.move(box.x + box.width * .72, box.y + box.height / 2);
     await page.mouse.up();
     await expect(page.getByRole('button', { name: '按日期筛选' })).toBeVisible();
     await page.getByRole('button', { name: '回小岛' }).click();
     await expect(lamp).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test.describe('3D 书桌触控', () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+    test('点实体手账在原场景开书，原待办布局保持完整，支持再次进入和中途返回', async ({ page }) => {
+      const canvas = page.locator('.island-sky canvas');
+      await expect(todoEntrance(page)).toBeInViewport();
+      const original = await canvas.elementHandle();
+      await page.touchscreen.tap(130, 402);
+      const list = page.getByRole('region', { name: '待办页面' });
+      await expect(list).toBeVisible();
+      const bounds = (await list.boundingBox())!;
+      expect(bounds.y).toBeCloseTo(844 * .182, 0);
+      expect(bounds.height).toBeGreaterThan(844 * .72);
+      expect(bounds.x).toBeCloseTo(390 * .058, 0);
+      await expect(list).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expect(page.locator('.todo-book-backdrop')).toHaveCount(0);
+      await page.getByRole('button', { name: '回小岛' }).tap();
+      await expect(islandHome(page)).toBeVisible();
+      expect(await original!.evaluate(el => el === document.querySelector('.island-sky canvas'))).toBeTruthy();
+      await todoEntrance(page).tap();
+      await page.locator('.live-island').waitFor({ state: 'attached' });
+      await page.goBack();
+      await expect(todoEntrance(page)).toBeInViewport();
+    });
   });
 
   test('WebGL 不可用时保留原小岛和导航', async ({ page }) => {

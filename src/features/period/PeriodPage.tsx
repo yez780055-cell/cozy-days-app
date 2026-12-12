@@ -1,5 +1,4 @@
-import { IslandContext } from '../../world/IslandContext';
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Pencil, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import { PeriodCalendar } from './PeriodCalendar';
 import { DailyPeriodRecord, PeriodDailyFields } from './DailyPeriodRecord';
@@ -145,8 +144,6 @@ export default function PeriodPage() {
     };
   }, [stats.next, stats.remaining, today, todayActivePeriod]);
 
-  const setCards = useContext(IslandContext)?.setCards;
-  useEffect(() => { setCards?.(flipCards); }, [setCards, flipCards]);
   const cardKey = flipCards.join('|');
   useEffect(() => {
     if (!ready) return;

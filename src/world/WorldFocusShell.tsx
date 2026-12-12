@@ -87,7 +87,8 @@ export function WorldFocusShell({
   children: ReactNode;
 }) {
   const island = useContext(IslandContext);
-  const live = zone === 'todo' && island?.ready;
+  const live = island?.ready;
+  const approach = zone !== 'todo';
   const cfg = STAGE_CONFIGS[zone];
   const reducedMotion = prefersReducedMotion();
   const [phase, setPhase] = useState<ExpandPhase>(() => (reducedMotion ? 'open' : 'entering'));
@@ -171,7 +172,7 @@ export function WorldFocusShell({
 
   return (
     <div
-      className={`world-object-stage ${live ? 'live-island' : ''} world-object-stage--${phase} ${cfg.stageClass} ${cfg.stageClass}--${phase}`}
+      className={`world-object-stage ${approach ? 'object-approach' : live ? 'live-island' : ''} world-object-stage--${phase} ${cfg.stageClass} ${cfg.stageClass}--${phase}`}
       style={stageStyle}
     >
       {island?.ready && (
@@ -179,8 +180,8 @@ export function WorldFocusShell({
           ‹ 回小岛
         </button>
       )}
-      {live ? null : cfg.backdropFrameClass ? (
-        <div className={cfg.backdropFrameClass} aria-hidden="true">
+      {live && !approach ? null : cfg.backdropFrameClass ? (
+        <div className={`${cfg.backdropFrameClass}${revealed ? ' is-revealed' : ''}`} aria-hidden="true">
           {backdrop}
         </div>
       ) : (

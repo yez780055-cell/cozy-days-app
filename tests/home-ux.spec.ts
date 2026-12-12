@@ -50,8 +50,51 @@ test.describe('dist build & home island navigation', () => {
     await expect(lamp).toHaveAttribute('aria-pressed', 'false');
   });
 
-  test.describe('3D 书桌触控', () => {
+  test.describe('3D 小岛触控', () => {
     test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+    for (const [name, x, y, asset] of [
+      ['纪念日', 193, 332, 'anniversary-arch.webp'],
+      ['生理期', 287, 364, 'period-plant.webp'],
+    ] as const) {
+      test(`${name}推近后显示原内页，返回沿用同一画布`, async ({ page }) => {
+        await expect(anniversaryEntrance(page)).toBeInViewport();
+        const canvas = await page.locator('.island-sky canvas').elementHandle();
+        const stage = page.locator('.object-approach');
+        const backdrop = stage.locator('.world-stage-backdrop-frame img');
+        // Inspect both moves at a fixed point even on slow software WebGL.
+        const now = await page.evaluate(() => Date.now());
+        await page.clock.install({ time: new Date(now) });
+        await page.clock.pauseAt(new Date(now + 1500));
+        await page.touchscreen.tap(x, y);
+        await expect(stage).toBeAttached();
+        await page.clock.fastForward(550);
+        await expect(backdrop).toBeHidden();
+        await expect(stage).toHaveCSS('clip-path', 'none');
+        await expect(stage).toHaveCSS('transform', 'none');
+        await expect(backdrop).toHaveAttribute('src', new RegExp(asset + '$'));
+        await page.clock.fastForward(700);
+        const inner = name === '纪念日' ? anniversaryGallery(page) : page.getByRole('region', { name: '生理期页面' });
+        await expect(inner).toBeVisible();
+        await expect(backdrop).toBeVisible();
+        if (name === '纪念日') await page.touchscreen.tap(47, 34);
+        else await page.goBack();
+        await expect(stage).toHaveClass(/world-object-stage--closing/);
+        await page.clock.fastForward(400);
+        await expect(stage).toHaveCSS('clip-path', 'none');
+        await page.clock.fastForward(600);
+        await expect(stage).toHaveCount(0);
+        expect(await canvas!.evaluate(el => el === document.querySelector('.island-sky canvas'))).toBeTruthy();
+        await page.touchscreen.tap(x, y);
+        await expect(stage).toBeAttached();
+        await page.clock.fastForward(500);
+        await page.goBack();
+        await expect(stage).toHaveClass(/world-object-stage--closing/);
+        await page.clock.fastForward(1000);
+        await expect(stage).toHaveCount(0);
+        await expect(periodEntrance(page)).toBeInViewport();
+      });
+    }
 
     test('点实体手账在原场景开书，原待办布局保持完整，支持再次进入和中途返回', async ({ page }) => {
       const canvas = page.locator('.island-sky canvas');

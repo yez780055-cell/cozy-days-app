@@ -34,6 +34,13 @@ export function createIsland(root: HTMLElement, fail: () => void, onSettled: (va
     frame = 0,
     disposed = false;
   let zone: WorldZone | null = null;
+  // Keep the last route while the active page closes, including mid-flight reversals.
+  let route: WorldZone = 'todo';
+  const anchors = {
+    todo: m.page.getWorldPosition(new T.Vector3()),
+    anniversary: m.photo.getWorldPosition(new T.Vector3()),
+    period: m.cards[1].face.mesh.getWorldPosition(new T.Vector3()),
+  };
   let transitionStart = -Infinity,
     turnStart = -Infinity,
     lightStart = -Infinity;
@@ -73,23 +80,30 @@ export function createIsland(root: HTMLElement, fail: () => void, onSettled: (va
     const move = progress(transitionStart, zone ? 1140 : DESK_RETURN_MS);
     const turn = progress(turnStart, 480);
     const glow = progress(lightStart, 360);
-    const destination = zone === 'todo' ? 1 : 0;
+    const destination = zone ? 1 : 0;
     zoom = mix(initial, destination, ease(move));
     const aspect = width / height;
     // Interpolate scale logarithmically to avoid accelerating at the end of the push.
     const wide = Math.max(9.08, 9.9 * aspect);
-    const close = Math.min(1.045, 1.824 * aspect);
+    // The two original page backdrops are centered 9:16 frames with cover sizing.
+    // Match their rope and date-card positions before handing off to the page.
+    const frameAspect = Math.min(aspect, 9 / 16);
+    const desk = route === 'todo';
+    const arch = route === 'anniversary';
+    const close = desk ? Math.min(1.045, 1.824 * aspect) : (arch ? 3.02 : 3.28) * frameAspect / (9 / 16);
     const span = wide * Math.pow(close / wide, zoom);
-    const pitch = mix(0.49, 1.495, zoom);
-    const yaw = bookYaw * zoom;
+    const pitch = mix(0.49, desk ? 1.495 : arch ? 0.19 : 0.26, zoom);
+    const yaw = (desk ? bookYaw : arch ? 0 : m.plant.rotation.y) * zoom;
+    const endX = desk ? (1.108 / close - 1) / 2 + 0.012 : 0;
+    const endY = desk ? -0.039 / aspect : (arch ? 0.18 : 0.19) / frameAspect;
     camera.right = span / 2;
     camera.left = -span / 2;
     camera.top = span / aspect / 2;
     camera.bottom = -camera.top;
     camera.updateProjectionMatrix();
 
-    // Keep the stationary book on the same shallow screen-space path on entry and exit.
-    const anchor = m.page.getWorldPosition(new T.Vector3());
+    // Keep the selected object on the same shallow screen-space path on entry and exit.
+    const anchor = anchors[route];
     const right = new T.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
     const up = new T.Vector3(-Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), -Math.cos(yaw) * Math.sin(pitch));
     const view = new T.Vector3().crossVectors(right, up);
@@ -97,14 +111,14 @@ export function createIsland(root: HTMLElement, fail: () => void, onSettled: (va
     const homeY = ((anchor.y - 0.43) * Math.cos(0.49) - anchor.z * Math.sin(0.49)) / wide;
     const aim = anchor
       .clone()
-      .addScaledVector(right, -span * mix(homeX, (1.108 / close - 1) / 2 + 0.012, zoom))
-      .addScaledVector(up, -span * mix(homeY, -0.039 / aspect, zoom));
+      .addScaledVector(right, -span * mix(homeX, endX, zoom))
+      .addScaledVector(up, -span * mix(homeY, endY, zoom));
     camera.position.copy(aim).addScaledVector(view, 20);
     camera.lookAt(aim);
     camera.updateMatrixWorld();
-    const open = T.MathUtils.smoothstep(zoom, 0.31, 0.948);
+    const open = desk ? T.MathUtils.smoothstep(zoom, 0.31, 0.948) : 0;
     m.cover.rotation.z = Math.PI * open;
-    m.leaf.visible = turn < 1 && zoom === 1;
+    m.leaf.visible = desk && turn < 1 && zoom === 1;
     if (m.leaf.visible) {
       const positions = m.sheet.geometry.attributes.position;
       for (let i = 0; i < positions.count; i++) {
@@ -119,7 +133,7 @@ export function createIsland(root: HTMLElement, fail: () => void, onSettled: (va
     m.lamp.intensity = 0.59 * brightness;
     m.shade.material.emissive.setHex(0xffca57).multiplyScalar(0.58 * brightness);
     if (!zone) {
-      projectButton('todo', anchor.x, anchor.y, anchor.z, 1.86, 1.55);
+      projectButton('todo', anchors.todo.x, anchors.todo.y, anchors.todo.z, 1.86, 1.55);
       projectButton('lamp', -2.58, 2.21, 0.66, 1.03, 1.27);
       projectButton('anniversary', 0, 1.93, -2.39, 3.07, 2.43);
       projectButton('period', 2.32, 1.97, 0.75, 2.31, 2.93);
@@ -135,7 +149,7 @@ export function createIsland(root: HTMLElement, fail: () => void, onSettled: (va
       fail();
       return;
     }
-    if (zone === 'todo' && move === 1) onSettled(true);
+    if (zone && move === 1) onSettled(true);
     if (move < 1 || turn < 1 || glow < 1) schedule();
   }
   function resize() {
@@ -160,7 +174,8 @@ export function createIsland(root: HTMLElement, fail: () => void, onSettled: (va
       initial = zoom;
       onSettled(false);
       zone = next;
-      transitionStart = zoom === 0 && next !== 'todo' ? -Infinity : performance.now();
+      if (next) route = next;
+      transitionStart = performance.now();
       turnStart = -Infinity;
       lastDate = '';
     }

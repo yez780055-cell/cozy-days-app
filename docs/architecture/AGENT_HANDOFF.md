@@ -1,7 +1,7 @@
 # 当前开发检查点
 
 ## 云岛建模样稿
-- 独立入口 /island/，见 island/README.md。保留 2.5D 正式首页，本批次仅供模型评审。
+- 独立入口 /island/，见 island/README.md。保留 2.5D 正式首页，本批次增加风、水、四季天气与昆虫的离线动效评审，齿轮可手动控制。
 
 ## 2026-12-08 批次 4：测试集整合瘦身 + 2.5D UI 适配 + 全套验证（本地 `main` 提交）
 - **合并并清理冗余测试**：删除 2 份未使用的 Playwright 配置（`playwright.anniversary.config.ts`、`playwright.period.config.ts`）与 22 份冗余/重复的旧 E2E 文件，保留 19 份核心 Web `.spec.ts` + 4 份 helper + 2 份 `tests-android/*.spec.ts`，在全量保留业务/并发/恢复/归档/离线/安全/原生壳覆盖的同时压缩测试体量。

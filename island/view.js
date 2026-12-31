@@ -3,9 +3,16 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js'
 import {buildIsland} from './model.js'
 
+import {climate} from './climate.js'
+import {precipitation,wildlife} from './wildlife.js'
+
 const main=document.querySelector('main')
-const renderer=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true})
-renderer.setSize(900,1600,false)
+const renderer=new T.WebGLRenderer({alpha:true,antialias:true})
+function resize(){
+  const width=Math.min(900,Math.round(main.clientWidth*Math.min(2,devicePixelRatio)))
+  renderer.setSize(width,Math.round(width*16/9),false)
+}
+resize()
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFSoftShadowMap
 main.prepend(renderer.domElement)
@@ -23,19 +30,87 @@ const key=new T.DirectionalLight(0xfff2c9,3.1)
 key.position.set(-530,850,-450)
 key.castShadow=true
 Object.assign(key.shadow.camera,{left:-456,right:456,top:456,bottom:-456,near:200,far:1800})
-key.shadow.mapSize.set(2048,2048)
+key.shadow.mapSize.set(1536,1536)
 key.shadow.bias=-.0003
 key.shadow.normalBias=1.1
 const fill=new T.DirectionalLight(0xfff5ea,.85)
 fill.position.set(3,4,6)
-scene.add(model,key,fill,new T.HemisphereLight(0xe3edff,0xffeddf,1.85))
-function draw(){
-  document.querySelector('#sun').style.opacity=Math.max(0,1-Math.abs(controls.getAzimuthalAngle())*3-Math.abs(camera.zoom-1)*4)
-  renderer.render(scene,camera)
+const ambient=new T.HemisphereLight(0xe3edff,0xffeddf,1.85)
+scene.add(model,key,fill,ambient)
+const u=climate(model), fly=wildlife(scene,model), fall=precipitation(scene)
+const $=selector=>document.querySelector(selector)
+const cycle=$('#cycle'), pause=$('#pause'), season=$('#season'), weather=$('#skyMode')
+const dialog=$('dialog')
+$('#gear').onclick=$('#weather').onclick=()=>dialog.showModal()
+$('#done').onclick=$('#close').onclick=()=>dialog.close()
+pause.checked=matchMedia('(prefers-reduced-motion: reduce)').matches
+$('time').textContent=new Intl.DateTimeFormat('zh-CN',{month:'long',day:'numeric',weekday:'long'}).format(new Date()).replace('星期',' · 星期')
+const icons=[
+  $('#weather svg').innerHTML,
+  '<path d="M6 19a5 5 0 1 1 1-10 6 6 0 0 1 12 1 4.5 4.5 0 0 1 0 9Z"/>',
+  '<path d="M5 14a4 4 0 0 1 1-8 6 6 0 0 1 11 1 3.5 3.5 0 0 1 1 7ZM8 17l-2 4m7-4-2 4m7-4-2 4"/>',
+  '<path d="M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3"/>'
+]
+const states=[[0,0],[0,1],[0,2],[1,0],[1,1],[1,2],[2,0],[2,1],[2,2],[3,1],[3,3],[3,0]]
+let t=0,elapsed=0,index=0,last=0,lastShadow=-1,dirty=true
+function updateLabel(){
+  $('#weather b').textContent=weather.value
+  $('#weather svg').innerHTML=icons[weather.selectedIndex]
+  dirty=true
 }
+season.onchange=weather.onchange=()=>{
+  cycle.checked=false
+  updateLabel()
+}
+cycle.onchange=()=>{elapsed=0;index=Math.max(0,states.findIndex(([s,w])=>s===season.selectedIndex&&w===weather.selectedIndex))}
+const weights=new T.Vector4()
+function draw(delta){
+  const dt=Math.min(.12,delta)
+  t+=dt
+  if(cycle.checked&&(elapsed+=delta)>=14){
+    index=(index+1)%states.length
+    ;[season.selectedIndex,weather.selectedIndex]=states[index]
+    elapsed=0
+    updateLabel()
+  }
+  const amount=pause.checked?1:1-Math.exp(-dt*1.45)
+  const target=weather.selectedIndex
+  const adjust=(param,value)=>param.value+=(value-param.value)*amount
+  const seasons=u.seasons.value.lerp(weights.setScalar(0).setComponent(season.selectedIndex,1),amount)
+  const rain=adjust(u.rain,Number(target===2))
+  const snow=adjust(u.snow,Number(target===3))
+  const cloud=adjust(u.overcast,[0,.64,1,.84][target])
+  const wind=adjust(u.windPower,Number($('#wind').value)*(1+.32*rain))
+  u.clockTime.value=t
+  key.intensity=3.1-cloud*2.72
+  fill.intensity=.85-.38*cloud
+  ambient.intensity=1.85+.37*cloud
+  ambient.color.set(0xe3edff).lerp(cool,cloud)
+  $('#mist').style.opacity=cloud
+  $('#mist').style.transform='translateX('+5*Math.sin(t*.052)+'%)'
+  $('#sky').style.filter='saturate('+(1-cloud*.9)+') brightness('+(1-.16*cloud)+')'
+  $('#sky').style.transform='translateX('+4*Math.sin(t*.039)+'%)'
+  $('#sun').style.opacity=(1-cloud)**2*Math.max(0,1-Math.abs(controls.getAzimuthalAngle())*3-Math.abs(camera.zoom-1)*4)
+  fly(t,wind,(seasons.x+seasons.y)*(1-rain)*(1-snow))
+  fall(t,wind,rain,snow,seasons.z*Math.min(1,wind))
+  if(t-lastShadow>.12||dirty){renderer.shadowMap.needsUpdate=true;lastShadow=t}
+  renderer.render(scene,camera)
+  dirty=false
+}
+const cool=new T.Color(0xc1d6ef)
 renderer.shadowMap.autoUpdate=false
-renderer.shadowMap.needsUpdate=true
-controls.addEventListener('change',draw)
+controls.addEventListener('change',()=>{dirty=true})
+window.addEventListener('resize',()=>{resize();dirty=true})
+pause.onchange=()=>{last=0;dirty=true}
+$('#wind').oninput=()=>{dirty=true}
+document.addEventListener('visibilitychange',()=>{last=0})
+function frame(now){
+  if(!document.hidden&&(dirty||(!pause.checked&&now-last>=1000/40))){
+    draw(pause.checked||!last?0:(now-last)/1000)
+    last=now
+  }
+  requestAnimationFrame(frame)
+}
 main.ondblclick=()=>controls.reset()
 async function download(){
   const glb=await new GLTFExporter().parseAsync(model,{binary:true})
@@ -46,9 +121,12 @@ async function download(){
   setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 }
 window.onkeydown=e=>{
+  if(dialog.open)return
   if(e.key==='Home')controls.reset()
   if(e.key==='h')document.querySelector('.overlay').toggleAttribute('hidden')
   if(e.key==='g')download()
 }
-draw()
+u.windPower.value=1
+draw(0)
+requestAnimationFrame(frame)
 main.dataset.triangles=renderer.info.render.triangles

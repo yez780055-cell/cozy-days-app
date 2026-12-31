@@ -179,6 +179,14 @@ export function buildIsland(){
     [46,84,4,35,13,-69],[8,101,2,-30,18,66],[68,210,-8,32,7,-28]
   ])fork(local(x,y,z),V(X,Y,Z),4,3)
 
+  // Each flower bends around its own root. Retain flower centres for pollinators.
+  const anchors=new Map([[leaves,[]],[petals,[]]])
+  const blooms=[]
+  function pinPlant(p){
+    for(const [part,roots] of anchors){
+      while(roots.length<part.positions.length)roots.push(p.x,p.y,p.z)
+    }
+  }
   function flower(x,z,size,pink){
     const p=at(x,z), q=p.clone().add(V(vary(6),size*2.4+rand(9),vary(5)))
     branch(leaves,[p,p.clone().lerp(q,.55).add(V(2,0,0)),q],[.72,.41],0x648823,4,3)
@@ -192,6 +200,8 @@ export function buildIsland(){
       blade(petals,q,d,size*.23,pink?0xffa9b6:0xfffdf5,true)
     }
     petals.grid(4,7,(t,u)=>[q.clone().add(V(cos(u*tau)*sin(PI*t),cos(t*PI),sin(u*tau)*sin(PI*t)).multiplyScalar(size*.235)),C(0xffb413)])
+    blooms.push({root:p,head:q})
+    pinPlant(p)
   }
   for(const [cx,cz,s,count] of [[-239,213,13,36],[-176,277,10,25],[-292,-68,9,32],[-137,-272,7,28],[112,291,9,55],[206,-230,10,46],[-321,42,9,20],[0,331,6,13]]){
     for(let i=0;i<count;i++){
@@ -205,6 +215,7 @@ export function buildIsland(){
         const a=j*2.4,t=j/76
         blade(petals,p.clone().add(V(0,h*(.4+.6*t),0)),V(cos(a)*(8-6*t),6,sin(a)*(8-6*t)),2.4,mix(0x8744ae,0xffc2ee,t+vary(.3)),true)
       }
+      pinPlant(p)
     }
   }
   for(let i=0;i<230;i++){
@@ -271,8 +282,11 @@ export function buildIsland(){
   }
   wood.add(island,'Tree')
   foliage.add(island,'Crown')
-  leaves.add(island,'Herbs')
-  petals.add(island,'Daisies and lupines')
+  for(const [part,roots] of anchors){
+    const mesh=part.add(island,part===leaves?'Herbs':'Daisies and lupines')
+    mesh.geometry.setAttribute('rootPoint',new T.Float32BufferAttribute(roots,3))
+  }
+  Object.defineProperty(island,'blooms',{value:blooms})
   vines.add(island,'Trailing ivy')
   pond.add(island,'Spring',{roughness:.24}).castShadow=false
   falls.add(island,'Cascade',{transparent:true,opacity:.52,depthWrite:false}).castShadow=false

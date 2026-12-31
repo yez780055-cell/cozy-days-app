@@ -1,5 +1,9 @@
 # 当前开发检查点
 
+## Android 发布耗时与更新发现
+
+发布排查先看 deploy 和 android-web-verify，再看 sign、publish 和镜像各自的结果。新网页在恢复联网或回到前台可静默复查，仍须用户选择下载。
+
 ## Android 更新说明（核对基线 `bb9375c`）
 
 发布与排查见 [Android 网页更新](../android-web-update-release.md)。APK 版本号和网页兼容编号独立。GitHub 提供完整包，CloudBase 镜像与活动清单分别受开关控制。本次只更新文档，未调整线上配置。

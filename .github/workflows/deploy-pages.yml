@@ -64,11 +64,11 @@ jobs:
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-      - if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
-      - if: steps.playwright-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+          key: playwright-shell-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+      - name: Prepare pinned headless Chromium and check host libraries
+        run: |
+          npx playwright install --only-shell chromium
+          node -e "require('playwright').chromium.launch().then(b => b.close())" || npx playwright install-deps chromium
       - name: Smoke the actual Pages artifact before deployment
         run: npm run test:smoke
         env:
@@ -127,11 +127,11 @@ jobs:
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-      - if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
-      - if: steps.playwright-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+          key: playwright-shell-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+      - name: Prepare pinned headless Chromium and check host libraries
+        run: |
+          npx playwright install --only-shell chromium
+          node -e "require('playwright').chromium.launch().then(b => b.close())" || npx playwright install-deps chromium
       - run: npm run test:ci:policy && npm run test:android:auto && npm run test:android:pack
       - name: Build and validate the deployed commit with focused Android update checks
         env:

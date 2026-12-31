@@ -66,11 +66,11 @@ jobs:
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-      - if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
-      - if: steps.playwright-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+          key: playwright-shell-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+      - name: Prepare pinned headless Chromium and check host libraries
+        run: |
+          npx playwright install --only-shell chromium
+          node -e "require('playwright').chromium.launch().then(b => b.close())" || npx playwright install-deps chromium
       - run: npm run test:ci:policy && npm run test:android:auto && npm run test:android:pack
       - name: Build and validate the deployed commit with focused Android update checks
         env:
@@ -101,7 +101,7 @@ jobs:
 
   sign:
     needs: verify
-    if: always() && (needs.verify.result == 'success' || (inputs.verified_externally == true && needs.verify.result == 'skipped' && inputs.web != ''))
+    if: "!cancelled() && (needs.verify.result == 'success' || (inputs.verified_externally == true && needs.verify.result == 'skipped' && inputs.web != ''))"
     runs-on: ubuntu-24.04
     environment: android-release
     timeout-minutes: 10
@@ -171,6 +171,8 @@ jobs:
 
   publish:
     needs: sign
+    # The internal verify job is skipped when the caller already verified the bytes.
+    if: "!cancelled() && needs.sign.result == 'success'"
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -210,7 +212,7 @@ jobs:
 
   cloudbase-mirror:
     needs: publish
-    if: vars.CLOUDBASE_UPDATE_MIRROR_ENABLED == 'true'
+    if: "!cancelled() && needs.publish.result == 'success' && vars.CLOUDBASE_UPDATE_MIRROR_ENABLED == 'true'"
     uses: ./.github/workflows/cloudbase-update-mirror.yml
     secrets:
       CLOUDBASE_UPDATES_API_KEY: ${{ secrets.CLOUDBASE_UPDATES_API_KEY }}

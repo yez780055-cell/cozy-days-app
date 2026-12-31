@@ -134,6 +134,7 @@ export function verifyMergedPrChecks(sourceSha, changedFiles, requiredPlan, {
   readApi = ghApiJson,
   sameTree = treesIdentical,
   readPrPlan = readPrPlanArtifact,
+  treeOf = sha => git('rev-parse', '--verify', sha + '^{tree}'),
 } = {}) {
   const coreInfra = changedFiles.some(p =>
     /^(?:vite\.config\.ts|package(?:-lock)?\.json|playwright.*\.ts|scripts\/ci-(?:plan|run)(?:\.test)?\.mjs)$/.test(p));
@@ -158,7 +159,13 @@ export function verifyMergedPrChecks(sourceSha, changedFiles, requiredPlan, {
     );
     if (!prRun) return { verified: false, reason: 'no successful verify-pr.yml run for PR head' };
     const prPlan = readPrPlan(prRun.id, merged.head.sha);
-    if (!prPlan || prPlan.tier !== 'pr' || prPlan.draft !== false || prPlan.source !== merged.head.sha || prPlan.smoke !== true) {
+    // pull_request checks out a synthetic merge. Preserve its SHA and compare
+    // its exact tree with main before reusing any desktop test results.
+    const matchingSource = prPlan?.source === merged.head.sha || (
+      prPlan?.prHead === merged.head.sha && /^[a-f0-9]{40}$/.test(prPlan.source)
+      && prPlan.testedTree === treeOf(sourceSha)
+    );
+    if (!matchingSource || prPlan.tier !== 'pr' || prPlan.draft !== false || prPlan.smoke !== true) {
       return { verified: false, reason: 'PR validation-plan provenance mismatch' };
     }
     if (!prPlan.full) {
@@ -213,6 +220,10 @@ export function collectPlan(env = process.env, readReleases = publishedReleases,
     targetShell: shell,
     base: baseSha,
     source: sourceSha,
+    ...(tier === 'pr' && event.pull_request ? {
+      prHead: event.pull_request.head?.sha,
+      testedTree: git('rev-parse', 'HEAD^{tree}'),
+    } : {}),
     changedFiles: paths,
   };
 }

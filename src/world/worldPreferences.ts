@@ -31,10 +31,6 @@ function readPrefs(): WorldPreferences {
   }
 }
 
-export function getWorldPreferences(): WorldPreferences {
-  return readPrefs();
-}
-
 export function updateWorldPreferences(patch: Partial<WorldPreferences>) {
   const next: WorldPreferences = { ...readPrefs(), ...patch };
   cached = next;

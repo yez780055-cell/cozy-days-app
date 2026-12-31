@@ -2,11 +2,10 @@ import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Button } from '../../components/Button';
 import { shortDate, type DailyEntry } from './model';
-import { moodFaces, symptomPaths } from './PeriodArt';
 
 export const flows = ['无', '点滴', '较少', '适中', '较多'];
-export const symptoms = Object.keys(symptomPaths);
-export const moods = Object.keys(moodFaces);
+export const symptoms = ['腹痛', '腰痛', '疲惫', '头痛', '胸部胀痛', '腹胀', '恶心', '痘痘', '其他'];
+export const moods = ['开心', '平静', '放松', '疲倦', '焦虑', '低落', '易怒', '敏感', '难过'];
 
 function FlowDrops({ level }: { level: number }) {
   if (level === 0) {

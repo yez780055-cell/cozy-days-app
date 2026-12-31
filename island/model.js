@@ -1,3 +1,4 @@
+import {plantSeasons} from './seasons.js'
 import {sow,ferns} from './meadow.js'
 import {basin,waterGeometry,channel} from './water.js'
 import * as T from 'three'
@@ -209,9 +210,10 @@ export function buildIsland(){
   // Each flower bends around its own root. Retain flower centres for pollinators.
   const anchors=new Map([[leaves,[]],[petals,[]]])
   const blooms=[]
-  function pinPlant(p){
+  const lifetimes=new Map([[leaves,[]],[petals,[]]])
+  function pinPlant(p,kind=0){
     for(const [part,roots] of anchors){
-      while(roots.length<part.positions.length)roots.push(p.x,p.y,p.z)
+      while(roots.length<part.positions.length){roots.push(p.x,p.y,p.z);lifetimes.get(part).push(kind)}
     }
   }
   function flower(x,z,size,pink){
@@ -227,8 +229,9 @@ export function buildIsland(){
       blade(petals,q,d,size*.23,pink?0xffa9b6:0xfffdf5,true)
     }
     petals.grid(4,7,(t,u)=>[q.clone().add(V(cos(u*tau)*sin(PI*t),cos(t*PI),sin(u*tau)*sin(PI*t)).multiplyScalar(size*.235)),C(0xffb413)])
-    blooms.push({root:p,head:q})
-    pinPlant(p)
+    const perennial=blooms.length%4===0
+    blooms.push({root:p,head:q,perennial})
+    pinPlant(p,perennial?0:1)
   }
   for(const [cx,cz,s,count] of [[-239,213,13,36],[-176,277,10,25],[-292,-68,9,32],[-137,-272,7,28],[112,291,9,55],[206,-230,10,46],[-321,42,9,20],[0,331,6,13]]){
     for(let i=0;i<count;i++){
@@ -242,7 +245,7 @@ export function buildIsland(){
         const a=j*2.4,t=j/76
         blade(petals,p.clone().add(V(0,h*(.4+.6*t),0)),V(cos(a)*(8-6*t),6,sin(a)*(8-6*t)),2.4,mix(0x8744ae,0xffc2ee,t+vary(.3)),true)
       }
-      pinPlant(p)
+      pinPlant(p,2)
     }
   }
   for(let i=0;i<230;i++){
@@ -267,6 +270,19 @@ export function buildIsland(){
   for(let i=0;i<12;i++)flower(-232+vary(33),236+vary(18),10+rand(6),false)
   ferns({rocks,at,pool,edge,rand,vary,branch,blade,leaves,pinPlant})
   waterGeometry({island,Surface,pond,rim,edge,pool,height,stone,rand,vary})
+  // Static contact occlusion follows footprints only. Directional shadows
+  // are cast by the moving light, independent of this short-range falloff.
+  const contacts=[...rocks.map(([x,z,r])=>[x,z,r,r]),[-194,-143,34,28],
+    ...steps.map(([x,z],i)=>[x,z,21-i*.6,10])]
+  for(let k=0;k<ground.positions.length;k+=3){
+    const x=ground.positions[k],z=ground.positions[k+2]
+    let occlusion=0
+    for(const [cx,cz,rx,rz] of contacts){
+      if(abs(cx-x)>rx*1.7||abs(cz-z)>rz*1.7)continue
+      occlusion=max(occlusion,clamp(1.55-hypot((x-cx)/rx,(z-cz)/rz)))
+    }
+    for(let j=0;j<3;j++)ground.colors[k+j]*=1-.53*occlusion
+  }
   ground.add(island,'Meadow')
   cliff.add(island,'Limestone')
   stones.add(island,'Pebbles and stepping stones')
@@ -284,10 +300,12 @@ export function buildIsland(){
   foliage.add(island,'Crown').geometry.setAttribute('rootPoint',new T.Float32BufferAttribute(crownBases,3))
   for(const [part,roots] of anchors){
     const mesh=part.add(island,part===leaves?'Herbs':'Daisies and lupines')
+    mesh.geometry.setAttribute('flowerKind',new T.Float32BufferAttribute(lifetimes.get(part),1))
     mesh.geometry.setAttribute('rootPoint',new T.Float32BufferAttribute(roots,3))
   }
   Object.defineProperty(island,'blooms',{value:blooms})
   Object.defineProperty(island,'terrain',{value:{height,rim,pool}})
   vines.add(island,'Trailing ivy')
+  plantSeasons({Surface,island,crownBases,rocks,at,pool,edge,rand,vary,blade,branch,steps})
   return island
 }

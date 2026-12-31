@@ -58,4 +58,37 @@ try{
     await capture(name)
     await page.evaluate(()=>document.querySelector('#pause').click())
   }
+  if(process.env.SEASONS){
+    let time=20000
+    for(const [name,s,w,h] of [
+      ['SpringDay',0,0,9],['SummerDay',1,0,9],['AutumnDay',2,0,9],['WinterDay',3,0,9],
+      ['Morning',0,6,7],['Sunset',2,4,17.25],['Moon',1,0,22],['Storm',1,9,15]
+    ]){
+      time+=1000
+      const label=await page.evaluate(([s,w,h,time])=>{
+        const q=id=>document.getElementById(id)
+        q('season').selectedIndex=s
+        q('skyMode').selectedIndex=w
+        q('hour').value=h
+        q('skyMode').dispatchEvent(new Event('change'))
+        if(!q('pause').checked)q('pause').click()
+        window.nextFrame(time)
+        return q('weather').textContent.trim()
+      },[s,w,h,time])
+      assert(label)
+      await capture(name)
+    }
+    const custom=await page.evaluate(()=>{
+      const q=id=>document.getElementById(id)
+      q('gear').click()
+      document.querySelector('details').open=true
+      for(const [id,value] of Object.entries({temperature:1,phase:'auto',intensity:55,wind:.45})){
+        q(id).value=value
+        q(id).dispatchEvent(new Event('input'))
+      }
+      return [q('skyMode').value,q('weather').textContent.trim(),q('cycle').checked]
+    })
+    assert.deepEqual(custom,['自定义','雨夹雪',false])
+    await capture('Controls')
+  }
 }finally{await browser.close()}

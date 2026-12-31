@@ -172,3 +172,9 @@
 - 通过 `node island/build.mjs` 生成离线文件。使用 `DETAILS=1 CHROMIUM_PATH=/usr/bin/chromium node island/check.mjs` 检查四季、四个近景、复位以及天气切换和暂停。截图在本机 artifacts/ 下，包含 Spring、Outlet、Pond、Path、Oak、Reset、Rain、Autumn、Snow。
 - 瀑布以相同的 capture.mjs 在旧模型和新模型上各渲染 96 帧。种子 1298，正面与侧面，晴天风力 0 和 1，雨天风力 2.178。交付的 Waterfall.mp4 按半速并列回放，每个条件展示 1 秒模拟时间。局部镜头关闭全景倒影、动态阴影、昆虫与降水粒子，保留水幕、喷雾和水面效果。证据为本地交付文件，未入库。
 - 仅在软件 WebGL 环境验证。未验收手机帧时间、发热和耗电。下一项 S1 先保存当前四季画面，再调整独立花期和植被。
+
+## 云岛第二轮 S1、L1、C1
+- 基于 `257a8fc` 改造独立预览。新增八组季节模型、分株花期、昼夜光照与云雾、15 个天气预设和六项手动气象参数。修复首次进入太阳投影落在岛底的问题。正式首页保持原状。
+- `node island/measure.mjs` 统计含非当季模型共 766,217 个三角面。通过 `node island/conditions.test.mjs` 检查预设、雨雪相态、太阳方向、季节植被和 43 个共用访花点。
+- `node island/build.mjs` 构建后运行 `SEASONS=1 CHROMIUM_PATH=/usr/bin/chromium node island/check.mjs`，检查同机位晴天四季、晨雾、夕照、月夜、雷雨和自定义气象。在本地 artifacts/ 保留旧版对照目录 257a8fc、离线样稿 CozyDays-Seasons.html 和图集 CozyDays-Gallery.html，未入库。
+- 仅验证软件 WebGL，手机性能待测。天气和天体为离线模拟。C2 继续处理降水与场景交互、雨后湿润和冰雪留痕。

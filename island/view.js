@@ -1,3 +1,4 @@
+import {atmosphere,conditions,forecasts,tour} from './atmosphere.js'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js'
@@ -54,61 +55,97 @@ const icons=[
   '<path d="M5 14a4 4 0 0 1 1-8 6 6 0 0 1 11 1 3.5 3.5 0 0 1 1 7ZM8 17l-2 4m7-4-2 4m7-4-2 4"/>',
   '<path d="M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3"/>'
 ]
-const states=[[0,0],[0,1],[0,2],[1,0],[1,1],[1,2],[2,0],[2,1],[2,2],[3,1],[3,3],[3,0]]
+const light=atmosphere(main,scene,camera,controls,key,fill,ambient,u)
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+const names=['cover','visibility','temperature','intensity','phase','wind']
+const inputs=Object.fromEntries([...names,'hour'].map(name=>[name,$('#'+name)]))
+const units={cover:'%',visibility:' km',temperature:'°C',intensity:'%',wind:''}
+for(const [title] of forecasts)weather.add(new Option(title))
+weather.add(new Option('自定义'))
 let t=0,elapsed=0,index=0,last=0,lastShadow=-1,dirty=true
+let hour=9,haze=0,storm=0
+const weights=new T.Vector4()
+function values(){
+  return Object.fromEntries(names.map(k=>[k,k==='phase'?inputs[k].value:Number(inputs[k].value)]))
+}
 function updateLabel(){
-  $('#weather b').textContent=weather.value
-  $('#weather svg').innerHTML=icons[weather.selectedIndex]
+  const {rain,snow,cloud}=conditions(values())
+  const h=Number(inputs.hour.value)
+  for(const out of document.querySelectorAll('output')){
+    const k=out.getAttribute('for')
+    out.value=k==='hour'?String(Math.floor(h)).padStart(2,'0')+':'+String(h*60%60).padStart(2,'0'):inputs[k].value+units[k]
+  }
+  const label=weather.selectedIndex===forecasts.length?
+    (rain&&snow?'雨夹雪':rain?'雨':snow?'雪':Number(inputs.visibility.value)<4?'雾':cloud>.5?'多云':'晴'):weather.value
+  $('#weather b').textContent=label
+  $('#weather svg').innerHTML=snow>rain?icons[3]:rain?icons[2]:cloud>.4?icons[1]:
+    h<6||h>=18?'<path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/>':icons[0]
   dirty=true
 }
-season.onchange=weather.onchange=()=>{
-  cycle.checked=false
+function preset(i){
+  weather.selectedIndex=i
+  if(forecasts[i])names.forEach((k,j)=>{inputs[k].value=forecasts[i][j+1]})
   updateLabel()
 }
-cycle.onchange=()=>{elapsed=0;index=Math.max(0,states.findIndex(([s,w])=>s===season.selectedIndex&&w===weather.selectedIndex))}
-const weights=new T.Vector4()
+function manual(){cycle.checked=false;elapsed=0}
+weather.onchange=()=>{manual();preset(weather.selectedIndex)}
+season.onchange=()=>{manual();updateLabel()}
+for(const [name,input] of Object.entries(inputs)){
+  input.oninput=()=>{
+    manual()
+    if(name!=='hour'&&name!=='wind')weather.selectedIndex=forecasts.length
+    updateLabel()
+  }
+}
+cycle.onchange=()=>{
+  elapsed=0
+  index=Math.max(0,tour.findIndex(([s,w])=>s===season.selectedIndex&&w===weather.selectedIndex))
+}
+preset(0)
 function draw(delta){
   const dt=Math.min(.12,delta)
   t+=dt
   if(cycle.checked&&(elapsed+=delta)>=14){
-    index=(index+1)%states.length
-    ;[season.selectedIndex,weather.selectedIndex]=states[index]
+    index=(index+1)%tour.length
+    const [s,w,h]=tour[index]
+    season.selectedIndex=s
+    inputs.hour.value=h
     elapsed=0
-    updateLabel()
+    preset(w)
   }
-  const amount=pause.checked?1:1-Math.exp(-dt*1.45)
-  const target=weather.selectedIndex
-  const adjust=(param,value)=>param.value+=(value-param.value)*amount
-  const seasons=u.seasons.value.lerp(weights.setScalar(0).setComponent(season.selectedIndex,1),amount)
-  const rain=adjust(u.rain,Number(target===2))
-  const snow=adjust(u.snow,Number(target===3))
-  const cloud=adjust(u.overcast,[0,.64,1,.84][target])
-  const wind=adjust(u.windPower,Number($('#wind').value)*(1+.32*rain))
+  const instant=pause.checked||!t
+  const amount=instant?1:1-Math.exp(-dt*1.15)
+  const adjust=(param,value,k=amount)=>param.value+=(value-param.value)*k
+  const seasons=u.seasons.value.lerp(weights.setScalar(0).setComponent(season.selectedIndex,1),instant?1:1-Math.exp(-dt*.64))
+  for(const mesh of model.children){
+    const s=mesh.userData.season
+    if(s!==undefined)mesh.visible=seasons.getComponent(s)>.001
+  }
+  const target=conditions(values())
+  const precip=instant?1:1-Math.exp(-dt*.76)
+  const rain=adjust(u.rain,target.rain,precip)
+  const snow=adjust(u.snow,target.snow,precip)
+  adjust(u.overcast,target.cloud)
+  adjust(u.cold,target.cold)
+  const wind=adjust(u.windPower,target.wind)
+  hour=((hour+((Number(inputs.hour.value)-hour+36)%24-12)*amount)+24)%24
+  haze+=(target.haze-haze)*amount
+  storm+=(Number(weather.value==='雷阵雨')-storm)*amount
   u.clockTime.value=t
   u.wind.value.fromArray(windState(t))
   u.runoff.value+=(rain-u.runoff.value)*(pause.checked?1:1-Math.exp(-dt*.48))
-  key.intensity=3.1-cloud*2.72
-  fill.intensity=.85-.38*cloud
-  ambient.intensity=1.85+.37*cloud
-  ambient.color.set(0xe3edff).lerp(cool,cloud)
-  $('#mist').style.opacity=cloud
-  $('#mist').style.transform='translateX('+5*Math.sin(t*.052)+'%)'
-  $('#sky').style.filter='saturate('+(1-cloud*.9)+') brightness('+(1-.16*cloud)+')'
-  $('#sky').style.transform='translateX('+4*Math.sin(t*.039)+'%)'
-  $('#sun').style.opacity=(1-cloud)**2*Math.max(0,1-Math.abs(controls.getAzimuthalAngle())*3-Math.abs(camera.zoom-1)*4)
-  fly(t,wind,(seasons.x+seasons.y)*(1-rain)*(1-snow))
+  light(t,hour,haze,storm,reduced.matches,pause.checked)
+  fly(t,wind,T.MathUtils.smoothstep(seasons.x+seasons.y,.78,1)*(1-T.MathUtils.smoothstep(rain+snow,.01,.32))*u.daylight.value)
   fall(t,wind,rain,snow,seasons.z*Math.min(1,wind))
   reflectWater()
   if(t-lastShadow>.12||dirty){renderer.shadowMap.needsUpdate=true;lastShadow=t}
   renderer.render(scene,camera)
   dirty=false
 }
-const cool=new T.Color(0xc1d6ef)
 renderer.shadowMap.autoUpdate=false
 controls.addEventListener('change',()=>{dirty=true})
 window.addEventListener('resize',()=>{resize();dirty=true})
 pause.onchange=()=>{last=0;dirty=true}
-$('#wind').oninput=()=>{dirty=true}
 document.addEventListener('visibilitychange',()=>{last=0})
 function frame(now){
   if(!document.hidden&&(dirty||(!pause.checked&&now-last>=1000/40))){

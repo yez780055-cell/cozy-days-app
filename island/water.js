@@ -115,11 +115,11 @@ export function reflections(renderer,scene,camera,model,u){
   const mirror=camera.clone()
   const reflect=p=>{p.y=-p.y;return p}
   const clip=new T.Plane(V(0,1,0),-.5)
-  const meshes=model.children.filter(m=>['Meadow','Tree','Crown','Pebbles and stepping stones','Herbs','Daisies and lupines'].includes(m.name))
+  const meshes=model.children.filter(m=>m.userData.mode||['Meadow','Tree','Crown','Pebbles and stepping stones','Herbs','Daisies and lupines'].includes(m.name))
   u.reflected.value=target.texture
   let last=''
   return ()=>{
-    const id=[...camera.position.toArray(),camera.zoom,Math.round(u.overcast.value*3),...u.seasons.value.toArray().map(x=>Math.round(x*3))].join(',')
+    const id=[...camera.position.toArray(),camera.zoom,Math.round(u.daylight.value*5),Math.round(u.sunDir.value.x*5),Math.round(u.overcast.value*3),...u.seasons.value.toArray().map(x=>Math.round(x*3))].join(',')
     if(last===id)return
     last=id
     mirror.copy(camera)
@@ -179,18 +179,23 @@ const poolFragment=`
   vec4 proj=mirrorVP*vec4(p.x,0.,p.y,1.);
   vec2 uv=proj.xy*.5+.5+vec2(c*.006,slope*.024);
   vec4 reflection=texture2D(reflected,uv);
-  vec3 sky=mix(vec3(.48,.78,1.),vec3(.47,.54,.62),overcast);
+  vec3 sky=mix(skyTint,vec3(.47,.54,.62),overcast*.68);
   float fresnel=.09+.54*pow(1.-abs(eye.y),2.);
   float deep=1.-exp(-depthEdge.x*.052);
   vec3 base=mix(vec3(.16,.72,.64),vec3(.012,.32,.4),deep);
   vec3 sheen=mix(sky,reflection.rgb,reflection.a);
-  float sunGlint=smoothstep(.61,1.03,slope+.15*eye.x)*(1.-overcast);
+  float stripe=exp(-pow(abs((p.x-232.)*.031-sunDir.x*1.63+eye.x*1.2),2.));
+  float sunGlint=smoothstep(.52,1.03,slope+.15*eye.x)*(1.-overcast)*(.26+1.35*stripe);
+  totalEmissiveRadiance+=skyTint*stripe*max(0.,slope)*.43*(1.-overcast);
   diffuseColor.rgb=mix(base,sheen,fresnel)+vec3(.1,.16,.17)*slope+vec3(.92,.92,.72)*sunGlint;
   diffuseColor.rgb+=rain*.5*abs(ripple)+.34*max(0.,wave);
   float fuzz=smoothstep(.46,1.,current)*smoothstep(0.,.7,drawIn);
   diffuseColor.rgb+=.31*fuzz;
   diffuseColor.a=.23+.61*deep+.10*abs(slope)+.1*fuzz;
   // A drifting leaf follows the curved centre of the pool into the spillway.
+  float ice=seasons.w*(.7+.3*cold)*(1.-smoothstep(1.,21.+5.*sin(p.y*.2),depthEdge.x))*smoothstep(16.,50.,dist);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.79,.91),ice);
+  diffuseColor.a=mix(diffuseColor.a,.96,ice);
   float travel=fract(t*.046);
   float z=-124.+travel*332.;
   float x=mix(226.+31.*sin(z*.015)+7.*sin(t*1.7),267.,smoothstep(98.,192.,z));
@@ -198,6 +203,7 @@ const poolFragment=`
   float rot=t*.79+.4*sin(t*1.6);
   q=mat2(cos(rot),sin(rot),-sin(rot),cos(rot))*q;
   float leaf=(1.-smoothstep(4.,5.1,length(q*vec2(1.,1.95))))*smoothstep(.0,.05,travel)*(1.-smoothstep(.94,1.,travel));
+  leaf*=1.-seasons.w;
   diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.52,.73,.09),vec3(.94,.32,.03),seasons.z),leaf);
   diffuseColor.a=mix(diffuseColor.a,1.,leaf);
 `

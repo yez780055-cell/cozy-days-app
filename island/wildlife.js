@@ -56,7 +56,7 @@ function flowerTip(f,t,w){
 export function wildlife(scene,model){
   const list=[0xffae36,0x59c5fa,0xfff7c4,0,0,0].map((color,i)=>{
     const obj=insect(color,!color)
-    const route=model.blooms.filter(({head})=>head.z>30&&head.y>21)
+    const route=model.blooms.filter(({head,perennial})=>perennial&&head.z>30&&head.y>21)
       .sort((a,b)=>a.head.x-b.head.x)
     const flowers=Array.from({length:6},(_,k)=>route[Math.floor(route.length*((i*.31+k*.227)%1))])
     scene.add(obj.bug)
@@ -112,7 +112,8 @@ export function precipitation(scene){
     systems.push((t,wind,amount)=>{
       obj.visible=amount>.005
       if(!obj.visible)return
-      obj.material.opacity=amount*(isRain?.37:.94)
+      geo.setDrawRange(0,Math.ceil(count*Math.sqrt(amount))*(isRain?2:1))
+      obj.material.opacity=Math.sqrt(amount)*(isRain?.37:.94)
       particles.forEach(([a,b,c],i)=>{
         const age=(a+t*(.75+c*.28)*(leaf?.16:isRain?.89:.072))%1
         const swing=sin(t*2.2+a*123)

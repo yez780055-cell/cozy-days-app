@@ -178,3 +178,10 @@
 - `node island/measure.mjs` 统计含非当季模型共 766,217 个三角面。通过 `node island/conditions.test.mjs` 检查预设、雨雪相态、太阳方向、季节植被和 43 个共用访花点。
 - `node island/build.mjs` 构建后运行 `SEASONS=1 CHROMIUM_PATH=/usr/bin/chromium node island/check.mjs`，检查同机位晴天四季、晨雾、夕照、月夜、雷雨和自定义气象。在本地 artifacts/ 保留旧版对照目录 257a8fc、离线样稿 CozyDays-Seasons.html 和图集 CozyDays-Gallery.html，未入库。
 - 仅验证软件 WebGL，手机性能待测。天气和天体为离线模拟。C2 继续处理降水与场景交互、雨后湿润和冰雪留痕。
+
+## 云岛第三轮 C2、R1、B1
+- 基于 `46360f8`，保留独立的 `/island/`、15 个天气预设和 17 段自动演示。未修改正式首页和业务数据。天气记忆仅在当前页面生效，雨丝检测静水面，未逐片检测遮挡物。
+- C2 雨滴命中与水纹共享时间和坐标，加入叶尖滴水、径流滞后、湿润消退、积雪融冰和落叶漂移。R1 连续岩壳匹配草地边沿，焊合接缝并增加根须、侵蚀与垂藤。B1 按花期与天气选择可达的上层花心，最多三只同时在场。修正首版低处落点被花瓣遮挡、来访间隔过密和岛底过尖的问题。
+- `node island/measure.mjs` 测得模型 792,845 个三角面，含未显示的季节批次。14,400 个叶基点和 40,853 株草通过原有检查。`node island/conditions.test.mjs` 覆盖 15 种天气和四季模型。`node island/nature.test.mjs` 检查边界、天气留痕、漂叶以及昆虫。春季风力 0.75，以每步 50 毫秒连续模拟 120 秒，访问 24 个不同花心，累计 13.55 秒没有可见昆虫。此为程序跟踪，未连续录制两分钟视频。
+- 使用 `node island/build.mjs` 构建。设置 `CHROMIUM_PATH=/usr/bin/chromium` 后运行 `node island/check.mjs`、`node island/replay.mjs` 和 `node island/orbit.mjs`。竖屏截图为 450 × 800，上午 9 点，使用预设风力和固定种子。环绕单独显示岩壳、草地表面、岩石、根须、垂藤和瀑布，风力 0.65，省略倒影和阴影。48 帧按每秒 8 帧输出 6 秒一周。证据在本机 artifacts/ 下，含 46360f8/、CozyDays-Island-CRB.html、Island-Changes.html 和 Island-Orbit.mp4，未入库。
+- 软件 WebGL 仅用于功能和外观检查，手机帧率、耗电及发热待测。下一项 P1 采集设备基线，优先检查换季和池面近景。

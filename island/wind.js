@@ -26,7 +26,7 @@ export const grassGLSL=`
   for(int i=0;i<3;i++){
     if(float(i)>=stage)break;
     float s=(float(i)+.5)/3.;
-    vec2 lean=centre*(.33+s)+wind.xy*(force*2.3*s*s+snow*.58*s);
+    vec2 lean=centre*(.33+s)+wind.xy*(force*2.3*s*s+pack*.58*s);
     transformed+=normalize(vec3(lean.x,1.,lean.y))*(bladeData.x/3.);
   }
   transformed.xz+=bladeOffset.xy;

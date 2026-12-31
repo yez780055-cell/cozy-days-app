@@ -1,3 +1,4 @@
+import {surfaceState,advance,canopy} from './traces.js'
 import {atmosphere,conditions,forecasts,tour} from './atmosphere.js'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
@@ -40,7 +41,9 @@ const fill=new T.DirectionalLight(0xfff5ea,.85)
 fill.position.set(3,4,6)
 const ambient=new T.HemisphereLight(0xe3edff,0xffeddf,1.85)
 scene.add(model,key,fill,ambient)
-const u=climate(model), fly=wildlife(scene,model), fall=precipitation(scene)
+const u=climate(model), fly=wildlife(scene,model), fall=precipitation(scene,model,u.impacts)
+const trace=surfaceState(),shed=canopy(scene,model,u.impacts)
+let rainStart=-1,winterPeak=0
 const reflectWater=reflections(renderer,scene,camera,model,u)
 const $=selector=>document.querySelector(selector)
 const cycle=$('#cycle'), pause=$('#pause'), season=$('#season'), weather=$('#skyMode')
@@ -117,14 +120,13 @@ function draw(delta){
   const amount=instant?1:1-Math.exp(-dt*1.15)
   const adjust=(param,value,k=amount)=>param.value+=(value-param.value)*k
   const seasons=u.seasons.value.lerp(weights.setScalar(0).setComponent(season.selectedIndex,1),instant?1:1-Math.exp(-dt*.64))
-  for(const mesh of model.children){
-    const s=mesh.userData.season
-    if(s!==undefined)mesh.visible=seasons.getComponent(s)>.001
-  }
-  const target=conditions(values())
+  const settings=values(),target=conditions(settings)
+  const stormComing=target.rain+target.snow>0
+  if(!stormComing)rainStart=-1
+  else if(rainStart<0)rainStart=instant?t:t+1.15
   const precip=instant?1:1-Math.exp(-dt*.76)
-  const rain=adjust(u.rain,target.rain,precip)
-  const snow=adjust(u.snow,target.snow,precip)
+  const rain=adjust(u.rain,instant||t>=rainStart?target.rain:0,precip)
+  const snow=adjust(u.snow,instant||t>=rainStart?target.snow:0,precip)
   adjust(u.overcast,target.cloud)
   adjust(u.cold,target.cold)
   const wind=adjust(u.windPower,target.wind)
@@ -133,10 +135,23 @@ function draw(delta){
   storm+=(Number(weather.value==='雷阵雨')-storm)*amount
   u.clockTime.value=t
   u.wind.value.fromArray(windState(t))
-  u.runoff.value+=(rain-u.runoff.value)*(pause.checked?1:1-Math.exp(-dt*.48))
   light(t,hour,haze,storm,reduced.matches,pause.checked)
-  fly(t,wind,T.MathUtils.smoothstep(seasons.x+seasons.y,.78,1)*(1-T.MathUtils.smoothstep(rain+snow,.01,.32))*u.daylight.value)
-  fall(t,wind,rain,snow,seasons.z*Math.min(1,wind))
+  // Entering winter supplies an initial snowpack. A warm spell can then
+  // melt it completely even with winter plants still in view.
+  if(seasons.w>winterPeak&&winterPeak<.96){
+    trace.pack=Math.max(trace.pack,seasons.w*.94)
+    trace.iceCover=Math.max(trace.iceCover,seasons.w*.81)
+  }
+  winterPeak=seasons.w
+  advance(trace,dt,{rain,snow,temperature:settings.temperature,daylight:u.daylight.value,wind})
+  for(const name in trace)u[name].value=trace[name]
+  for(const mesh of model.children){
+    const s=mesh.userData.season
+    if(s!==undefined)mesh.visible=(mesh.name==='Snow pillows'?trace.pack:seasons.getComponent(s))>.001
+  }
+  fly(t,wind,seasons,u.daylight.value,stormComing||rain+snow>.01||trace.pack>.27||settings.temperature<8,instant)
+  fall(t,dt,wind,rain,snow)
+  shed(t,dt,wind,trace.dew,seasons,trace.pack)
   reflectWater()
   if(t-lastShadow>.12||dirty){renderer.shadowMap.needsUpdate=true;lastShadow=t}
   renderer.render(scene,camera)
@@ -161,7 +176,9 @@ function setFocus(index){
     [265,-40,202,440,380,1740,4.6],
     [230,0,15,290,1560,1230,3.25],
     [-93,22,33,580,670,1750,3.6],
-    [-150,177,-125,-540,390,1800,2.12]
+    [-150,177,-125,-540,390,1800,2.12],
+    [0,-88,0,540,-390,1800,.94],
+    [-224,39,238,210,690,1650,3.7]
   ]
   main.classList.toggle('detail',index!==0)
   focus.selectedIndex=index

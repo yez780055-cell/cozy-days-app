@@ -1,3 +1,4 @@
+import {ringCount} from './traces.js'
 import * as T from 'three'
 
 const {sin,cos,abs,min,max,hypot}=Math
@@ -119,7 +120,7 @@ export function reflections(renderer,scene,camera,model,u){
   u.reflected.value=target.texture
   let last=''
   return ()=>{
-    const id=[...camera.position.toArray(),camera.zoom,Math.round(u.daylight.value*5),Math.round(u.sunDir.value.x*5),Math.round(u.overcast.value*3),...u.seasons.value.toArray().map(x=>Math.round(x*3))].join(',')
+    const id=[...camera.position.toArray(),camera.zoom,Math.round(u.pack.value*6),Math.round(u.wet.value*4),Math.round(u.daylight.value*5),Math.round(u.sunDir.value.x*5),Math.round(u.overcast.value*3),...u.seasons.value.toArray().map(x=>Math.round(x*3))].join(',')
     if(last===id)return
     last=id
     mirror.copy(camera)
@@ -165,16 +166,18 @@ const poolFragment=`
   float b=cos(p.y*.65-p.x*.18+t*3.7+sin(p.y*.1));
   float c=sin(p.x*.21+p.y*.25-t*1.8);
   float ripple=0.;
-  for(int i=0;i<2;i++){
-    vec2 cell=p/38.+float(i)*.5;
-    float seed=hash1(dot(floor(cell),vec2(21.5,75.)));
-    float age=fract(t*(.98+seed*.45)+seed*12.);
-    float r=length(fract(cell)-.5);
-    float d=r-age*.46;
-    ripple+=sin(109.*d)*exp(-270.*d*d)*(1.-age)*smoothstep(.0,.1,age);
+  for(int i=0;i<${ringCount};i++){
+    vec4 hit=hits[i];
+    float age=t-hit.z;
+    if(age<0.||age>.74)continue;
+    vec2 delta=p-hit.xy;
+    if(dot(delta,delta)>625.)continue;
+    float r=length(delta);
+    float d=r-1.-age*28.+age*(.53*a+.34*b);
+    ripple+=hit.w*(cos(d*1.67)*exp(-.24*d*d)*(1.-age/.74)+exp(-.36*r*r-19.*age));
   }
   float current=sin(dist*.32+t*6.+runoff+c)*drawIn;
-  float slope=(a*.47+b*.26+c*.25)*chop+rain*ripple+wave*.48+wake*.37+.31*current;
+  float slope=(a*.47+b*.26+c*.25)*chop+ripple+wave*.48+wake*.37+.31*current;
   vec3 eye=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
   vec4 proj=mirrorVP*vec4(p.x,0.,p.y,1.);
   vec2 uv=proj.xy*.5+.5+vec2(c*.006,slope*.024);
@@ -188,24 +191,14 @@ const poolFragment=`
   float sunGlint=smoothstep(.52,1.03,slope+.15*eye.x)*(1.-overcast)*(.26+1.35*stripe);
   totalEmissiveRadiance+=skyTint*stripe*max(0.,slope)*.43*(1.-overcast);
   diffuseColor.rgb=mix(base,sheen,fresnel)+vec3(.1,.16,.17)*slope+vec3(.92,.92,.72)*sunGlint;
-  diffuseColor.rgb+=rain*.5*abs(ripple)+.34*max(0.,wave);
+  diffuseColor.rgb+=.24*max(0.,ripple)+.34*max(0.,wave);
   float fuzz=smoothstep(.46,1.,current)*smoothstep(0.,.7,drawIn);
   diffuseColor.rgb+=.31*fuzz;
   diffuseColor.a=.23+.61*deep+.10*abs(slope)+.1*fuzz;
-  // A drifting leaf follows the curved centre of the pool into the spillway.
-  float ice=seasons.w*(.7+.3*cold)*(1.-smoothstep(1.,21.+5.*sin(p.y*.2),depthEdge.x))*smoothstep(16.,50.,dist);
+  // Ice starts along shallow banks, leaving the moving outlet open.
+  float ice=iceCover*(1.-smoothstep(1.,21.+5.*sin(p.y*.2),depthEdge.x))*smoothstep(16.,50.,dist);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.79,.91),ice);
   diffuseColor.a=mix(diffuseColor.a,.96,ice);
-  float travel=fract(t*.046);
-  float z=-124.+travel*332.;
-  float x=mix(226.+31.*sin(z*.015)+7.*sin(t*1.7),267.,smoothstep(98.,192.,z));
-  vec2 q=p-vec2(x,z);
-  float rot=t*.79+.4*sin(t*1.6);
-  q=mat2(cos(rot),sin(rot),-sin(rot),cos(rot))*q;
-  float leaf=(1.-smoothstep(4.,5.1,length(q*vec2(1.,1.95))))*smoothstep(.0,.05,travel)*(1.-smoothstep(.94,1.,travel));
-  leaf*=1.-seasons.w;
-  diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.52,.73,.09),vec3(.94,.32,.03),seasons.z),leaf);
-  diffuseColor.a=mix(diffuseColor.a,1.,leaf);
 `
 
 // Inject after Three's vertex-color stage so lights and fog remain shared.
@@ -233,7 +226,7 @@ export const waterShaders={
   },
   Spring:{
     header:poolHeader+'attribute vec2 basinDepth;',
-    fragmentHeader:poolHeader+'uniform sampler2D reflected; uniform mat4 mirrorVP;',
+    fragmentHeader:poolHeader+`uniform sampler2D reflected; uniform mat4 mirrorVP; uniform vec4 hits[${ringCount}];`,
     vertex:`
       waterXZ=position.xz;depthEdge=basinDepth;
       transformed.y+=.24*sin(position.x*.12+position.z*.24-clockTime*2.6)*windPower*smoothstep(2.,25.,basinDepth.y);

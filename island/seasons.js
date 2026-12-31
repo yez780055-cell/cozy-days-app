@@ -146,8 +146,9 @@ export function seasonalMotion({season,mode}){
     float:'transformed.y+=.44*sin(rootPoint.z*.28-clockTime*2.6);',
     stem:'transformed.xz+=wind.xy*breeze(rootPoint)*max(0.,transformed.y-rootPoint.y)*.146;'
   }
+  const growth=season===3&&mode==='ground'?'pack':`seasons[${season}]`
   return `
-    float openBud=smoothstep(startAt,startAt+.45,seasons[${season}]);
+    float openBud=smoothstep(startAt,startAt+.45,${growth});
     transformed=rootPoint+(position-rootPoint)*openBud;
     ${motion[mode]}
   `

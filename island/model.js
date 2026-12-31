@@ -1,3 +1,4 @@
+import {limestone,tendrils} from './limestone.js'
 import {plantSeasons} from './seasons.js'
 import {sow,ferns} from './meadow.js'
 import {basin,waterGeometry,channel} from './water.js'
@@ -75,20 +76,7 @@ export function buildIsland(){
     const a=tau*u, r=rim(a)*t, x=r*cos(a),z=r*sin(a)
     return [at(x,z),pool(x,z)<0?mix(0x22717a,0xd7cf9e,1+pool(x,z)/49):meadow(x,z)]
   })
-  // Shelves of limestone taper to an offset keel
-  const layers=[[1,0],[.997,22],[.93,38],[.81,64],[.64,95],[.5,118],[.31,159],[.18,185],[0,235]]
-  for(let i=1;i<layers.length;i++){
-    const [r0,y0]=layers[i-1], [r1,y1]=layers[i]
-    cliff.grid(10,240,(t,u)=>{
-      const a=u*tau, f=r0+(r1-r0)*t
-      const layer=i-1+t
-      const r=rim(a)*f+(9+6*cos(a*9+i))*sin(t*PI)*clamp((abs(a-.66)-.055)*22)+f*(1-f)*(49*cos(5*a+layer*.45)+31*sin(8*a))
-      const y=height(cos(a)*rim(a),sin(a)*rim(a))*f**4-y0-(y1-y0)*t+
-        (1-f)*19*sin(4*a+layer*.3)*min(1,5*f)+(5*sin(13*a+layer)+2*cos(24*a+layer*3))*f*min(layer,1)+12*sin(6*a+layer*.4)*f*(1-f)*4
-      const rock=mix(0xaaa3ac,0xfff8f2,.3+.61*sin(PI*t)+.09*cos(a*17+t*4))
-      return [V(r*cos(a)-43*(1-f),y,r*sin(a)+70*(1-f)),rock]
-    })
-  }
+  const wall=limestone(cliff,rim,height)
   function stone(x,z,r,h,w,lift=0){
     if(h>5&&pool(x,z)>1)rocks.push([x,z,r])
     const y=height(x,z)+lift, phase=rand(tau)
@@ -264,8 +252,8 @@ export function buildIsland(){
   }
   // Triangulate the water at the zero contour of the meadow
   for(let i=0;i<16;i++){
-    const z=-114+i*19,x=sqrt(326**2-z*z)
-    if(abs(channel(x,z))>.101)stone(x,z,9+rand(6),5+rand(5),12+rand(6))
+    const z=-114+i*19+7*sin(i*1.65),x=sqrt((324+4*sin(i*2.6))**2-z*z)
+    if(abs(channel(x,z))>.101)stone(x,z,9+rand(6),5+rand(5),(12+rand(6))*(.72+.42*cos(i*1.35)))
   }
   for(let i=0;i<12;i++)flower(-232+vary(33),236+vary(18),10+rand(6),false)
   ferns({rocks,at,pool,edge,rand,vary,branch,blade,leaves,pinPlant})
@@ -284,7 +272,15 @@ export function buildIsland(){
     for(let j=0;j<3;j++)ground.colors[k+j]*=1-.53*occlusion
   }
   ground.add(island,'Meadow')
-  cliff.add(island,'Limestone')
+  const shell=cliff.add(island,'Limestone').geometry
+  // Weld the angular seam and the rounded base before averaging normals.
+  const stride=321,base=shell.attributes.position.count-stride
+  const index=shell.index.array
+  for(let i=0;i<index.length;i++){
+    if(index[i]>=base)index[i]=base
+    else if(index[i]%stride===stride-1)index[i]-=stride-1
+  }
+  shell.computeVertexNormals()
   stones.add(island,'Pebbles and stepping stones')
   finishGrass(grass.add(island,'Grass'))
   // Preserve the trunk silhouette while keeping the crown clear of the date
@@ -305,7 +301,8 @@ export function buildIsland(){
   }
   Object.defineProperty(island,'blooms',{value:blooms})
   Object.defineProperty(island,'terrain',{value:{height,rim,pool}})
-  vines.add(island,'Trailing ivy')
   plantSeasons({Surface,island,crownBases,rocks,at,pool,edge,rand,vary,blade,branch,steps})
+  tendrils({Surface,island,wall,branch,blade,vines,at,rim})
+  vines.add(island,'Trailing ivy')
   return island
 }

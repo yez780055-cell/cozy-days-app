@@ -1,3 +1,4 @@
+import {impactBuffer} from './traces.js'
 import {seasonalMotion} from './seasons.js'
 import {windGLSL,grassGLSL} from './wind.js'
 import {waterShaders} from './water.js'
@@ -7,7 +8,7 @@ import * as T from 'three'
 const common = `
 uniform float clockTime, windPower, rain, snow, overcast, runoff;
 uniform vec4 seasons;
-uniform float cold,daylight;
+uniform float cold,daylight,wet,dew,pack,iceCover;
 uniform vec3 sunDir,skyTint;
 ${windGLSL}
 vec3 branchOffset(vec3 p){
@@ -26,8 +27,8 @@ const grassColor = `
   vec3 field=vColor*(seasons.x*vec3(1.08,1.1,1.25)+seasons.y*vec3(.62,.86,1.4));
   field+=tone*(seasons.z*vec3(1.61,.89,.28)+seasons.w*vec3(.99,.76,.46));
   float drift=.54+.23*sin(position.x*.052+sin(position.z*.045))+.22*cos(position.z*.085);
-  float frost=smoothstep(.18,.95,seasons.w*(.67+.16*cold)+snow*.88+drift*.36);
-  vColor=mix(field,vec3(.74,.85,1.)*(.52+.58*tone),frost)*(1.-.29*rain);
+  float frost=smoothstep(.18,.95,pack*(.67+.25*drift+.13*cold)+drift*.14);
+  vColor=mix(field,vec3(.74,.85,1.)*(.52+.58*tone),frost)*(1.-.36*wet);
 `
 const bark={
   header:'attribute vec3 barkCoords; varying vec3 barkUV;',
@@ -51,7 +52,7 @@ const leaf={
   vertex:'throughLight=smoothstep(160.,340.,position.y)*(.69+.19*flutter*windPower*wind.z);',
   fragment:`
     float back=gl_FrontFacing?.42:1.;
-    diffuseColor.rgb*=1.+.27*back;
+    diffuseColor.rgb*= (1.+.27*back)*(1.-.21*dew);
     float transmission=max(0.,-dot(sunDir,vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2])));
     totalEmissiveRadiance+=diffuseColor.rgb*daylight*(1.-overcast)*(.04+.49*throughLight*back*transmission);
   `
@@ -67,16 +68,17 @@ const flowers = `
 const motion={
   Grass:grassGLSL+`
     float seasonHeight=dot(seasons,vec4(.83,1.25,.88,.16));
-    transformed=rootPoint+(transformed-rootPoint)*seasonHeight;
+    transformed=rootPoint+(transformed-rootPoint)*seasonHeight*(1.-.54*pack);
   `,
   Tree:'transformed+=branchOffset(position);',
   Crown:`
     float id=float(gl_VertexID/5);
-    float flutter=sin(clockTime*(5.+hash1(id)*4.)+id);
+    bool tracked=mod(id,17.)<.5;
+    float flutter=sin(clockTime*(tracked?6.:5.+hash1(id)*4.)+id);
     vec3 v=position-rootPoint;
     float angle=windPower*wind.z*(.28*flutter+.12*breeze(rootPoint));
     v.yz=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*v.yz;
-    float bud=hash1(id+.37);
+    float bud=tracked?.08/.74:hash1(id+.37);
     float growth=dot(seasons,vec4(.65,1.,.54,0.));
     float size=smoothstep(bud*.74,bud*.74+.25,growth);
     transformed=rootPoint+branchOffset(rootPoint)+v*size*(1.+.24*seasons.y);
@@ -90,19 +92,30 @@ const colors={
   Grass:grassColor+`vColor*=1.+.14*breeze(position);`,
   Herbs:grassColor,
   'Trailing ivy':grassColor,
-  Tree:`vColor=mix(vColor,vec3(.62,.7,.85),max(snow,seasons.w*.85)*smoothstep(.16,.86,normal.y));`,
+  Tree:`vColor=mix(vColor,vec3(.62,.7,.85),pack*smoothstep(.16,.86,normal.y));`,
   Crown:`
     float hue=hash1(id+4.)*.45+.28*sin(position.x*.043)+.18*sin(position.z*.042);
     vec3 autumn=mix(vec3(.76,.065,.008),vec3(1.,.54,.023),smoothstep(-.32,.81,hue));
     vColor=(vColor*(seasons.x*vec3(1.02,1.04,1.)+seasons.y*vec3(.49,.81,1.6))
       +autumn*(.22+vColor.g*1.2)*(seasons.z+seasons.w))*(1.+.12*flutter*windPower*wind.z);
-    vColor=mix(vColor,vec3(.85,.93,1.),snow*.65);
+    vColor=mix(vColor,vec3(.85,.93,1.),pack*.65);
   `,
-  'Pebbles and stepping stones':`vColor=mix(vColor*(1.-.32*rain),vec3(.83,.91,1.),snow);`,
+  Limestone:`
+    float spray=exp(-.00049*dot(position.xz-vec2(255.,198.),position.xz-vec2(255.,198.)));
+    float streak=.5+.5*sin(position.x*.46+position.y*.048+sin(position.z*.19));
+    vColor*=1.-.22*wet-spray*(.23+.15*streak+.13*runoff);
+  `,
+  'Pebbles and stepping stones':`
+    float cap=pack*smoothstep(.03,.7,normal.y)*smoothstep(-4.,1.,position.y);
+    vColor=mix(vColor*(1.-.44*wet),vec3(.83,.91,1.),cap);
+  `,
 }
 export function climate(model){
   const uniforms={daylight:{value:1},cold:{value:0},sunDir:{value:new T.Vector3(-.5,.7,-.5)},skyTint:{value:new T.Color(0xaaddff)},wind:{value:new T.Vector3(1,0,1)},reflected:{value:null},mirrorVP:{value:new T.Matrix4()},runoff:{value:0},seasons:{value:new T.Vector4(1,0,0,0)}}
-  for(const name of ['clockTime','windPower','rain','snow','overcast'])uniforms[name]={value:0}
+  const impacts=impactBuffer()
+  uniforms.hits={value:impacts.hits}
+  Object.defineProperty(uniforms,'impacts',{value:impacts})
+  for(const name of ['wet','dew','pack','iceCover','clockTime','windPower','rain','snow','overcast'])uniforms[name]={value:0}
   for(const mesh of model.children){
     const name=mesh.name
     const effect=waterShaders[name]||({Tree:bark,Crown:leaf})[name]
@@ -120,6 +133,12 @@ export function climate(model){
           vColor*=1.-.35*smoothstep(-.4,.72,cloudBand)*sin(overcast*3.14159)*daylight;
           #include <project_vertex>
         `)
+        if(!depth&&['Pebbles and stepping stones','Limestone','Crown'].includes(name)){
+          const moisture=name==='Crown'?'dew':'wet'
+          program.fragmentShader='uniform float surfaceMoisture;\n'+program.fragmentShader.replace('#include <roughnessmap_fragment>',
+            '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.24,surfaceMoisture);')
+          program.uniforms.surfaceMoisture=uniforms[moisture]
+        }
         if(effect&&!depth)program.fragmentShader=common+effect.fragmentHeader+'\n'+program.fragmentShader
           .replace('#include <color_fragment>','#include <color_fragment>\n'+effect.fragment)
       }

@@ -1,3 +1,4 @@
+import {currentX} from './traces.js'
 import assert from 'node:assert/strict'
 import {buildIsland} from './model.js'
 import {centreline} from './wind.js'
@@ -40,9 +41,9 @@ for(let i=-10;i<=10;i++){
 }
 // A complete drift cycle must stay inside the wetted footprint.
 for(let i=0;i<=1000;i++){
-  const z=-124+i*.332,f=Math.max(0,Math.min(1,(z-98)/94)),s=f*f*(3-2*f)
+  const z=-124+i*.332
   for(const wave of [-7,7]){
-    const x=(226+31*Math.sin(z*.015)+wave)*(1-s)+267*s
+    const x=currentX(z,wave)
     assert(pool(x,z)<0)
   }
 }

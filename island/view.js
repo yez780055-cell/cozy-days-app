@@ -3,6 +3,8 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js'
 import {buildIsland} from './model.js'
 
+import {windState} from './wind.js'
+import {reflections} from './water.js'
 import {climate} from './climate.js'
 import {precipitation,wildlife} from './wildlife.js'
 
@@ -24,7 +26,7 @@ controls.target.y=105
 camera.position.set(0,755,1900)
 controls.update()
 controls.minZoom=.55
-controls.maxZoom=3
+controls.maxZoom=7
 controls.saveState()
 const key=new T.DirectionalLight(0xfff2c9,3.1)
 key.position.set(-530,850,-450)
@@ -38,6 +40,7 @@ fill.position.set(3,4,6)
 const ambient=new T.HemisphereLight(0xe3edff,0xffeddf,1.85)
 scene.add(model,key,fill,ambient)
 const u=climate(model), fly=wildlife(scene,model), fall=precipitation(scene)
+const reflectWater=reflections(renderer,scene,camera,model,u)
 const $=selector=>document.querySelector(selector)
 const cycle=$('#cycle'), pause=$('#pause'), season=$('#season'), weather=$('#skyMode')
 const dialog=$('dialog')
@@ -82,6 +85,8 @@ function draw(delta){
   const cloud=adjust(u.overcast,[0,.64,1,.84][target])
   const wind=adjust(u.windPower,Number($('#wind').value)*(1+.32*rain))
   u.clockTime.value=t
+  u.wind.value.fromArray(windState(t))
+  u.runoff.value+=(rain-u.runoff.value)*(pause.checked?1:1-Math.exp(-dt*.48))
   key.intensity=3.1-cloud*2.72
   fill.intensity=.85-.38*cloud
   ambient.intensity=1.85+.37*cloud
@@ -93,6 +98,7 @@ function draw(delta){
   $('#sun').style.opacity=(1-cloud)**2*Math.max(0,1-Math.abs(controls.getAzimuthalAngle())*3-Math.abs(camera.zoom-1)*4)
   fly(t,wind,(seasons.x+seasons.y)*(1-rain)*(1-snow))
   fall(t,wind,rain,snow,seasons.z*Math.min(1,wind))
+  reflectWater()
   if(t-lastShadow>.12||dirty){renderer.shadowMap.needsUpdate=true;lastShadow=t}
   renderer.render(scene,camera)
   dirty=false
@@ -111,7 +117,30 @@ function frame(now){
   }
   requestAnimationFrame(frame)
 }
-main.ondblclick=()=>controls.reset()
+const focus=$('#focus')
+function setFocus(index){
+  const presets=[
+    null,
+    [265,-40,202,440,380,1740,4.6],
+    [230,0,15,290,1560,1230,3.25],
+    [-93,22,33,580,670,1750,3.6],
+    [-150,177,-125,-540,390,1800,2.12]
+  ]
+  main.classList.toggle('detail',index!==0)
+  focus.selectedIndex=index
+  if(!index)controls.reset()
+  else{
+    const [x,y,z,dx,dy,dz,zoom]=presets[index]
+    controls.target.set(x,y,z)
+    camera.position.set(x+dx,y+dy,z+dz)
+    camera.zoom=zoom
+    camera.updateProjectionMatrix()
+    controls.update()
+  }
+  dirty=true
+}
+focus.onchange=()=>setFocus(focus.selectedIndex)
+main.ondblclick=()=>setFocus(0)
 async function download(){
   const glb=await new GLTFExporter().parseAsync(model,{binary:true})
   const a=document.createElement('a')
@@ -122,7 +151,7 @@ async function download(){
 }
 window.onkeydown=e=>{
   if(dialog.open)return
-  if(e.key==='Home')controls.reset()
+  if(e.key==='Home')setFocus(0)
   if(e.key==='h')document.querySelector('.overlay').toggleAttribute('hidden')
   if(e.key==='g')download()
 }

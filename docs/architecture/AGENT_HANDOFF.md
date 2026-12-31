@@ -1,8 +1,8 @@
 # 当前开发检查点
 
 ## 云岛建模样稿
-- 动效基线 `4beac9d`，独立入口 `/island/`。正式首页未变。本批仅整理[持续开发手册](../../island/ROADMAP.md)。
-- 继续开发时从 W1 开始，先留正面与侧面瀑布连续画面对照。外观优化和手机性能尚未验收。
+- 独立入口 `/island/` 已完成 [W1 至 T1](../../island/ROADMAP.md) 的本地样稿，齿轮中可切换四个近景。正式首页未变，未测手机性能。
+- 下一项 S1 先保留四季同机位对照，分区改造花木、地表和水岸，复查访花基点。见 [运行与验证](../../island/README.md)。
 
 ## 2026-12-08 批次 4：测试集整合瘦身 + 2.5D UI 适配 + 全套验证（本地 `main` 提交）
 - **合并并清理冗余测试**：删除 2 份未使用的 Playwright 配置（`playwright.anniversary.config.ts`、`playwright.period.config.ts`）与 22 份冗余/重复的旧 E2E 文件，保留 19 份核心 Web `.spec.ts` + 4 份 helper + 2 份 `tests-android/*.spec.ts`，在全量保留业务/并发/恢复/归档/离线/安全/原生壳覆盖的同时压缩测试体量。

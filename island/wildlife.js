@@ -1,3 +1,4 @@
+import {windState,gust} from './wind.js'
 import * as T from 'three'
 
 const {sin,cos,PI}=Math
@@ -46,9 +47,10 @@ function insect(color,bee){
 
 function flowerTip(f,t,w){
   const {root,head}=f
-  const gust=w*(.58+.54*sin(t*1.84-root.x*.025-root.z*.013)+.28*sin(t*3.08-root.x*.047+root.z*.031))
+  const force=gust(root.x,root.z,t,w)
+  const [dx,dz]=windState(t)
   const h=head.y-root.y
-  return head.clone().add(V(.146*h*gust,3-.04*h*gust*gust,0))
+  return head.clone().add(V(.146*h*force*dx,3-.04*h*force*force,.146*h*force*dz))
 }
 
 export function wildlife(scene,model){

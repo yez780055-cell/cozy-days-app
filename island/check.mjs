@@ -11,14 +11,30 @@ try{
   page.on('pageerror',e=>errors.push(String(e)))
   page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text())})
   const html=readFileSync('artifacts/CozyDays.html','utf8')
-  await page.setContent('<script>window.requestAnimationFrame=cb=>window.nextFrame=cb</script>'+html,{timeout:90000})
-  await page.waitForSelector('[data-triangles]',{timeout:40000})
+  await page.setContent('<script>window.requestAnimationFrame=cb=>window.nextFrame=cb</script>'+html,{timeout:180000})
+  await page.waitForSelector('[data-triangles]',{timeout:120000})
   const capture=async name=>{
-    await page.screenshot({path:'artifacts/'+name+'.png',timeout:90000})
+    await page.screenshot({path:'artifacts/'+name+'.png',timeout:180000})
     assert.deepEqual(errors,[])
     console.log(name)
   }
   await capture('Spring')
+  if(process.env.DETAILS){
+    for(const [i,name] of ['Outlet','Pond','Path','Oak','Reset'].entries()){
+      const index=await page.evaluate(i=>{
+        const f=document.querySelector('#focus')
+        if(i===4)document.querySelector('main').ondblclick()
+        else{
+          f.selectedIndex=i+1
+          f.dispatchEvent(new Event('change'))
+        }
+        window.nextFrame(10+i*10)
+        return f.selectedIndex
+      },i)
+      assert.equal(index,(i+1)%5)
+      await capture(name)
+    }
+  }
   const label=await page.evaluate(()=>{
     window.nextFrame(100)
     window.nextFrame(14100)

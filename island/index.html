@@ -37,6 +37,8 @@ select{padding:6px;border:1px solid #ccd7df;border-radius:11px;background:#fff}
 #close{font-size:26px}
 #done{background:#d3e9de;width:100%;border-radius:24px;padding:11px}
 section button{pointer-events:auto;padding:0;display:flex;gap:1.5cqw;align-items:center}
+main.detail :is(h1,section,footer,i){display:none}
+main.detail #gear{background:#ffffffab;border-radius:50%}
 </style>
 <svg style="position:absolute;width:0;height:0" aria-hidden="true"><filter id="cloudNoise"><feTurbulence type="fractalNoise" baseFrequency=".006 .013" numOctaves="5"/><feColorMatrix type="matrix" values="0 0 0 0 .86  0 0 0 0 .92  0 0 0 0 1  2.8 0 0 0 -.94"/></filter></svg>
 <main><div id="sky"></div><div id="mist"></div><div id="sun"></div><div class="overlay">
@@ -49,6 +51,7 @@ section button{pointer-events:auto;padding:0;display:flex;gap:1.5cqw;align-items
 </footer></div></main>
 <dialog>
 <div>岛上的四季<button id="close" aria-label="关闭">×</button></div>
+<label>观察位置<select id="focus"><option>浮岛全景</option><option>瀑布出口</option><option>池塘与泉眼</option><option>草坡石径</option><option>树下枝叶</option></select></label>
 <label>季节<select id="season"><option>春天</option><option>夏天</option><option>秋天</option><option>冬天</option></select></label>
 <label>天气<select id="skyMode"><option>晴</option><option>多云</option><option>雨</option><option>雪</option></select></label>
 <label>风力<input type="range" min="0" max="1.65" step=".05" value="1" id="wind"></label>

@@ -1,5 +1,7 @@
 # Cozy Days 浮岛模型
 
+[自然场景持续开发手册](ROADMAP.md) · 从当前任务、审查基准和验收条件继续。
+
 在仓库根目录运行 `npm run dev` 后访问 /island/。运行 `node island/build.mjs` 可生成独立离线文件 artifacts/CozyDays.html。打开时需要支持 WebGL 2 的浏览器。
 
 拖动旋转，双指或滚轮缩放，双击或 Home 复位。按 H 显隐首页样稿，按 G 导出 GLB。界面使用参考图的示例文字，没有数据读写、业务跳转或天气请求。原应用的 2.5D 首页保持独立。

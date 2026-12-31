@@ -1,6 +1,3 @@
-export const DEFAULT_CLOUDBASE_ENV_ID = 'vicarious-cardinal-d6c5m0ec4d9c0';
-export const DEFAULT_CLOUDBASE_GATEWAY = `https://${DEFAULT_CLOUDBASE_ENV_ID}.api.tcloudbasegateway.com`;
-
 export function parseHttpsOrigin(raw) {
   const trimmed = typeof raw === 'string' ? raw.trim() : '';
   if (!trimmed) return '';
@@ -32,9 +29,4 @@ export function parseHttpsOrigin(raw) {
 export function resolveCloudbaseApiBase({ mode, rawBase }) {
   if (mode !== 'pages') return '';
   return parseHttpsOrigin(rawBase);
-}
-
-export function resolveCloudbaseGateway({ mode, rawBase, defaultGateway = DEFAULT_CLOUDBASE_GATEWAY }) {
-  const custom = resolveCloudbaseApiBase({ mode, rawBase });
-  return custom || defaultGateway;
 }

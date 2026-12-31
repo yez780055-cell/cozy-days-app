@@ -19,25 +19,17 @@ import './todo.css';
 export type TodoStore = Omit<ReturnType<typeof useTodos>, 'saveError'> & { saveError?: string };
 export type InitialDialog = 'add' | 'edit' | 'delete' | 'undo' | undefined;
 
-export default function TodoPage({
-  initialDialog,
-  initialAll = true,
-}: {
-  initialDialog?: InitialDialog;
-  initialAll?: boolean;
-}) {
+export default function TodoPage() {
   const store = useTodos();
-  return <TodoView store={store} initialDialog={initialDialog} initialAll={initialAll}/>;
+  return <TodoView store={store}/>;
 }
 
 export function TodoView({
   store,
   initialDialog,
-  initialAll = true,
 }: {
   store: TodoStore;
   initialDialog?: InitialDialog;
-  initialAll?: boolean;
 }) {
   const savedSession = getPageSession('todo');
   const [date, setDate] = useState(() => {
@@ -47,7 +39,7 @@ export function TodoView({
     return savedSession.date;
   });
   const [view, setView] = useState<'date' | 'all'>(() =>
-    savedSession?.view ?? (initialAll ? 'all' : 'date'),
+    savedSession?.view ?? 'all',
   );
   const [dateBarOpen, setDateBarOpen] = useState(false);
   const [categoryId, setCategoryId] = useState(() => savedSession?.categoryId ?? 'all');

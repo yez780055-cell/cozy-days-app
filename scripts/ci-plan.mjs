@@ -50,6 +50,7 @@ export function planTests(paths, { tier = 'pr', fullRequested = false, schemaCha
   let cloud = false, android = tier === 'candidate' || criticalNative, nativeInteraction = false, pages = false;
   const add = (module, ...tests) => { modules.add(module); tests.forEach(t => web.add('tests/' + t + '.spec.ts')); };
   for (const p of changed) {
+    if (/^src\/world\//.test(p)) add('world', 'home-ux', 'startup-readiness', 'todo', 'period', 'anniversary');
     if (/^src\/app\//.test(p)) add('app', 'home-ux', 'todo');
     if (/^src\/main\.tsx$/.test(p)) { cloud = true; modules.add('cloudbase'); }
     if (/^src\/(?:native\/(?:window|startupReadiness)|app\/App\.tsx|features\/home\/HomePage\.tsx|main\.tsx)|^tests\/startup-readiness/.test(p))

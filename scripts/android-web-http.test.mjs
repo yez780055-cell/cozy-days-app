@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { anonymousGet, classifyResponse } from './android-web-http.mjs';
+import { anonymousGet, classifyResponse, recoveryArtifact } from './android-web-http.mjs';
 
 const url = 'https://api.github.com/repos/yez780055-cell/cozy-days-app/releases/tags/android-web-shell-3-web-3';
 const options = { kind: 'release-api', record() {}, log() {} };
@@ -71,7 +71,9 @@ test('publish-only recovery has read permissions, original-run provenance and no
   const workflow = readFileSync('.github/workflows/android-web-publish-retry.yml', 'utf8').replace(/\r\n/g, '\n');
   assert.match(workflow, /permissions:\n  contents: read\n  actions: read/);
   assert.doesNotMatch(workflow, /secrets\.|contents: write|PackAndroidWeb|assembleRelease|npm run build|keytool|signer\.jks|release upload/);
-  assert.match(workflow, /name: deployed-signed-android-web/);
+  assert.match(workflow, /artifact-ids: \$\{\{ steps.source.outputs.artifact \}\}/);
+  assert.match(workflow, /recoveryArtifact\(run, jobs,/);
+  assert.doesNotMatch(workflow, /default: '44990551368'/);
   assert.match(workflow, /run-id: \$\{\{ inputs.source_run \}\}/);
   assert.match(workflow, /assert.equal\(run.path, '\.github\/workflows\/deploy-pages.yml'\)/);
   assert.match(workflow, /verify-published signed "\$ORIGINAL_SOURCE"/);
@@ -100,4 +102,28 @@ test('publish-only recovery has read permissions, original-run provenance and no
       `Product path must not be ignored: ${entry}`,
     );
   }
+});
+
+test('recovery accepts only verified deployments and the original signed artifact from the same attempt', () => {
+  const run = { id: 1, head_sha: 'a'.repeat(40), run_attempt: 2 };
+  const job = (name, conclusion = 'success') => ({ ...run, name, conclusion,
+    started_at: '2026-01-01T10:00:00Z', completed_at: '2026-01-01T10:02:00Z' });
+  const artifact = { id: 12, name: 'deployed-signed-android-web', expired: false,
+    workflow_run: run, created_at: '2026-01-01T10:01:00Z' };
+  const common = [job('deploy'), job('android-web / sign'), job('android-web / publish', 'failure')];
+  const internal = job('android-web / verify');
+  const skipped = job(internal.name, 'skipped');
+  const external = job('android-web-verify');
+  const current = [...common, skipped, external];
+  const check = (jobs, assets = [artifact]) => recoveryArtifact(run, jobs, assets);
+  assert.equal(check([...common, internal]), 12);
+  assert.equal(check(current), 12);
+  for (const jobs of [[...common, skipped], [...current, internal], [...common, internal, external],
+    ...current.map((_, i) => current.map((j, k) => i === k ? { ...j, run_attempt: 1 } : j)),
+    ...current.map((_, i) => current.map((j, k) => i === k ? { ...j, conclusion: 'cancelled' } : j)),
+    ...['success', 'skipped'].map(conclusion => current.map(j => j.name.endsWith('publish') ? { ...j, conclusion } : j))])
+    assert.throws(() => check(jobs), /Invalid recovery job/);
+  for (const assets of [[], [artifact, artifact], [{ ...artifact, expired: true }],
+    [{ ...artifact, created_at: '2025-12-31T10:01:00Z' }], [{ ...artifact, workflow_run: { ...run, id: 2 } }]])
+    assert.throws(() => check(current, assets), /signed artifact/);
 });

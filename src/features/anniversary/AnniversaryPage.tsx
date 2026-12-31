@@ -269,12 +269,12 @@ function AnniversaryForm({
   );
 }
 
-export default function AnniversaryPage({ initialAdd = false }: { initialAdd?: boolean }) {
+export default function AnniversaryPage() {
   const [rows, setRows] = useState<Anniversary[]>([]);
   const [today, setToday] = useState(dateKey());
   const [activeId, setActiveId] = useState<number | undefined>(undefined);
   const [flipped, setFlipped] = useState(false);
-  const [editor, setEditor] = useState<Anniversary | null>(() => (initialAdd ? newAnniversary(dateKey()) : null));
+  const [editor, setEditor] = useState<Anniversary | null>(null);
   const [photoTarget, setPhotoTarget] = useState<Anniversary | null>(null);
   const [editorDirty, setEditorDirty] = useState(false);
   const [deleting, setDeleting] = useState<Anniversary | null>(null);

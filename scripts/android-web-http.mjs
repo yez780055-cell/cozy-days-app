@@ -95,3 +95,28 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (process.argv[2] !== 'probe') throw new Error('Expected probe <published-tag>');
   await probe(process.argv[3]);
 }
+
+// Only recheck bytes uploaded by the successful sign job in this failed attempt.
+export function recoveryArtifact(run, jobs, artifacts) {
+  const requireJob = (name, result) => {
+    const matches = jobs.filter(job => job.name === name);
+    const job = matches[0];
+    if (matches.length !== 1 || job.run_attempt !== run.run_attempt ||
+        job.head_sha !== run.head_sha || job.conclusion !== result)
+      throw new Error('Invalid recovery job: ' + name);
+    return job;
+  };
+  requireJob('deploy', 'success');
+  const external = jobs.some(job => job.name === 'android-web-verify');
+  if (external) requireJob('android-web-verify', 'success');
+  requireJob('android-web / verify', external ? 'skipped' : 'success');
+  const sign = requireJob('android-web / sign', 'success');
+  requireJob('android-web / publish', 'failure');
+  const matches = artifacts.filter(a => a.name === 'deployed-signed-android-web' && a.expired === false &&
+    a.workflow_run?.id === run.id && a.workflow_run.head_sha === run.head_sha &&
+    Date.parse(a.created_at) >= Date.parse(sign.started_at) &&
+    Date.parse(a.created_at) < Date.parse(sign.completed_at) + 1000);
+  if (matches.length !== 1 || !Number.isSafeInteger(matches[0].id))
+    throw new Error('Missing, expired or ambiguous signed artifact for this attempt');
+  return matches[0].id;
+}

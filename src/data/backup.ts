@@ -11,7 +11,7 @@ import { cloudChanged, equalValue, type CloudKind, type CloudValue } from './clo
 import { emptyData, sortedPeriods } from '../features/period/model';
 import {
   canRestore, commitLoadedRevision, dataRestoredEvent, previousBackup, readPrimary, restoreJournal,
-  restoreRevision, rollbackRestore, withDataAccess, writePrimary, type PrimaryRecords,
+  restoreRevision, rollbackRestore, withDataAccess, writePrimary,
 } from './storageAccess';
 
 async function capture(): Promise<Backup> {

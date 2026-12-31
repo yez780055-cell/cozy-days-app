@@ -7,7 +7,7 @@ import { categoryKey, type Category } from './categories';
 import {
   cloudChanged, cloudKinds, cloudQueued, equalValue, recordKey, resolvedConflictPrefix,
   type CloudKind, type CloudRecord, type CloudValue, type PushResponse,
-  type ResolvedConflictArchive, type SyncRecord,
+  type ResolvedConflictArchive,
 } from './cloudTypes';
 import { mergeThreeWay } from './conflictMerge';
 

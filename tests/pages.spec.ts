@@ -64,6 +64,9 @@ test('Pages production: assets and 2.5D interactions 393x852', async ({ page, re
 test('Pages static review route serves slim index, archive manifest, and build metadata', async ({ page, request, baseURL }) => {
   const reviewURL = new URL('review/', baseURL!).href;
   const pageErrors: string[] = [];
+  page.on('request', req => {
+    if (req.url().endsWith('/evidence/source.json')) pageErrors.push(req.url());
+  });
   page.on('pageerror', error => pageErrors.push(error.message));
   const response = await page.goto(reviewURL);
   expect(response?.ok()).toBe(true);

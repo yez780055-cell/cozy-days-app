@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 普通 UI、文案、局部逻辑或 CI 配置 PR | 生产构建、手机/桌面基础 smoke、按 diff 选中的模块用例、测试策略单元验证 | 不执行 |
 | 候选网页包 | 上述检查、Android 更新链路、实际统一 Android 资源的一条登录后更新/离线 smoke，以及本次涉及模块 | 默认不执行 |
-| main 成功部署后的外壳 3 自动网页更新 | 按最近公开外壳 3 标签选取相关测试，加构建、smoke、Android 更新/离线链路、签名打包和自动发布检查；成功后签发并核验 Draft，再公开 | 默认不执行；迁移等关键规则仍生效 |
+| main 成功部署后的外壳 3 自动网页更新 | 按最近公开外壳 3 标签选取相关测试，加构建、smoke、Android 更新/离线链路、签名打包和自动发布检查；部署与验证均成功且未判定资源相同时才进入发布流程 | 默认不执行；迁移等关键规则仍生效 |
 | CloudBase 登录、同步或权限逻辑 | 额外运行 CloudBase 对应回归及统一 Android 的 CloudBase 集成用例 | 非迁移改动不自动执行 |
 | SQL 迁移、IndexedDB schema/version/stores/upgrade 变化 | 自动升级为完整门禁 | 必须 |
 | 原生签名/网页安装开发与 PR | 相关 Android 更新用例、签名打包测试、Android ART 增量故障测试、构建及 smoke | 不自动全量 |
@@ -32,7 +32,7 @@ scripts/ci-run.mjs 是各工作流共用的执行入口。测试老数据/旧交
 
 ## 候选制品和正式发布
 
-当前默认网页发布由 `Deploy GitHub Pages` 的 `deploy` 成功后调用 `Publish deployed Android web`，仅外壳 3。使用必要验证范围（candidate 策略），实际待签名的统一 Android 网页通过更新/离线 smoke 后才签发，再自动核验及公开正式更新。无需手动运行工作流或重建 APK。密钥仍只在 `android-release` 环境的隔离签名任务中使用，详见 [自动发布流程](android-web-update-release.md)。以下手动完整验收流程保留用于显式的完整验证需求。
+`Deploy GitHub Pages` 并行执行 Pages 部署和 Android 网页验证。两项成功且 `noop` 不为 `true` 时才调用 `Publish deployed Android web`，仅外壳 3。使用必要验证范围（candidate 策略），实际待签名的统一 Android 网页通过更新/离线 smoke 后才签发，再自动核验及公开正式更新。无需手动运行工作流或重建 APK。密钥仍只在 `android-release` 环境的隔离签名任务中使用，详见 [自动发布流程](android-web-update-release.md)。以下手动完整验收流程保留用于显式的完整验证需求。
 
 原 `Android web package` 制品工作流仅手动运行。默认 validation=candidate，输入下一网页修订号，生成 candidate-web-* 制品供导入验收。该手动候选制品不创建 GitHub Pre-release，不新增客户端更新通道。
 
@@ -43,7 +43,7 @@ scripts/ci-run.mjs 是各工作流共用的执行入口。测试老数据/旧交
 ## 各工作流
 
 - PR validation：Draft PR 跳过重型构建与测试并由 `verify` 拦截合并；正式 PR 按改动范围验证，不默认全量；`workers/cloudbase-proxy` 仅在受影响时运行；统一 Web 构建在 `smoke` 与 `test:cloudbase` 间复用，成功产物保留 1 天。
-- Deploy GitHub Pages：纯文档、测试、CI 策略与 worker 维护提交跳过触发；构建实际正式 Pages 产物并运行基础 smoke；部署成功后自动验证、签发并公开外壳 3 网页更新。
+- Deploy GitHub Pages：仅涉及 `paths-ignore` 所列路径（如 `docs/**`）的推送跳过触发。其余推送构建正式 Pages 产物并运行基础 smoke，按上述条件发布外壳 3 网页更新。
 - Publish deployed Android web：复用 candidate 策略及相关测试，仅做必要验证，隔离签名后核验 Draft 与匿名公开下载；不构建 APK。
 - Android web package：候选包按范围检查，正式包完整检查，再签发唯一统一包。
 - Full regression：仅手动显式完整验证。

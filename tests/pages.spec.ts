@@ -3,7 +3,7 @@ import { openAnniversary } from './anniversary-actions';
 import { openPeriodPlant } from './period-actions';
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
-const catalog: { file: string }[] = JSON.parse(fs.readFileSync('src/assets/ready-catalog.json', 'utf8').replace(/^\uFEFF/, ''));
+const catalog: { file: string; width: number; height: number }[] = JSON.parse(fs.readFileSync('src/assets/ready-catalog.json', 'utf8').replace(/^\uFEFF/, ''));
 
 test('Pages production: assets and 2.5D interactions 393x852', async ({ page, request, baseURL }) => {
   const errors: string[] = [];
@@ -18,8 +18,17 @@ test('Pages production: assets and 2.5D interactions 393x852', async ({ page, re
     const response = await request.get(new URL(`assets/cozy_days/${asset.file}`, baseURL!).href);
     expect(response.ok(), asset.file).toBe(true);
     expect(response.headers()['content-type']).toMatch(/^image\//);
+    const dimensions = await page.evaluate(async file => {
+      const image = new Image();
+      image.src = 'assets/cozy_days/' + file;
+      await image.decode();
+      return [image.naturalWidth, image.naturalHeight];
+    }, asset.file);
+    expect(dimensions, asset.file).toEqual([asset.width, asset.height]);
   }
   await openTodos(page);
+  await expect(page.getByText('暂无未完成事项，点右下角随手记一条')).toBeVisible();
+  await page.getByRole('button', { name: '今天 0', exact: true }).click();
   await expect(page.getByText('今日暂无待办')).toBeVisible();
   await page.getByRole('button', { name: '新增待办', exact: true }).click();
   await page.getByRole('textbox', { name: '待办内容' }).fill('阅读一本新书');
@@ -35,6 +44,7 @@ test('Pages production: assets and 2.5D interactions 393x852', async ({ page, re
   await taskAction(page, '晚上做十分钟拉伸', 'complete');
   await page.getByRole('button', { name: '撤销', exact: true }).click();
   await expect(page.getByRole('button', { name: '编辑：晚上做十分钟拉伸', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '按日期筛选', exact: true }).click();
   await page.getByRole('button', { name: '选择日期', exact: true }).click();
   await page.getByRole('button', { name: '回到今天', exact: true }).click();
   await page.locator('img').evaluateAll(imgs => Promise.all(imgs.map(img => (img as HTMLImageElement).decode())));

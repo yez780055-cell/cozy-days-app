@@ -1,7 +1,7 @@
 [
   {
     "name": "cats_header",
-    "file": "raster/characters/cats_header.png",
+    "file": "raster/characters/cats_header.webp",
     "source": "03_header_cats.png",
     "width": 1602,
     "height": 884,
@@ -12,12 +12,12 @@
     "status": "ready",
     "group": "characters",
     "notes": "Two cats, blanket, lavender pillow and three sparkles retained",
-    "sha256": "01c839801c4a78ce4c37433db0ee63e4a171fe3b19645c3b5756d37dde05e59a",
+    "sha256": "199c5ee085a44881b90d247feaea002452920ada424354773357199ca5907105",
     "use": "角色装饰/空状态/边角贴纸"
   },
   {
     "name": "task_book",
-    "file": "raster/tasks/task_book.png",
+    "file": "raster/tasks/task_book.webp",
     "source": "06_task_icons_sheet.png",
     "width": 702,
     "height": 384,
@@ -28,12 +28,12 @@
     "status": "ready",
     "group": "tasks",
     "notes": "从烘焙棋盘底逐项拆分；保留浅色填充与手绘描边；已检查白/深灰/粉底，人物及叶片负空间另行挖空。",
-    "sha256": "f6a9849fc81c08c6205dd5d61be74fbf3112eabf24a674ad6798e4995a043446",
+    "sha256": "1715b882880b0d3b75dd9bbc071967e188d373dad167d363f95be386f6cc87eb",
     "use": "任务卡片插画"
   },
   {
     "name": "task_stretch",
-    "file": "raster/tasks/task_stretch.png",
+    "file": "raster/tasks/task_stretch.webp",
     "source": "06_task_icons_sheet.png",
     "width": 732,
     "height": 730,
@@ -44,12 +44,12 @@
     "status": "ready",
     "group": "tasks",
     "notes": "从烘焙棋盘底逐项拆分；保留浅色填充与手绘描边；已检查白/深灰/粉底，人物及叶片负空间另行挖空。",
-    "sha256": "590862edc674dce928aaf28cf58510668868543de4fab44dcf30501af06c56ec",
+    "sha256": "47c24a01daf95d0b270cccf148116edbddf1c2d2e831d7e02a8ed3e6c6f35680",
     "use": "任务卡片插画"
   },
   {
     "name": "cherries_simple",
-    "file": "raster/decor/cherries_simple.png",
+    "file": "raster/decor/cherries_simple.webp",
     "source": "07_decorations_sheet.png",
     "width": 215,
     "height": 238,
@@ -60,12 +60,12 @@
     "status": "ready",
     "group": "decor",
     "notes": "从烘焙棋盘底逐项拆分；保留浅色填充与手绘描边；已检查白/深灰/粉底，人物及叶片负空间另行挖空。",
-    "sha256": "ecc1c9d52bf3bb4b88bed6f58244286cfb15cc3664a8530f07dc7d2037907ff7",
+    "sha256": "f6f42abb700542c74125aa0ffbcfdf895f7a61f2dfc5f305a3bdd752422943d3",
     "use": "独立装饰贴纸"
   },
   {
     "name": "flower_pink",
-    "file": "raster/decor/flower_pink.png",
+    "file": "raster/decor/flower_pink.webp",
     "source": "07_decorations_sheet.png",
     "width": 139,
     "height": 138,
@@ -76,7 +76,7 @@
     "status": "ready",
     "group": "decor",
     "notes": "从烘焙棋盘底逐项拆分；保留浅色填充与手绘描边；已检查白/深灰/粉底，人物及叶片负空间另行挖空。",
-    "sha256": "563d9fe84ad9482987dcad02852c3fa80326fb084f1a500cfb7a3c6231e6f5f5",
+    "sha256": "ed9bc6a39948bb927d321c4d678e0938242efce06fbe618dd38bcf291d816c2c",
     "use": "独立装饰贴纸"
   },
   {
@@ -101,7 +101,7 @@
   },
   {
     "name": "books_upright",
-    "file": "raster/stationery/books_upright.png",
+    "file": "raster/stationery/books_upright.webp",
     "source": "05_cat_books_sticker_sheet.png",
     "width": 271,
     "height": 333,
@@ -112,12 +112,12 @@
     "status": "ready",
     "group": "stationery",
     "notes": "",
-    "sha256": "42afefff2667d68b4215952f9cf890697075e68451b9a52d6d822a8bed79a47e",
+    "sha256": "60b3b25dfb2af4563f807581a1b4127d207168038e208e4a39e900f952afea04",
     "use": "文具独立装饰"
   },
   {
     "name": "pencil_cup",
-    "file": "raster/stationery/pencil_cup.png",
+    "file": "raster/stationery/pencil_cup.webp",
     "source": "05_cat_books_sticker_sheet.png",
     "width": 202,
     "height": 312,
@@ -128,12 +128,12 @@
     "status": "ready",
     "group": "stationery",
     "notes": "",
-    "sha256": "1117b18472a4898d6eb11595b7eb1dd796539ae1100cc67010e5c505227f1853",
+    "sha256": "dce54d3d6c851a05b0a9ea8c0256dabef29ecfbdedc60f6b3b0a7e95df2541d0",
     "use": "文具独立装饰"
   },
   {
     "name": "sprout",
-    "file": "raster/decor/sprout.png",
+    "file": "raster/decor/sprout.webp",
     "source": "07_decorations_sheet.png",
     "width": 180,
     "height": 113,
@@ -144,7 +144,7 @@
     "status": "ready",
     "group": "decor",
     "notes": "从烘焙棋盘底逐项拆分；保留浅色填充与手绘描边；已检查白/深灰/粉底，人物及叶片负空间另行挖空。",
-    "sha256": "60ad0c46a2c5afa2c24994e18ee496f27c9c76c66b894916b88cef3174ebba77",
+    "sha256": "f971735a8268de6f2b12d71492d294060a79cb2ba815c15d4c99fe4393220605",
     "use": "独立装饰贴纸"
   },
   {

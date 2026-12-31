@@ -7,7 +7,7 @@
   overflow: hidden;
   background: transparent;
 }
-.todo-heading, .task-area { padding-inline: 18px 14px; }
+.task-area { padding-inline: 18px 14px; }
 .task-area {
   flex: 1;
   min-height: 0;
@@ -19,11 +19,11 @@
   -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 88%, transparent 100%);
   mask-image: linear-gradient(to bottom, #000 0%, #000 88%, transparent 100%);
 }
-.todo-month, .todo-month > div, .todo-view-controls, .todo-views, .category-row {
+.todo-month, .todo-month > div, .todo-views, .category-row {
   display: flex;
   align-items: center;
 }
-.todo-month, .todo-view-controls { justify-content: space-between; gap: 4px; }
+.todo-month { justify-content: space-between; gap: 4px; }
 .todo-week-card {
   padding: 2px 0 8px;
   border: 0;

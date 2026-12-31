@@ -18,15 +18,11 @@
 - 下次开始 = 最近开始 + 周期长度。只估算下一次；过期显示超期天数，不虚构多个周期。
 - 排卵暂估下次开始前 14 天；易孕期暂估前 5 天至后 1 天。均明确标注预测，不能用于避孕和医疗诊断。
 
-## 素材接入
+## 每日记录与验证
 
-`PeriodArt.tsx` 提供顶部插画与 9 种柔和线条心情 SVG 图标；独立透明资源使用相对 Vite `BASE_URL` 路径并保留组件预留尺寸。装饰始终 `aria-hidden`、不可点击，不包含业务信息。
+`DailyPeriodRecord.tsx` 直接保存症状和心情选项，沿用原来的文字和排列顺序。已有记录仍按原文字读写。
 
-## 验证
-
-`npx playwright test --config playwright.period.config.ts`：周期和日期边界、录入/修改/删除、重叠拒绝、按日多选、预测参数、待办数据隔离及 360×740 / 393×852 / 430×932 适配，同时复跑现有 `todo.spec.ts`。浏览器测试只使用独立上下文与合成数据。
-
-`npm run build`、`npm run build:pages` 与仓库 PR 检查一致；历史五类验收截图保留在 `public/review/period/evidence`，静态入口为 `/review/period/`。
+运行 `npx playwright test tests/period.spec.ts tests/period-recovery.spec.ts` 检查周期计算、每日记录、恢复与小屏布局。
 
 ## 限制
 

@@ -7,11 +7,11 @@ import { resolveCloudbaseApiBase } from './scripts/cloudbase-gateway.mjs';
 
 const REVIEW_SHELL_FILES = ['index.html', 'review.css', 'review.js', 'archive-manifest.json'];
 
-function webPublicAssets(): Plugin {
+function publicAssets(android: boolean): Plugin {
   let root: string;
   let outDir: string;
   return {
-    name: 'cozy-days-web-assets',
+    name: 'cozy-days-public-assets',
     apply: 'build',
     configResolved(config) {
       root = config.root;
@@ -21,6 +21,7 @@ function webPublicAssets(): Plugin {
       for (const folder of ['assets', 'icons']) {
         cpSync(resolve(root, 'public', folder), resolve(outDir, folder), { recursive: true });
       }
+      if (android) return;
       const manifest = resolve(root, 'public', 'manifest.webmanifest');
       if (existsSync(manifest)) {
         cpSync(manifest, resolve(outDir, 'manifest.webmanifest'));
@@ -76,34 +77,17 @@ const androidEntry: Plugin = {
   },
 };
 
-function androidPublicAssets(): Plugin {
-  let root: string;
-  let outDir: string;
-  return {
-    name: 'cozy-days-android-assets',
-    apply: 'build',
-    configResolved(config) {
-      root = config.root;
-      outDir = resolve(root, config.build.outDir);
-    },
-    closeBundle() {
-      for (const folder of ['assets', 'icons']) {
-        cpSync(resolve(root, 'public', folder), resolve(outDir, folder), { recursive: true });
-      }
-    },
-  };
-}
-
 export default defineConfig(({ command, mode }) => {
   const cloudbaseApiBase = command === 'build'
     ? resolveCloudbaseApiBase({ mode, rawBase: process.env.VITE_CLOUDBASE_API_BASE })
     : '';
+  const android = mode === 'android';
   return {
     publicDir: command === 'build' ? false : 'public',
     define: {
       'import.meta.env.VITE_CLOUDBASE_API_BASE': JSON.stringify(cloudbaseApiBase),
     },
-    plugins: [react(), ...(mode === 'android' ? [androidEntry, androidPublicAssets()] : [webPublicAssets(), reviewBuildInfo(), pwaBuild()])],
+    plugins: [react(), publicAssets(android), ...(android ? [androidEntry] : [reviewBuildInfo(), pwaBuild()])],
     server: { host: '0.0.0.0', watch: process.env.COZY_E2E_NO_WATCH === '1' ? null : undefined },
   };
 });

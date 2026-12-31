@@ -1,5 +1,9 @@
 # 当前开发检查点
 
+## 仓库体积精简
+
+8 张插画沿用同一素材 ID、尺寸和透明度，静态路径改为 WebP。经期症状与心情由 DailyPeriodRecord 直接列出，保留原顺序与取值。
+
 ## Android 发布耗时与更新发现
 
 发布排查先看 deploy 和 android-web-verify，再看 sign、publish 和镜像各自的结果。新网页在恢复联网或回到前台可静默复查，仍须用户选择下载。

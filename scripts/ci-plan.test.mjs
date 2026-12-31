@@ -442,3 +442,9 @@ test('reusable ART gate only permits an explicit inapplicable skip', () => {
           scope === 'success' && (required === 'true' && delta === 'success' || required === 'false' && delta === 'skipped'),
           `${scope}/${required}/${delta}`);
 });
+
+test('world changes retain homepage and startup checks in mixed PRs', () => {
+  const p = planTests(['src/world/summary.ts', 'src/features/todo/TodoPage.tsx']);
+  for (const spec of ['home-ux', 'startup-readiness', 'todo', 'period', 'anniversary'])
+    assert.ok(p.webTests.includes('tests/' + spec + '.spec.ts'));
+});

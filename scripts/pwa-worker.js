@@ -3,7 +3,6 @@ const cachePrefix = `cozy-days-shell:${scope}:`;
 const cacheName = `${cachePrefix}${VERSION}`;
 const index = new URL('index.html', scope).href;
 const shell = new Set(ASSETS.entries.map(({ path }) => new URL(path, scope).href));
-const fonts = new Set(ASSETS.fonts.map(path => new URL(path, scope).href));
 
 self.addEventListener('install', event => {
   // addAll is atomic. Integrity avoids mixing files from different deploys at the CDN edge.
@@ -37,8 +36,6 @@ self.addEventListener('fetch', event => {
     }
   } else if (shell.has(request.url)) {
     event.respondWith(cachedShell(request.url, request));
-  } else if (fonts.has(request.url)) {
-    event.respondWith(cachedFont(request));
   } else if (request.url.startsWith(new URL('assets/', scope).href)) {
     // Older open tabs can still request their version's hashed assets offline.
     event.respondWith((async () => {
@@ -67,13 +64,4 @@ async function pruneShells(incomingClientId) {
 async function cachedShell(key, request) {
   const cache = await caches.open(cacheName);
   return (await cache.match(key)) ?? fetch(request);
-}
-
-async function cachedFont(request) {
-  const cache = await caches.open(cacheName);
-  const cached = await cache.match(request);
-  if (cached) return cached;
-  const response = await fetch(request);
-  if (response.ok) await cache.put(request, response.clone()).catch(() => {});
-  return response;
 }

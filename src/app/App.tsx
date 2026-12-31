@@ -16,7 +16,6 @@ import { UndoToast } from '../features/todo/UndoToast';
 import { useCloudAccount } from '../features/cloud/CloudAccount';
 import { clearTodoUndoError, expireTodoUndo, performTodoUndo, useTodoUndo } from './todoUndo';
 import { WorldFocusShell } from '../world/WorldFocusShell';
-import { useWorldSummary } from '../world/useWorldSummary';
 import type { WorldZone } from '../world/types';
 
 const PreviewStates = import.meta.env.DEV ? lazy(() => import('../dev/PreviewStates')) : null;
@@ -56,15 +55,9 @@ export default function App() {
   const historyDepthRef = useRef(0);
   const ignoreNextPopRef = useRef(false);
   const [returnPage, setReturnPage] = useState<'home' | WorldZone>('home');
-  const [quickAdd, setQuickAdd] = useState(false);
-  const [showAllTodos, setShowAllTodos] = useState(true);
   const [device, setDevice] = useState<typeof devices[number]>();
   const todoUndo = useTodoUndo();
   const cloudAccount = useCloudAccount();
-  const worldSummary = useWorldSummary(
-    Boolean(cloudAccount?.scope.members && cloudAccount.scope.members >= 2),
-    restoreEpoch,
-  );
   function navigateTo(next: AppPage, options?: { fromPopState?: boolean }) {
     const current = pageRef.current;
     if (next === current) return;
@@ -104,8 +97,6 @@ export default function App() {
   function triggerBackToHome(fromPopState = false) {
     if (pageRef.current === 'home') return;
     resetAndroidExit();
-    setQuickAdd(false);
-    setShowAllTodos(true);
     if (subpageBackRef.current) {
       subpageBackRef.current();
       return;
@@ -215,9 +206,7 @@ export default function App() {
                 receded={page !== 'home' && !subpageClosing}
                 onInitialReady={setHomeReady}
                 onSettings={openSettings}
-                onNavigate={(next, add, all, originRect) => {
-                  setQuickAdd(!!add);
-                  setShowAllTodos(all ?? true);
+                onNavigate={(next, originRect) => {
                   setZoneOriginRect(originRect ?? null);
                   setSubpageClosing(false);
                   navigateTo(next);
@@ -228,23 +217,15 @@ export default function App() {
               <div className="world25d-stack-overlay">
                 <WorldFocusShell
                   zone={page}
-                  summary={worldSummary}
                   originRect={zoneOriginRect}
                   onClosingStart={() => setSubpageClosing(true)}
                   onBackHome={() => navigateTo('home')}
                   registerBackHandler={fn => { subpageBackRef.current = fn; }}
                 >
                   {page === 'todo' ? (
-                    <TodoPage
-                      key={`todo-${restoreEpoch}`}
-                      initialDialog={quickAdd ? 'add' : undefined}
-                      initialAll={showAllTodos}
-                    />
+                    <TodoPage key={`todo-${restoreEpoch}`} />
                   ) : page === 'anniversary' ? (
-                    <AnniversaryPage
-                      key={`anniversary-${restoreEpoch}`}
-                      initialAdd={quickAdd}
-                    />
+                    <AnniversaryPage key={`anniversary-${restoreEpoch}`} />
                   ) : (
                     <PeriodPage key={`period-${restoreEpoch}`} />
                   )}

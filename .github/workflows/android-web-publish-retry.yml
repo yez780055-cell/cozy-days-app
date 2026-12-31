@@ -7,7 +7,6 @@ on:
       source_run:
         description: Failed publish run with a successful original sign job (no rebuilding or signing)
         required: true
-        default: '44990551368'
         type: string
 
 permissions:
@@ -37,6 +36,7 @@ jobs:
           SOURCE_RUN: ${{ inputs.source_run }}
         run: |
           node --input-type=module <<'JS'
+          import { recoveryArtifact } from './scripts/android-web-http.mjs';
           import assert from 'node:assert/strict';
           import { execFileSync } from 'node:child_process';
           import { appendFileSync } from 'node:fs';
@@ -49,16 +49,19 @@ jobs:
           assert.equal(run.event, 'push'); assert.equal(run.head_branch, 'main');
           assert.equal(run.status, 'completed'); assert.equal(run.conclusion, 'failure');
           assert.match(run.head_sha, /^[a-f0-9]{40}$/);
-          const pages = JSON.parse(execFileSync('gh', ['api', '--paginate', '--slurp', base + '/jobs?per_page=100'], { encoding: 'utf8' }));
-          const jobs = pages.flatMap(page => page.jobs);
-          for (const name of ['android-web / verify', 'android-web / sign'])
-            assert.ok(jobs.some(job => job.name === name && job.conclusion === 'success'));
-          assert.ok(jobs.some(job => job.name === 'android-web / publish' && job.conclusion === 'failure'));
+          assert.equal(String(run.id), id);
+          assert.ok(Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0);
+          const list = (path, key) => JSON.parse(execFileSync('gh', ['api', '--paginate', '--slurp',
+            base + path + '?per_page=100'], { encoding: 'utf8' })).flatMap(page => page[key]);
+          const jobs = list('/attempts/' + run.run_attempt + '/jobs', 'jobs');
+          const artifact = recoveryArtifact(run, jobs, list('/artifacts', 'artifacts'));
+          appendFileSync(process.env.GITHUB_OUTPUT, 'artifact=' + artifact + '\n');
           appendFileSync(process.env.GITHUB_OUTPUT, 'sha=' + run.head_sha + '\n');
           JS
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
-          name: deployed-signed-android-web
+          artifact-ids: ${{ steps.source.outputs.artifact }}
+          merge-multiple: true
           path: signed
           run-id: ${{ inputs.source_run }}
           github-token: ${{ github.token }}

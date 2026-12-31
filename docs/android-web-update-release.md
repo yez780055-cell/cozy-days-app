@@ -62,9 +62,9 @@ API 查询与资产下载分开记录；诊断制品保存每次完整响应头�
 
 开发验证：`npm run test:android:delta`（设置 `ANDROID_HOME`、`JAVA_HOME`、隔离模拟器 `ANDROID_SERIAL`）、Android 网页更新 Playwright、Android 构建和必要 smoke。原生测试在 Android ART 上运行实际 Java，包含本机 HTTPS 故障源并核对请求日志，确认未变化字体/HTML 不发生下载。开发和本次正式候选均按用户指定的必要验证范围执行：构建、更新相关用例、smoke、签名及实际 APK 覆盖安装、回滚、离线验收。完整回归仅在显式选择 full_regression=true 时运行。
 
-网页发布工作流新增 `shell_code`（2 或 3）。外壳 3 正常发布 `android-web-shell-3-web-<递增修订>`；外壳 2 如需继续接收网页更新，继续签发独立匹配 shell=2 的原完整包。两者共享正式通道，不引入用户通道开关。下文「外壳 2」流程保留为历史及旧客户端维护依据。
+当前只发布 `android-web-shell-3-web-<递增修订>`。外壳 2 已停止发布，历史制品保留用于兼容验证。下方外壳 2 流程仅作历史参考。
 
-## 外壳 2 正式发布线（网页修订 9 起，保留兼容）
+## 历史记录 · 外壳 2 正式发布线（已退役）
 
 - 使用现有正式 APK `com.littledays.app`、外壳 2 和原证书；不增加 APK 或原生更新协议。主线默认包含邮箱注册/登录、双人共享空间、CloudBase 同步和账号范围的 IndexedDB 离线缓存。
 - 只发布一个正式网页包，标签 `android-web-shell-2-web-<递增修订>`，设为普通 Release 和 Latest。设置不再提供预发布开关，网页始终以 `prerelease:false` 调用现有原生检查接口，忽略遗留偏好。

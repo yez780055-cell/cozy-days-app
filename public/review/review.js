@@ -46,7 +46,8 @@ void (async () => {
   }
 
   // Only render inline historical media when bundled (dev server or COZY_INCLUDE_REVIEW_MEDIA=true).
-  try {
+  const build = await read('./build-info.json').catch(() => null);
+  async function renderMedia() {
     const source = await read('./evidence/source.json');
     document.querySelector('#local-archive-links').hidden = false;
     document.querySelector('#screens-section').hidden = false;
@@ -110,9 +111,9 @@ void (async () => {
       fig.append(Object.assign(document.createElement('img'), { src, alt }), Object.assign(document.createElement('figcaption'), { textContent: caption }));
       compareGrid.append(fig);
     }
-  } catch {
-    // Slim build omits inline historical media; archive section provides verified download links.
   }
+  // A dev server or older build may have media but no metadata flag.
+  if (build?.reviewMedia !== false) await renderMedia().catch(() => {});
 
   const renderFiles = (files) => {
     const list = document.querySelector('#change-files');
@@ -138,7 +139,7 @@ void (async () => {
   actions.href = `https://github.com/${owner}/${repository}/actions`;
 
   try {
-    const build = await read('./build-info.json');
+    if (!build) throw new Error('Build metadata unavailable');
     const commit = build.commit || 'unknown';
     const branch = build.branch || 'unknown';
     const isPreview = build.mode === 'preview';

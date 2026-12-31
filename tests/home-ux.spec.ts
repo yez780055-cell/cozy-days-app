@@ -5,6 +5,8 @@ import { anniversaryEntrance, islandHome, periodEntrance, returnToIsland, todoEn
 import { openCycleInfo, openPeriod, openPeriodCalendar, openPeriodPlant, periodCalendar } from './period-actions';
 import { openTodos, selectTodoDate, taskAction } from './task-actions';
 import { resolveDecoration } from '../src/features/todo/decorations';
+import { buildWorldSummary } from '../src/world/summary';
+import { emptyData } from '../src/features/period/model';
 
 test.use({ timezoneId: 'Asia/Shanghai' });
 
@@ -378,4 +380,14 @@ test('长列表滚动帧率稳定且 prefers-reduced-motion 正确降级动效',
   expect(loadingAnimName).toBe('none');
   await addQuickTodo(page, '减动效验证');
   await expect(page.getByRole('button', { name: '编辑：减动效验证', exact: true })).toBeVisible();
+});
+
+test('首页经期翻牌覆盖空记录、经期、跨月预测和逾期', () => {
+  const periodData = emptyData();
+  const summary = (today: string) => buildWorldSummary({ todos: [], anniversaries: [], periodData, today }).period;
+  expect(summary('2026-01-09')).toEqual({ flipCards: ['1月', '0', '9'], countdownText: '点击记录周期' });
+  periodData.periods.push({ id: 'fixture', start: '2026-01-25', end: '2026-01-29' });
+  expect(summary('2026-01-26').flipCards).toEqual(['第', '2', '天']);
+  expect(summary('2026-01-31').flipCards).toEqual(['2月', '2', '2']);
+  expect(summary('2026-02-24').countdownText).toBe('已过预测 2 天');
 });

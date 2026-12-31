@@ -32,7 +32,7 @@ function defaultGreetingIndex(): number {
 }
 
 export function HomePage({ onNavigate, onSettings, startup, receded = false, onInitialReady }: {
-  onNavigate: (page: Destination, add?: boolean, all?: boolean, originRect?: WorldZoneOriginRect) => void;
+  onNavigate: (page: Destination, originRect?: WorldZoneOriginRect) => void;
   onSettings: () => void;
   startup?: HomeStartup;
   receded?: boolean;
@@ -188,9 +188,8 @@ export function HomePage({ onNavigate, onSettings, startup, receded = false, onI
         anniversaries,
         periodData,
         today,
-        isPairedSpace: Boolean(cloudAccount?.scope.members && cloudAccount.scope.members >= 2),
       }),
-    [todos, anniversaries, periodData, today, cloudAccount?.scope.members],
+    [todos, anniversaries, periodData, today],
   );
 
   return (
@@ -293,7 +292,7 @@ export function HomePage({ onNavigate, onSettings, startup, receded = false, onI
         <World25dStage
           summary={worldSummary}
           receded={receded}
-          onSelectZone={(zone, originRect) => onNavigate(zone, false, true, originRect)}
+          onSelectZone={(zone, originRect) => onNavigate(zone, originRect)}
         />
       </div>
     </section>

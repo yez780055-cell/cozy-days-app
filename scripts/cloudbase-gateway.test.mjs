@@ -5,12 +5,13 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  DEFAULT_CLOUDBASE_GATEWAY,
   parseHttpsOrigin,
   resolveCloudbaseApiBase,
-  resolveCloudbaseGateway,
 } from './cloudbase-gateway.mjs';
 
+import { resolveCloudbaseGateway } from '../src/data/cloudbaseGateway.ts';
+
+const direct = 'https://example.api.tcloudbasegateway.com';
 const STAGING_PROXY = 'https://cozy-days-cloudbase-proxy-staging.yez780055.workers.dev';
 const VITE_BIN = join(process.cwd(), 'node_modules', 'vite', 'bin', 'vite.js');
 
@@ -34,13 +35,15 @@ function runViteBuild(args, extraEnv = {}) {
 }
 
 test('gateway resolver enforces pages-only opt-in and direct default for web, dev, and android', () => {
-  assert.equal(resolveCloudbaseGateway({ mode: 'production', rawBase: STAGING_PROXY }), DEFAULT_CLOUDBASE_GATEWAY);
-  assert.equal(resolveCloudbaseGateway({ mode: 'development', rawBase: STAGING_PROXY }), DEFAULT_CLOUDBASE_GATEWAY);
-  assert.equal(resolveCloudbaseGateway({ mode: 'android', rawBase: STAGING_PROXY }), DEFAULT_CLOUDBASE_GATEWAY);
-  assert.equal(resolveCloudbaseGateway({ mode: 'preview', rawBase: STAGING_PROXY }), DEFAULT_CLOUDBASE_GATEWAY);
-  assert.equal(resolveCloudbaseGateway({ mode: 'pages', rawBase: '' }), DEFAULT_CLOUDBASE_GATEWAY);
-  assert.equal(resolveCloudbaseGateway({ mode: 'pages', rawBase: undefined }), DEFAULT_CLOUDBASE_GATEWAY);
-  assert.equal(resolveCloudbaseGateway({ mode: 'pages', rawBase: ` ${STAGING_PROXY}/ ` }), STAGING_PROXY);
+  for (const mode of ['production', 'development', 'android', 'preview']) {
+    assert.equal(resolveCloudbaseApiBase({ mode, rawBase: STAGING_PROXY }), '');
+    assert.equal(resolveCloudbaseGateway(mode, STAGING_PROXY, direct), direct);
+  }
+  for (const rawBase of ['', undefined, ` ${STAGING_PROXY}/ `]) {
+    const expected = rawBase ? STAGING_PROXY : direct;
+    assert.equal(resolveCloudbaseApiBase({ mode: 'pages', rawBase }) || direct, expected);
+    assert.equal(resolveCloudbaseGateway('pages', rawBase, direct), expected);
+  }
 });
 
 test('pages gateway parser rejects non-https, path suffixes, query, fragment, credentials, and malformed URLs', () => {
@@ -55,6 +58,8 @@ test('pages gateway parser rejects non-https, path suffixes, query, fragment, cr
   ]) {
     assert.throws(() => parseHttpsOrigin(invalid), /Invalid VITE_CLOUDBASE_API_BASE/, invalid);
     assert.throws(() => resolveCloudbaseApiBase({ mode: 'pages', rawBase: invalid }), /Invalid VITE_CLOUDBASE_API_BASE/, invalid);
+    assert.throws(() => resolveCloudbaseGateway('pages', invalid, direct), /Invalid VITE_CLOUDBASE_API_BASE/);
+    assert.equal(resolveCloudbaseGateway('android', invalid, direct), direct);
     // Non-pages modes ignore even malformed values so accidental env noise cannot break Android/default builds.
     assert.equal(resolveCloudbaseApiBase({ mode: 'android', rawBase: invalid }), '');
   }

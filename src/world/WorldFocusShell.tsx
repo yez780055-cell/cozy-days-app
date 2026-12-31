@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useAndroidBack } from '../native/back';
 import { prefersReducedMotion } from './worldPreferences';
-import type { WorldSummary, WorldZone, WorldZoneOriginRect } from './types';
+import type { WorldZone, WorldZoneOriginRect } from './types';
 import { world25dAssetUrl } from './world25dConfig';
 import './world-workspaces.css';
 
@@ -75,7 +75,6 @@ export function WorldFocusShell({
   children,
 }: {
   zone: WorldZone;
-  summary: WorldSummary;
   originRect?: WorldZoneOriginRect | null;
   onClosingStart?: () => void;
   onBackHome: () => void;

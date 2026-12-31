@@ -56,6 +56,7 @@ function reviewBuildInfo() {
       const info = {
         commit: process.env.CF_PAGES_COMMIT_SHA || process.env.GITHUB_SHA || 'local',
         branch,
+        reviewMedia: existsSync(resolve(outDir, 'review/evidence/source.json')),
         mode: cloudflarePages ? (branch === 'main' ? 'production' : 'preview') : (process.env.CI ? 'ci' : 'local'),
         builtAt: new Date().toISOString(),
         previewUrl: process.env.CF_PAGES_URL || null,

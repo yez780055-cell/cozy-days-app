@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
-import { planRelease, checkAssets, assertNormalReleaseSource, assertNoNewerPublicRevision, selectCurrentPagesDeployment, releaseSourceEvidence } from './android-web-auto.mjs';
+import { verifyAssetBatches, planRelease, checkAssets, assertNormalReleaseSource, assertNoNewerPublicRevision, selectCurrentPagesDeployment, releaseSourceEvidence } from './android-web-auto.mjs';
 
 const source = 'a'.repeat(40), old = 'b'.repeat(40);
 const release = (web, extra = {}) => ({ tag_name: `android-web-shell-3-web-${web}`,
@@ -147,6 +147,8 @@ test('automatic publisher is gated by Pages success and credentials stay in sign
   assert.doesNotMatch(verify, /secrets\./); assert.doesNotMatch(publish, /secrets\./);
   assert.match(sign, /environment: android-release/); assert.match(sign, /trap .*EXIT/);
   assert.match(publish, /contents: write/);
+  assert.ok(publish.includes("!cancelled() && needs.sign.result == 'success'"));
+  assert.ok(mirror.includes("!cancelled() && needs.publish.result == 'success' && vars.CLOUDBASE_UPDATE_MIRROR_ENABLED == 'true'"));
   assert.match(mirror, /CLOUDBASE_UPDATES_API_KEY: \$\{\{ secrets\.CLOUDBASE_UPDATES_API_KEY \}\}/);
   assert.doesNotMatch(mirror, /secrets\.ANDROID_/);
 });
@@ -202,4 +204,26 @@ test('signing preflight rejects every missing or empty Secret without printing a
       assert.ok(!result.stderr.includes('synthetic-only-'));
     }
   }
+});
+
+test('asset verification drains a failed batch and never advances after a digest error', async () => {
+  const files = Array.from({ length: 11 }, (_, i) => i);
+  const seen = [];
+  let active = 0, peak = 0;
+  async function check(i) {
+    peak = Math.max(++active, peak);
+    await new Promise(done => setImmediate(done));
+    seen.push(i);
+    active--;
+  }
+  await verifyAssetBatches(files, check);
+  assert.deepEqual(seen, files);
+  assert.equal(peak, 4);
+  seen.length = 0;
+  await assert.rejects(verifyAssetBatches(files, async i => {
+    if (i === 1) throw new Error('hash mismatch');
+    await check(i);
+  }), /hash mismatch/);
+  assert.equal(active, 0);
+  assert.deepEqual(seen, [0, 2, 3]);
 });

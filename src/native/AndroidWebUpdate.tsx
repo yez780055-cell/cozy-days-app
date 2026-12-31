@@ -5,7 +5,7 @@ import { Button } from '../components/Button';
 import { Asset } from '../components/Asset';
 import { useAndroidBack } from './back';
 import {
-  activateStagedWebUpdate, checkWebUpdate, dismissWebUpdate, installOnlineWebUpdate,
+  activateStagedWebUpdate, checkWebUpdate, refreshWebUpdate, dismissWebUpdate, installOnlineWebUpdate,
   isOnlineUpdateBusy, isUpdateBusy, runNativeWebUpdate, stageOnlineWebUpdate, useWebUpdate,
 } from './webUpdate';
 import './webUpdate.css';
@@ -45,7 +45,15 @@ export function AndroidWebUpdatePrompt() {
   const { prompt, release, stagedWeb, newerShell, truncated, status, error, received, total, version } = useWebUpdate();
   const active = isOnlineUpdateBusy(status);
   const card = useRef<HTMLElement>(null);
-  useEffect(() => { void checkWebUpdate(true); }, []);
+  useEffect(() => {
+    void checkWebUpdate(true);
+    window.addEventListener('online', refreshWebUpdate);
+    document.addEventListener('visibilitychange', refreshWebUpdate);
+    return () => {
+      window.removeEventListener('online', refreshWebUpdate);
+      document.removeEventListener('visibilitychange', refreshWebUpdate);
+    };
+  }, []);
   useAndroidBack('overlay', active, () => {});
   useEffect(() => {
     if (!active) return;

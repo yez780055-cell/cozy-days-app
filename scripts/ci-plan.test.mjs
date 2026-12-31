@@ -245,6 +245,19 @@ test('verifyMergedPrChecks and candidate PR reuse fail closed on scope mismatch,
   assert.equal(ok.prNumber, 52);
   assert.equal(ok.runId, 999);
 
+  const synthetic = { ...prPlanOk, source: 'c'.repeat(40), prHead: headSha, testedTree: 'd'.repeat(40) };
+  for (const [overrides, expected] of [[{}, true], [{ testedTree: mergeSha }, false],
+    [{ prHead: mergeSha }, false], [{ source: '' }, false], [{ smoke: false }, false]]) {
+    const proof = verifyMergedPrChecks(mergeSha, ['src/features/todo/TodoPage.tsx'],
+      { webTests: ['tests/todo.spec.ts'] }, {
+        readApi: readOk, sameTree: () => true, treeOf: () => synthetic.testedTree,
+        readPrPlan: () => ({ ...synthetic, ...overrides }),
+      });
+    assert.equal(proof.verified, expected, JSON.stringify(overrides));
+  }
+  assert.ok(readFileSync('.github/workflows/verify-pr.yml', 'utf8')
+    .includes('name: validation-plan-${{ github.event.pull_request.head.sha }}'));
+
   // Release baseline diff wider than PR base diff (e.g. extra webTest or pages) must fail closed
   const widerWebTests = verifyMergedPrChecks(
     mergeSha,

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import { promisify } from 'node:util';
 import { createHash, verify, X509Certificate } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -175,6 +176,18 @@ async function retry(operation) {
   }
 }
 
+const execAsync = promisify(execFile);
+
+// Keep batches small and wait for all in-flight reads before advancing or failing.
+export async function verifyAssetBatches(assets, verifyOne) {
+  const limit = 4;
+  for (let i = 0; i < assets.length; i += limit) {
+    const results = await Promise.allSettled(assets.slice(i, i + limit).map(async asset => verifyOne(asset)));
+    const failed = results.find(result => result.status === 'rejected');
+    if (failed) throw failed.reason;
+  }
+}
+
 async function publish(root) {
   const plan = json(join(root, 'android-web-auto-plan.json'));
   const dir = resolve(root, 'shell-3', `web-${plan.web}`);
@@ -204,10 +217,11 @@ async function publish(root) {
     gh(['release', 'upload', plan.tag, ...[...expected.keys()].map(name => join(dir, name)), '--clobber', '--repo', repository]);
     const assets = list(`releases/${release.id}/assets`);
     checkAssets(assets, expected);
-    for (const asset of assets) {
-      const bytes = await retry(() => gh(['api', '-H', 'Accept: application/octet-stream', `repos/${repository}/releases/assets/${asset.id}`]));
+    await verifyAssetBatches(assets, async asset => {
+      const { stdout: bytes } = await retry(() => execAsync('gh', ['api', '-H', 'Accept: application/octet-stream', `repos/${repository}/releases/assets/${asset.id}`],
+        { encoding: 'buffer', maxBuffer: 128 * 1024 * 1024 }));
       assert.equal(sha(bytes), sha(expected.get(asset.name)), `Draft download hash differs: ${asset.name}`);
-    }
+    });
     // Deployment or public baseline may have changed during validation/upload.
     const freshReleases = list('releases');
     assertNoNewerPublicRevision(freshReleases, plan.web);
@@ -228,13 +242,13 @@ async function verifyPublicDownloads(plan, expected) {
   assert.equal(published.draft, false); assert.equal(published.prerelease, false);
   assert.equal(published.tag_name, plan.tag); assert.equal(published.target_commitish, plan.source);
   checkAssets(published.assets, expected);
-  for (const asset of published.assets) {
+  await verifyAssetBatches(published.assets, async asset => {
     const url = `https://github.com/${repository}/releases/download/${plan.tag}/${asset.name}`;
     assert.equal(asset.browser_download_url, url);
     const bytes = await anonymousGet(url, { kind: 'release-asset' });
     assert.equal(sha(bytes), sha(expected.get(asset.name)), `Public hash differs: ${asset.name}`);
     console.log(`PASS anonymous asset ${asset.name}: ${bytes.length} bytes sha256=${sha(bytes)}`);
-  }
+  });
   console.log(`PASS anonymous Release API and ${expected.size} exact asset downloads; original certificate, Manifest and COZ1 signatures verified`);
 }
 

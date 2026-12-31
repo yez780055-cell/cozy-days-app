@@ -23,8 +23,18 @@ let state: {
 } = {
   status: 'idle', prompt: false, feedback: false, received: 0,
 };
-// Automatic checks run once per document lifetime, even after dismissal.
+// Keep the startup check idempotent across React remounts.
 let startupChecked = false;
+let dismissed = false;
+let lastCheck = 0;
+
+// No polling while idle. Recheck only on foreground/reconnect after a quiet result.
+export function refreshWebUpdate() {
+  if (!startupChecked || dismissed || document.hidden || !navigator.onLine || state.prompt) return;
+  if (!['current', 'offline', 'checkFailed'].includes(state.status)) return;
+  if (Date.now() - lastCheck < 5 * 60_000) return;
+  void checkWebUpdate(true, true);
+}
 const listeners = new Set<() => void>();
 
 function setState(next: Partial<typeof state>) {
@@ -51,8 +61,8 @@ function message(cause: unknown, fallback: string) {
   return cause instanceof Error && cause.message ? cause.message : fallback;
 }
 
-export async function checkWebUpdate(startup = false) {
-  if (isUpdateBusy(state.status) || (startup && startupChecked)) return;
+export async function checkWebUpdate(startup = false, refresh = false) {
+  if (isUpdateBusy(state.status) || (startup && startupChecked && !refresh)) return;
   if (startup) startupChecked = true;
   setState({
     status: 'checking', release: undefined, newerShell: undefined, truncated: undefined,
@@ -68,6 +78,7 @@ export async function checkWebUpdate(startup = false) {
       return;
     }
     if (!navigator.onLine) { setState({ status: 'offline', prompt: false }); return; }
+    lastCheck = Date.now();
     const { configured, release, shellUpgradeAvailable, newerShell, truncated } = await AndroidShell.checkOnlineUpdate({ retryFailed: !startup, prerelease: false });
     if (release) {
       setState({ status: 'available', release, newerShell, truncated: false, prompt: true });
@@ -89,6 +100,7 @@ export async function checkWebUpdate(startup = false) {
 }
 
 export function dismissWebUpdate() {
+  if (state.status === 'available') dismissed = true;
   if (!isOnlineUpdateBusy(state.status) && state.status !== 'checking') setState({ prompt: false });
 }
 

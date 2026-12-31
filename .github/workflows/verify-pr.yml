@@ -100,11 +100,11 @@ jobs:
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-      - if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
-      - if: steps.playwright-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+          key: playwright-shell-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+      - name: Prepare pinned headless Chromium and check host libraries
+        run: |
+          npx playwright install --only-shell chromium
+          node -e "require('playwright').chromium.launch().then(b => b.close())" || npx playwright install-deps chromium
       - id: plan
         name: Plan tests from the PR diff and critical-change labels
         run: node scripts/ci-plan.mjs
@@ -113,7 +113,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: success()
         with:
-          name: validation-plan-${{ github.sha }}
+          name: validation-plan-${{ github.event.pull_request.head.sha }}
           path: ci-test-plan.json
           if-no-files-found: warn
           retention-days: 1

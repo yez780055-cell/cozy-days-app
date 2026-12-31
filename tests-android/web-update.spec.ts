@@ -195,3 +195,31 @@ test('higher shell or truncated release discovery prompts APK upgrade instead of
   await expect(page.getByRole('heading', { name: '有新版应用外壳，请先升级 APK。' })).toBeVisible();
   await expect(page.getByText(/检测到外壳 5 的新版本/)).toBeVisible();
 });
+
+test('foreground checks are throttled, silent and respect later even after manual checks', async ({ page }) => {
+  await mockShell(page, { current: true });
+  const checks = () => page.evaluate(() => (window as unknown as { fixture: Fixture }).fixture.checks);
+  await expect.poll(checks).toEqual([false]);
+  await page.evaluate(() => {
+    (window as unknown as { fixture: Fixture }).fixture.offers = true;
+    window.dispatchEvent(new Event('online'));
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  expect(await checks()).toEqual([false]);
+  const resume = () => page.evaluate(() => {
+    const now = Date.now() + 301000;
+    Date.now = () => now;
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('online'));
+  });
+  await resume();
+  await page.getByRole('button', { name: '稍后更新' }).click();
+  expect(await checks()).toEqual([false, false]);
+  expect(await calls(page)).toEqual([]);
+  await settings(page);
+  await page.evaluate(() => { (window as unknown as { fixture: Fixture }).fixture.offers = false; });
+  await page.getByRole('button', { name: '检查更新' }).click();
+  await expect(page.getByText('当前已是最新版本。')).toBeVisible();
+  await resume();
+  expect(await checks()).toEqual([false, false, true]);
+});

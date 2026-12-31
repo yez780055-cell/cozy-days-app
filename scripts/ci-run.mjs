@@ -26,7 +26,9 @@ run(playwright('--config', 'playwright.smoke.config.ts'));
 const skipDuplicateDesktop = plan.tier === 'candidate' && !plan.full && plan.reusePrWebChecks === true;
 if (plan.pages && !skipDuplicateDesktop) run(['run', 'build:pages'], legacy);
 if ((plan.full || plan.webTests.length) && !skipDuplicateDesktop) {
-  run(plan.full ? ['run', 'test:e2e', '--', '--reporter=line'] : playwright(...plan.webTests));
+  // Separate test files have isolated browser contexts. Keep in-file ordering.
+  const workers = process.env.GITHUB_ACTIONS === 'true' ? ['--workers=3'] : [];
+  run(plan.full ? ['run', 'test:e2e', '--', '--reporter=line', ...workers] : playwright(...plan.webTests, ...workers));
 }
 if (plan.pages && !skipDuplicateDesktop) {
   run(['run', 'test:pages', '--', '--reporter=line']);

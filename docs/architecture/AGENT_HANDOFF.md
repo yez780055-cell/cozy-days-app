@@ -1,5 +1,9 @@
 # 当前开发检查点
 
+## Android 更新说明（核对基线 `bb9375c`）
+
+发布与排查见 [Android 网页更新](../android-web-update-release.md)。APK 版本号和网页兼容编号独立。GitHub 提供完整包，CloudBase 镜像与活动清单分别受开关控制。本次只更新文档，未调整线上配置。
+
 ## 2026-12-08 批次 4：测试集整合瘦身 + 2.5D UI 适配 + 全套验证（本地 `main` 提交）
 - **合并并清理冗余测试**：删除 2 份未使用的 Playwright 配置（`playwright.anniversary.config.ts`、`playwright.period.config.ts`）与 22 份冗余/重复的旧 E2E 文件，保留 19 份核心 Web `.spec.ts` + 4 份 helper + 2 份 `tests-android/*.spec.ts`，在全量保留业务/并发/恢复/归档/离线/安全/原生壳覆盖的同时压缩测试体量。
 - **适配 2.5D v9 UI 与同步 CI 规划**：将 `period.spec.ts`、`period-recovery.spec.ts`、`todo.spec.ts`、`home-ux.spec.ts`、`anniversary.spec.ts`、`anniversary-storage.spec.ts`、`pwa-update.spec.ts`、`review-evidence.spec.ts`、`cloudbase.spec.ts` 及 `tests-android/interaction.spec.ts` 全部适配至 2.5D v9 交互；同步更新 `scripts/ci-plan.mjs` 与 `scripts/ci-plan.test.mjs`，确保所有 `add(...)` 映射的 spec 文件真实存在且补齐 `cloud-reconcile`、`recovery-archive`、`review-evidence` 触发规则。

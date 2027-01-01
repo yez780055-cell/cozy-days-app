@@ -2,7 +2,7 @@ import {Raycaster,Vector3} from 'three'
 
 // Orthographic zoom preserves screen position but cannot infer surface depth.
 // Pick only when selecting a point or starting an orbit after zooming/panning.
-export function inspection(controls,model,onView){
+export function inspection(controls,model,onView,isBlocked=()=>false){
   const camera=controls.object,canvas=controls.domElement
   controls.zoomToCursor=true
   controls.enablePan=true
@@ -54,7 +54,7 @@ export function inspection(controls,model,onView){
   canvas.addEventListener('pointerdown',e=>{
     cancel()
     pointers.add(e.pointerId)
-    if(pointers.size===1&&e.button===0&&!e.ctrlKey&&!e.shiftKey&&!e.metaKey){
+    if(!isBlocked()&&pointers.size===1&&e.button===0&&!e.ctrlKey&&!e.shiftKey&&!e.metaKey){
       gesture={x:e.clientX,y:e.clientY}
     }
   },true)
@@ -77,12 +77,12 @@ export function inspection(controls,model,onView){
     cancel()
   },true)
   canvas.addEventListener('pointerup',e=>{
-    if(!pointers.delete(e.pointerId)||!gesture)return
+    if(!pointers.delete(e.pointerId)||!gesture||isBlocked())return
     const {left,top,width,height}=canvas.getBoundingClientRect()
     const x=2*(e.clientX-left)/width-1,y=1-2*(e.clientY-top)/height
     gesture=null
     // Give double-click reset priority over the first tap.
-    pending=setTimeout(()=>pivot(pick(x,y),Math.max(camera.zoom,2.6)),260)
+    pending=setTimeout(()=>{if(!isBlocked())pivot(pick(x,y),Math.max(camera.zoom,2.6))},260)
   },true)
   return sync
 }

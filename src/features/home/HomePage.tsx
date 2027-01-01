@@ -1,4 +1,5 @@
 import type { Journal } from '../../world/WorldFocusShell';
+import type { PondBridge } from '../../dev/PeriodPondOverlay';
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { Plus, SlidersHorizontal, X } from 'lucide-react';
 import { Button } from '../../components/Button';
@@ -16,7 +17,7 @@ import { periodRepository } from '../period/repository';
 import { todayKey, weekday } from '../todo/dates';
 import { World25dStage } from '../../world/World25dStage';
 import { buildWorldSummary } from '../../world/summary';
-import type { WorldSummary, WorldZone, WorldZoneOriginRect } from '../../world/types';
+import type { WorldZone, WorldZoneOriginRect } from '../../world/types';
 import './home.css';
 
 const IslandStage = import.meta.env.DEV ? lazy(() => import('../../dev/IslandStage')) : null;
@@ -36,7 +37,7 @@ function defaultGreetingIndex(): number {
 
 export function HomePage({ islandTrial = false, onNavigate, onSettings, startup, receded = false, onInitialReady }: {
   islandTrial?: boolean;
-  onNavigate: (page: Destination, originRect?: WorldZoneOriginRect, journal?: Journal) => void;
+  onNavigate: (page: Destination, originRect?: WorldZoneOriginRect, journal?: Journal, pond?: PondBridge) => void;
   onSettings: () => void;
   startup?: HomeStartup;
   receded?: boolean;
@@ -296,7 +297,7 @@ export function HomePage({ islandTrial = false, onNavigate, onSettings, startup,
         {IslandStage && islandTrial ? (
           <Suspense fallback={<p role="status">正在打开云岛…</p>}>
             <IslandStage summary={worldSummary} receded={receded}
-              onSelectZone={(zone, journal) => onNavigate(zone, undefined, journal)} />
+              onSelectZone={(zone, journal, pond) => onNavigate(zone, undefined, journal, pond)} />
           </Suspense>
         ) : <World25dStage
           summary={worldSummary}

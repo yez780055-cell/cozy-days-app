@@ -7,15 +7,17 @@ import { islandSignals, type IslandSignals } from './islandSignals';
 import './island-stage.css';
 
 import type { Journal } from '../world/WorldFocusShell';
+import type { PondBridge } from './PeriodPondOverlay';
 
 type Stage = Window & {
   cozyJournal?: Journal;
+  cozyPond?: PondBridge;
   cozyRender?: (signals: IslandSignals, suspended: boolean) => void;
 };
 type Props = {
   summary: WorldSummary;
   receded: boolean;
-  onSelectZone: (zone: WorldZone, journal?: Journal) => void;
+  onSelectZone: (zone: WorldZone, journal?: Journal, pond?: PondBridge) => void;
 };
 
 export default function IslandStage({ summary, receded, onSelectZone }: Props) {
@@ -71,7 +73,7 @@ export default function IslandStage({ summary, receded, onSelectZone }: Props) {
       <button type="button" onClick={() => onSelectZone('todo', stage?.cozyJournal)}>
         <BookOpen />待办 <small>{summary.todo.done}/{summary.todo.total}</small>
       </button>
-      <button type="button" onClick={() => onSelectZone('period')}><Droplet />生理期</button>
+      <button type="button" onClick={() => onSelectZone('period', undefined, stage?.cozyPond)}><Droplet />生理期</button>
       <button type="button" onClick={() => onSelectZone('anniversary')}><Gift />纪念日</button>
     </nav>
   </div>;

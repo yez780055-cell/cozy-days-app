@@ -16,9 +16,11 @@ import { UndoToast } from '../features/todo/UndoToast';
 import { useCloudAccount } from '../features/cloud/CloudAccount';
 import { clearTodoUndoError, expireTodoUndo, performTodoUndo, useTodoUndo } from './todoUndo';
 import { WorldFocusShell, type Journal } from '../world/WorldFocusShell';
+import type { PondBridge } from '../dev/PeriodPondOverlay';
 import type { WorldZone } from '../world/types';
 
 const PreviewStates = import.meta.env.DEV ? lazy(() => import('../dev/PreviewStates')) : null;
+const PeriodPondOverlay = import.meta.env.DEV ? lazy(() => import('../dev/PeriodPondOverlay')) : null;
 // Share only concurrent startup reads for the same account database, including
 // StrictMode remounts. Never retain a settled snapshot for later visits.
 const startupReads = new WeakMap<object, HomeStartup>();
@@ -40,6 +42,7 @@ export default function App() {
   const preview = import.meta.env.DEV && new URLSearchParams(location.search).has('preview');
   const [page, setPage] = useState<AppPage>('home');
   const [journal, setJournal] = useState<Journal>();
+  const [pond, setPond] = useState<PondBridge>();
   const [zoneOriginRect, setZoneOriginRect] = useState<import('../world/types').WorldZoneOriginRect | null>(null);
   const [subpageClosing, setSubpageClosing] = useState(false);
   const [viewTransition, setViewTransition] = useState<ViewTransition>('');
@@ -82,6 +85,7 @@ export default function App() {
     }
     if (next === 'home') {
       setJournal(undefined);
+      setPond(undefined);
       setSubpageClosing(false);
       setViewTransition('');
     } else if (next === 'settings') {
@@ -199,9 +203,9 @@ export default function App() {
           <div className="world25d-stack">
             <div
               className="world25d-stack-home"
-              aria-hidden={page !== 'home' ? true : undefined}
+              aria-hidden={page !== 'home' && !(page === 'period' && pond) ? true : undefined}
               // @ts-expect-error inert is supported in modern Chromium/WebKit/Android WebView
-              inert={page !== 'home' ? '' : undefined}
+              inert={page !== 'home' && !(page === 'period' && pond) ? '' : undefined}
             >
               <HomePage
                 islandTrial={islandTrial}
@@ -210,8 +214,9 @@ export default function App() {
                 receded={page !== 'home' && !subpageClosing}
                 onInitialReady={setHomeReady}
                 onSettings={openSettings}
-                onNavigate={(next, originRect, book) => {
+                onNavigate={(next, originRect, book, pondBridge) => {
                   setJournal(book);
+                  setPond(pondBridge);
                   setZoneOriginRect(originRect ?? null);
                   setSubpageClosing(false);
                   navigateTo(next);
@@ -219,26 +224,40 @@ export default function App() {
               />
             </div>
             {page !== 'home' && (
-              <div className="world25d-stack-overlay">
-                <WorldFocusShell
-                  journal={journal}
-                  zone={page}
-                  originRect={zoneOriginRect}
-                  onClosingStart={() => setSubpageClosing(true)}
-                  onBackHome={() => navigateTo('home')}
-                  registerBackHandler={fn => { subpageBackRef.current = fn; }}
-                >
-                  {page === 'todo' ? (
-                    <TodoPage
-                      key={`todo-${restoreEpoch}`}
-                      onTodayComplete={journal?.complete}
+              <div
+                className="world25d-stack-overlay"
+                style={page === 'period' && pond ? { pointerEvents: 'none' } : undefined}
+              >
+                {page === 'period' && pond && PeriodPondOverlay ? (
+                  <Suspense fallback={null}>
+                    <PeriodPondOverlay
+                      key={`pond-${restoreEpoch}`}
+                      pond={pond}
+                      onBackHome={() => navigateTo('home')}
+                      registerBackHandler={fn => { subpageBackRef.current = fn; }}
                     />
-                  ) : page === 'anniversary' ? (
-                    <AnniversaryPage key={`anniversary-${restoreEpoch}`} />
-                  ) : (
-                    <PeriodPage key={`period-${restoreEpoch}`} />
-                  )}
-                </WorldFocusShell>
+                  </Suspense>
+                ) : (
+                  <WorldFocusShell
+                    journal={journal}
+                    zone={page}
+                    originRect={zoneOriginRect}
+                    onClosingStart={() => setSubpageClosing(true)}
+                    onBackHome={() => navigateTo('home')}
+                    registerBackHandler={fn => { subpageBackRef.current = fn; }}
+                  >
+                    {page === 'todo' ? (
+                      <TodoPage
+                        key={`todo-${restoreEpoch}`}
+                        onTodayComplete={journal?.complete}
+                      />
+                    ) : page === 'anniversary' ? (
+                      <AnniversaryPage key={`anniversary-${restoreEpoch}`} />
+                    ) : (
+                      <PeriodPage key={`period-${restoreEpoch}`} />
+                    )}
+                  </WorldFocusShell>
+                )}
               </div>
             )}
           </div>

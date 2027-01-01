@@ -12,7 +12,8 @@
 .island-trial nav small {font-size:11px}
 .island-trial button:active {opacity:.65}
 
-.world-home.is-receded .island-trial :is(nav,.island-trial-tools) {visibility:hidden}
+.world-home.is-receded .world-topbar,
+.world-home.is-receded .island-trial :is(nav,.island-trial-tools) {visibility:hidden;pointer-events:none}
 .island-journal {
   position:absolute;inset:0;display:flex;flex-direction:column;
   padding:max(14px,env(safe-area-inset-top)) 0 max(10px,env(safe-area-inset-bottom));

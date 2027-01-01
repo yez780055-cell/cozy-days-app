@@ -113,3 +113,9 @@ node island/link.check.mjs
 node island/build.mjs --demo
 node island/link-demo.check.mjs
 ```
+
+## 手账转场
+
+`node island/build.mjs --journal` 输出 `artifacts/CozyDays-Journal.html`。支持 WebGL 2，使用内存示例数据。打开手账、勾选一项、返回小岛，检查封面、纸页、花径和全景。减少动态或暂停时跳过镜头。原三项模拟版仍用 --demo。
+
+运行 `node island/journal.test.mjs` 验证转场状态，构建手账后运行 `node island/journal.check.mjs` 验证离线版点按和关键帧。真实页面用 `node island/link.check.mjs` 在隔离浏览器内检查，默认启用减少动态。详见[待办规则](INTEGRATION.md#e16-待办手账)。

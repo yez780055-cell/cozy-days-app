@@ -1,3 +1,5 @@
+import {journalDemo} from './journal-demo.js'
+import {journal} from './journal.js'
 import {demoControls} from './link-demo.js'
 import {lifeGarden} from './life.js'
 import {soundscape} from './ambience.js'
@@ -231,7 +233,8 @@ cycle.onchange=()=>{
 preset(0)
 const embedded=import.meta.env.DEV&&window.parent!==window&&new URLSearchParams(location.search).get('embedded')==='1'
 let suspended=false,signals={shoots:0,flowers:0,memory:'quiet',pearl:false}
-const demo=import.meta.env.MODE==='link-demo'
+const bookDemo=import.meta.env.MODE==='journal-demo'
+const demo=bookDemo||import.meta.env.MODE==='link-demo'
 const gardenView=embedded||demo?lifeGarden(scene,model):null
 if(embedded){
   document.body.classList.add('embedded')
@@ -241,7 +244,11 @@ if(embedded){
   inputs.hour.value=new Date().getHours()
   updateLabel()
 }
+const diary=embedded||demo?journal(scene,camera,controls,model.terrain,()=>setFocus(0),
+  ()=>!pause.checked&&!reduced.matches&&!document.hidden&&!renderer.getContext().isContextLost()):null
+let beforeBook=signals
 function draw(delta,now=0){
+  diary?.step(now)
   checkDate()
   renderer.info.reset()
   const dt=Math.min(.12,delta)
@@ -315,7 +322,7 @@ function draw(delta,now=0){
   distant(t,haze,quality.value,focus.selectedIndex===8)
   if(gardenView){
     u.pearl.value=signals.pearl?1:0
-    gardenView(signals,u,dt,instant)
+    gardenView(diary?.revealing?beforeBook:signals,u,dt,instant)
   }
   reflectWater(profile.mirror)
   if(t-lastShadow>=profile.interval||lastShadow<0||instant&&dirty){renderer.shadowMap.needsUpdate=true;lastShadow=t}
@@ -333,7 +340,7 @@ reduced.addEventListener('change',event=>{
 })
 document.addEventListener('visibilitychange',()=>{last=0;resetMeter();dirty=true})
 function frame(now){
-  if(!suspended&&!document.hidden&&(dirty||(!pause.checked&&now>=nextFrameAt-.5))){
+  if((!suspended||diary?.moving)&&!document.hidden&&(diary?.moving||dirty||(!pause.checked&&now>=nextFrameAt-.5))){
     // Retain fractional time across display ticks. Drop missed frames rather
     // than catching up after changing tabs or a long compilation stall.
     const period=1000/profile.fps
@@ -409,7 +416,20 @@ window.onkeydown=e=>{
   if(e.key==='h')document.querySelector('.overlay').toggleAttribute('hidden')
   if(e.key==='g')download()
 }
-if(demo){
+const journalApi={
+    start(open,done){
+      if(open)beforeBook=signals
+      syncInspection()
+      diary.begin(open,signals.flowers,done)
+      dirty=true
+    },
+    complete:()=>diary.complete(),
+    stop:()=>diary.stop(),
+  }
+if(bookDemo){
+  cycle.checked=false
+  journalDemo(journalApi,next=>{signals=next;dirty=true},hidden=>{suspended=hidden;last=0})
+}else if(demo){
   cycle.checked=false
   demoControls(next=>{signals=next;dirty=true},setFocus)
 }
@@ -419,6 +439,7 @@ requestAnimationFrame(frame)
 main.dataset.triangles=renderer.info.render.triangles
 
 if(embedded){
+  window.cozyJournal=journalApi
   window.cozyRender=(snapshot,hidden)=>{
     signals=snapshot
     suspended=hidden

@@ -11,3 +11,26 @@
 .island-trial nav button + button {border-left:1px solid #72859b47}
 .island-trial nav small {font-size:11px}
 .island-trial button:active {opacity:.65}
+
+.world-home.is-receded .island-trial :is(nav,.island-trial-tools) {visibility:hidden}
+.island-journal {
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  padding:max(14px,env(safe-area-inset-top)) 0 max(10px,env(safe-area-inset-bottom));
+  color:#523b26;
+}
+.island-journal--open {
+  background:linear-gradient(90deg,#975b3f38,transparent 6%,transparent 98%,#95593014),
+    repeating-linear-gradient(transparent 0 29px,#ae815414 29px 30px),#fff6df;
+  border-inline:5px solid #355d50;
+  box-shadow:inset 4px 0 #e0c899,inset -2px 0 #e0c899;
+}
+.island-journal>button {align-self:flex-start;margin-left:16px;padding:0 13px;min-height:44px;border:0;border-radius:24px;font-size:14px;background:#fffaebee;color:#345448}
+.island-journal--open>button {background:transparent}
+.island-journal>header {display:flex;align-items:center;justify-content:space-between;margin:6px 15px 8px 21px;padding-bottom:10px;border-bottom:1px solid #bf996c87;color:#36584d}
+.island-journal>header strong {font:600 23px 'Songti SC',serif;letter-spacing:.08em}
+.island-journal>header span {font-size:12px}
+.island-journal--closing>button {visibility:hidden}
+@media(prefers-reduced-motion:no-preference){
+  .island-journal--open {animation:journal-ink .18s ease-out}
+  @keyframes journal-ink {from{opacity:0}}
+}

@@ -6,13 +6,16 @@ import { World25dStage } from '../world/World25dStage';
 import { islandSignals, type IslandSignals } from './islandSignals';
 import './island-stage.css';
 
+import type { Journal } from '../world/WorldFocusShell';
+
 type Stage = Window & {
+  cozyJournal?: Journal;
   cozyRender?: (signals: IslandSignals, suspended: boolean) => void;
 };
 type Props = {
   summary: WorldSummary;
   receded: boolean;
-  onSelectZone: (zone: WorldZone) => void;
+  onSelectZone: (zone: WorldZone, journal?: Journal) => void;
 };
 
 export default function IslandStage({ summary, receded, onSelectZone }: Props) {
@@ -43,7 +46,7 @@ export default function IslandStage({ summary, receded, onSelectZone }: Props) {
   }, [stage, shoots, flowers, memory, pearl, receded]);
 
   const slot = stage?.document.getElementById('privacy-slot');
-  if (fallback) return <World25dStage summary={summary} receded={receded} onSelectZone={onSelectZone} />;
+  if (fallback) return <World25dStage summary={summary} receded={receded} onSelectZone={zone => onSelectZone(zone)} />;
   return <div className="island-trial">
     <iframe style={editing ? { zIndex: 50 } : undefined} title="云岛景观" ref={frame} src="/island/?embedded=1" onLoad={() => {
       const child = frame.current?.contentWindow as Stage | undefined;
@@ -65,7 +68,7 @@ export default function IslandStage({ summary, receded, onSelectZone }: Props) {
       <small>开启后，今天有实际经期记录时，池水会呈现珠光。旁人可能看到，关闭即恢复。</small>
     </>, slot)}
     <nav aria-label="云岛功能">
-      <button type="button" onClick={() => onSelectZone('todo')}>
+      <button type="button" onClick={() => onSelectZone('todo', stage?.cozyJournal)}>
         <BookOpen />待办 <small>{summary.todo.done}/{summary.todo.total}</small>
       </button>
       <button type="button" onClick={() => onSelectZone('period')}><Droplet />生理期</button>

@@ -1,3 +1,4 @@
+import type { Journal } from '../../world/WorldFocusShell';
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { Plus, SlidersHorizontal, X } from 'lucide-react';
 import { Button } from '../../components/Button';
@@ -35,7 +36,7 @@ function defaultGreetingIndex(): number {
 
 export function HomePage({ islandSummary, onNavigate, onSettings, startup, receded = false, onInitialReady }: {
   islandSummary?: WorldSummary;
-  onNavigate: (page: Destination, add?: boolean, all?: boolean, originRect?: WorldZoneOriginRect) => void;
+  onNavigate: (page: Destination, add?: boolean, all?: boolean, originRect?: WorldZoneOriginRect, journal?: Journal) => void;
   onSettings: () => void;
   startup?: HomeStartup;
   receded?: boolean;
@@ -296,7 +297,7 @@ export function HomePage({ islandSummary, onNavigate, onSettings, startup, reced
         {IslandStage && islandSummary ? (
           <Suspense fallback={<p role="status">正在打开云岛…</p>}>
             <IslandStage summary={islandSummary} receded={receded}
-              onSelectZone={zone => onNavigate(zone, false, true)} />
+              onSelectZone={(zone, journal) => onNavigate(zone, false, true, undefined, journal)} />
           </Suspense>
         ) : <World25dStage
           summary={worldSummary}

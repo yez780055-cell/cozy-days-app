@@ -22,22 +22,26 @@ export type InitialDialog = 'add' | 'edit' | 'delete' | 'undo' | undefined;
 export default function TodoPage({
   initialDialog,
   initialAll = true,
+  onTodayComplete,
 }: {
   initialDialog?: InitialDialog;
   initialAll?: boolean;
+  onTodayComplete?: () => void;
 }) {
   const store = useTodos();
-  return <TodoView store={store} initialDialog={initialDialog} initialAll={initialAll}/>;
+  return <TodoView store={store} initialDialog={initialDialog} initialAll={initialAll} onTodayComplete={onTodayComplete}/>;
 }
 
 export function TodoView({
   store,
   initialDialog,
   initialAll = true,
+  onTodayComplete,
 }: {
   store: TodoStore;
   initialDialog?: InitialDialog;
   initialAll?: boolean;
+  onTodayComplete?: () => void;
 }) {
   const savedSession = getPageSession('todo');
   const [date, setDate] = useState(() => {
@@ -146,6 +150,7 @@ export function TodoView({
     const snapshot = todoBaseline(todo);
     const success = await store.complete(todo.id, !todo.completed, snapshot);
     if (success) {
+      if (!todo.completed && !todo.unscheduled && todo.date === todayKey()) onTodayComplete?.();
       recordTodoUndo(snapshot, {...snapshot, completed: !todo.completed}, todo.completed ? '已恢复待办' : '已完成待办', 'toggle');
     }
     return success;

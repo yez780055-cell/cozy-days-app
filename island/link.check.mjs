@@ -3,7 +3,7 @@ import {mkdirSync} from 'node:fs'
 import {chromium} from 'playwright'
 import {createServer} from 'vite'
 process.env.VITE_CLOUDBASE_ENABLED='false'
-const server=await createServer({server:{host:'127.0.0.1',port:0,open:false,watch:null},logLevel:'error'})
+const server=await createServer({server:{host:'127.0.0.1',port:0,open:false,watch:null,hmr:false},logLevel:'error'})
 let browser
 try{
   await server.listen()
@@ -36,12 +36,29 @@ try{
   await page.screenshot({path:'artifacts/link/home.png'})
   await nav.getByRole('button',{name:/待办/}).click()
   await page.getByRole('region',{name:'待办页面'}).waitFor()
-  await byName('更多操作：浇花').click()
-  await byName('完成：浇花').click()
+  await page.locator('.island-journal--open').waitFor()
+  await page.screenshot({path:'artifacts/link/journal.png'})
+  await byName('编辑：浇花').click()
+  const editor=page.getByRole('dialog',{name:'编辑待办'})
+  await editor.getByRole('textbox',{name:'待办内容'}).fill('给薄荷浇水')
+  await editor.getByRole('button',{name:'保存',exact:true}).click()
+  async function finish(){
+    await byName('更多操作：给薄荷浇水').click()
+    await byName('完成：给薄荷浇水').click()
+  }
+  await finish()
+  await byName('撤销').last().click()
+  await byName('编辑：给薄荷浇水').waitFor()
+  await page.waitForFunction(()=>window.snapshot.state.flowers===0)
+  await finish()
   await page.waitForFunction(()=>window.snapshot?.state.flowers===1&&window.snapshot.hidden)
   await page.goBack()
   await nav.waitFor()
-  console.log('todo complete and back')
+  console.log('todo edit, undo, complete and back')
+  await nav.getByRole('button',{name:/待办/}).click()
+  await page.locator('.island-journal>button').click()
+  await nav.waitFor()
+  console.log('journal back button')
   for(const [name,region] of [['生理期','生理期页面'],['纪念日','纪念日拱门画廊']]){
     await nav.getByRole('button',{name}).click()
     await page.getByRole('region',{name:region}).waitFor()

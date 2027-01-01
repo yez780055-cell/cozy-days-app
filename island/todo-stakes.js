@@ -2,45 +2,35 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { stepSpring } from './pond-calendar.js'
 
-const {sin,cos,abs,min,max,PI,hypot}=Math
+const {sin,abs,min,max,PI,hypot}=Math
 
-export const MAX_VISIBLE_STAKES=6
+export const VISIBLE_WINDOW=5.4
+const POOL_SIZE=10
+const STEP_Z=25
+const BASE_X=-36
+const TOP_Z=18
 
-// Sample up to 6 staggered slots flanking the real meadow stepping-stone path
-// from near-foreground up toward the main tree roots.
-export function stakeSlots(terrain,count=MAX_VISIBLE_STAKES){
-  const n=max(0,min(MAX_VISIBLE_STAKES,count))
-  if(!n)return []
-  const out=[]
-  for(let i=0;i<n;i++){
-    const f=n===1?.45:i/(n-1)
-    // Stay along the open sunlit stepping-stone path ahead of low tree branches.
-    const t=T.MathUtils.lerp(.56,.02,f)
-    const cx=-129-52*sin(PI*t)+66*t*t
-    const cz=111-254*t
-    // Tangent along the path to offset cleanly left/right of the stones.
-    const dx=-52*PI*cos(PI*t)+132*t
-    const dz=-254
-    const len=max(1,hypot(dx,dz))
-    const nx=-dz/len,nz=dx/len
-    const side=i%2===0?-1:1
-    const offset=35+((i%2)*4)
-    const x=cx+nx*side*offset
-    const z=cz+nz*side*offset
-    const y=terrain.height(x,z)
-    out.push({
-      slot:i,
-      x,
-      y,
-      z,
-      side,
-      // Flower grows slightly toward the path edge beside each wooden stake.
-      flowerX:x-nx*side*13,
-      flowerZ:z-nz*side*13,
-      flowerY:terrain.height(x-nx*side*13,z-nz*side*13),
-    })
-  }
-  return out
+// Compute edge scale & opacity for a continuous slot index relative to scroll:
+// - inside [0.25, VISIBLE_WINDOW - 0.35]: full scale 1.0
+// - sliding past top (< 0.25): smoothly shrinks to 0 before disappearing at -1.05
+// - sliding past bottom (> VISIBLE_WINDOW - 0.35): smoothly shrinks to 0 at VISIBLE_WINDOW + 0.9
+export function edgeVisibility(slotPos){
+  const topShrink=T.MathUtils.smoothstep(slotPos,-1.05,.25)
+  const botShrink=1-T.MathUtils.smoothstep(slotPos,VISIBLE_WINDOW-.35,VISIBLE_WINDOW+.95)
+  const scale=max(0,min(1,topShrink*botShrink))
+  return {scale,visible:scale>.015}
+}
+
+// Compute ground-hugging horizontal stake placement on the open sunlit meadow.
+export function stakePosition(terrain,slotPos){
+  const z=TOP_Z+slotPos*STEP_Z
+  // Subtle gentle curve on the open central meadow beside the stone path.
+  const x=BASE_X-5*sin(slotPos*.42)
+  const y=terrain.height(x,z)+7.5
+  const flowerX=x+62
+  const flowerZ=z+1
+  const flowerY=terrain.height(flowerX,flowerZ)
+  return {x,y,z,flowerX,flowerZ,flowerY}
 }
 
 const CAT_COLORS={
@@ -55,128 +45,134 @@ function catPalette(categoryId){
   return CAT_COLORS[categoryId]||CAT_COLORS.default
 }
 
-function wrapLines(ctx,text,maxWidth,maxLines=2){
-  const chars=[...(text||'未命名待办')]
-  const lines=[]
-  let cur=''
-  for(const ch of chars){
-    const test=cur+ch
-    if(ctx.measureText(test).width>maxWidth&&cur){
-      lines.push(cur)
-      cur=ch
-      if(lines.length===maxLines-1)break
-    }else{
-      cur=test
-    }
+function truncateText(ctx,text,maxWidth){
+  const raw=(text||'未命名待办').trim()
+  if(ctx.measureText(raw).width<=maxWidth)return raw
+  let out=raw
+  while(out.length>1&&ctx.measureText(out+'…').width>maxWidth){
+    out=out.slice(0,-1)
   }
-  if(lines.length<maxLines&&cur)lines.push(cur)
-  // Append ellipsis if truncated.
-  const used=lines.join('').length
-  if(used<chars.length&&lines.length){
-    let last=lines[lines.length-1]
-    while(last.length>1&&ctx.measureText(last+'…').width>maxWidth)last=last.slice(0,-1)
-    lines[lines.length-1]=last+'…'
-  }
-  return lines
+  return out+'…'
 }
 
-function drawSignCanvas(canvas,item){
+function drawFrontCanvas(canvas,item){
+  const c=canvas.getContext('2d')
+  const w=canvas.width,h=canvas.height
+  c.clearRect(0,0,w,h)
+  const pal=catPalette(item.categoryId)
+
+  // Warm hinoki/bamboo wood surface with subtle grain lines.
+  c.fillStyle=item.selected?'#fffdf5':'#f8eed8'
+  c.fillRect(0,0,w,h)
+  c.fillStyle='rgba(155, 118, 72, 0.06)'
+  for(let y=8;y<h;y+=12)c.fillRect(0,y,w,2)
+
+  // Left lacquered category tip (omikuji / wooden slip look).
+  c.fillStyle=pal.accent
+  c.fillRect(0,0,28,h)
+
+  // Subtle decorative notch line near the lacquer band.
+  c.fillStyle='rgba(255,255,255,0.45)'
+  c.fillRect(28,0,3,h)
+
+  // Selected ring accent border
+  if(item.selected){
+    c.strokeStyle='#335c4c'
+    c.lineWidth=8
+    c.strokeRect(4,4,w-8,h-8)
+  }else{
+    c.strokeStyle='rgba(116, 88, 56, 0.22)'
+    c.lineWidth=3
+    c.strokeRect(1.5,1.5,w-3,h-3)
+  }
+
+  // Title text horizontally along the wooden slip.
+  c.fillStyle='#24382f'
+  c.font='700 38px system-ui,-apple-system,sans-serif'
+  c.textBaseline='middle'
+  const textX=50
+  const maxW=w-textX-64
+  c.fillText(truncateText(c,item.text,maxW),textX,h/2+1)
+
+  // Right end subtle dot indicator
+  c.beginPath()
+  c.arc(w-32,h/2,10,0,PI*2)
+  c.strokeStyle=pal.accent
+  c.lineWidth=3.5
+  c.stroke()
+}
+
+function drawBackCanvas(canvas,item){
   const c=canvas.getContext('2d')
   const w=canvas.width,h=canvas.height
   c.clearRect(0,0,w,h)
 
-  const pal=catPalette(item.categoryId)
-  // Warm paper-wood face; subtle sage wash when completed.
-  c.fillStyle=item.completed?'#eef6f0':'#fffaf0'
+  // Soft sage-tinted finished wooden back face.
+  c.fillStyle='#e4f1e8'
   c.fillRect(0,0,w,h)
+  c.fillStyle='#3b7a5e'
+  c.fillRect(0,0,28,h)
 
-  // Top category accent bar
-  c.fillStyle=pal.accent
-  c.fillRect(0,0,w,14)
-
-  // Selected highlight border
   if(item.selected){
     c.strokeStyle='#335c4c'
-    c.lineWidth=10
-    c.strokeRect(5,5,w-10,h-10)
+    c.lineWidth=8
+    c.strokeRect(4,4,w-8,h-8)
   }else{
-    c.strokeStyle='rgba(75, 98, 86, 0.18)'
-    c.lineWidth=4
-    c.strokeRect(2,2,w-4,h-4)
+    c.strokeStyle='rgba(59, 122, 94, 0.28)'
+    c.lineWidth=3
+    c.strokeRect(1.5,1.5,w-3,h-3)
   }
 
-  // Left check circle
-  const cx=42,cy=h/2+6,cr=18
+  // Checkmark seal on the left
+  const cx=60,cy=h/2
   c.beginPath()
-  c.arc(cx,cy,cr,0,PI*2)
-  if(item.completed){
-    c.fillStyle='#3b7a5e'
-    c.fill()
-    c.strokeStyle='#fffaf2'
-    c.lineWidth=4.5
-    c.lineCap='round'
-    c.lineJoin='round'
-    c.beginPath()
-    c.moveTo(cx-7,cy+1)
-    c.lineTo(cx-1.5,cy+6.5)
-    c.lineTo(cx+8.5,cy-6)
-    c.stroke()
-  }else{
-    c.strokeStyle=pal.accent
-    c.lineWidth=3.8
-    c.stroke()
-  }
+  c.arc(cx,cy,18,0,PI*2)
+  c.fillStyle='#3b7a5e'
+  c.fill()
+  c.strokeStyle='#fffaf2'
+  c.lineWidth=4.5
+  c.lineCap='round'
+  c.lineJoin='round'
+  c.beginPath()
+  c.moveTo(cx-7,cy+1)
+  c.lineTo(cx-1.5,cy+6.5)
+  c.lineTo(cx+8.5,cy-6)
+  c.stroke()
 
-  // Title text
-  c.fillStyle=item.completed?'#6b7f75':'#23382f'
-  c.font='700 28px system-ui,-apple-system,sans-serif'
+  // Title with gentle strikethrough
+  c.fillStyle='#4e6b5e'
+  c.font='600 36px system-ui,-apple-system,sans-serif'
   c.textBaseline='middle'
-  const textX=76
-  const maxW=w-textX-18
-  const lines=wrapLines(c,item.text,maxW,2)
-  const lineH=34
-  const startY=lines.length===1?cy:cy-lineH/2+2
-  lines.forEach((line,idx)=>{
-    const ly=startY+idx*lineH
-    c.fillText(line,textX,ly)
-    if(item.completed){
-      const tw=c.measureText(line).width
-      c.strokeStyle='#6b7f75'
-      c.lineWidth=2.5
-      c.beginPath()
-      c.moveTo(textX,ly+1)
-      c.lineTo(textX+tw,ly+1)
-      c.stroke()
-    }
-  })
+  const textX=94
+  const maxW=w-textX-26
+  const txt=truncateText(c,item.text,maxW)
+  c.fillText(txt,textX,cy+1)
+  const tw=c.measureText(txt).width
+  c.strokeStyle='#5a7a6c'
+  c.lineWidth=3
+  c.beginPath()
+  c.moveTo(textX,cy+2)
+  c.lineTo(textX+tw,cy+2)
+  c.stroke()
 }
 
 function buildFlowerMesh(){
   const root=new T.Group()
   const stemMat=new T.MeshStandardMaterial({color:0x588642,roughness:.75,emissive:0x1b3314,emissiveIntensity:.35})
-  const stem=new T.Mesh(new T.CylinderGeometry(.9,1.25,13,7),stemMat)
-  stem.position.y=6.5
+  const stem=new T.Mesh(new T.CylinderGeometry(.8,1.15,10,7),stemMat)
+  stem.position.y=5
   stem.castShadow=true
   root.add(stem)
 
-  const leafGeo=new T.SphereGeometry(1,8,6)
-  for(const side of [-1,1]){
-    const leaf=new T.Mesh(leafGeo,stemMat)
-    leaf.scale.set(3.2,.9,5.5)
-    leaf.position.set(side*3.2,5.8,side*1.2)
-    leaf.rotation.set(-.55,side*1.1,0)
-    root.add(leaf)
-  }
-
   const head=new T.Group()
-  head.position.y=13.2
+  head.position.y=10.5
   root.add(head)
 
   const petalMat=new T.MeshStandardMaterial({
     color:0xffcf9c,
     roughness:.45,
     emissive:0x5e4124,
-    emissiveIntensity:.38,
+    emissiveIntensity:.4,
   })
   const petalGeo=new T.SphereGeometry(1,8,6)
   const petals=[]
@@ -184,8 +180,8 @@ function buildFlowerMesh(){
     const pivot=new T.Group()
     pivot.rotation.y=(k*PI*2)/6
     const p=new T.Mesh(petalGeo,petalMat)
-    p.scale.set(2.3,1.1,4.8)
-    p.position.set(0,1.2,3.4)
+    p.scale.set(2.1,1,4.3)
+    p.position.set(0,1,3.1)
     pivot.add(p)
     head.add(pivot)
     petals.push(pivot)
@@ -197,8 +193,8 @@ function buildFlowerMesh(){
     emissive:0x78500b,
     emissiveIntensity:.55,
   })
-  const core=new T.Mesh(new T.SphereGeometry(2.4,10,8),coreMat)
-  core.position.y=1.2
+  const core=new T.Mesh(new T.SphereGeometry(2.1,10,8),coreMat)
+  core.position.y=1.1
   head.add(core)
 
   return {root,head,petals,petalMat,core}
@@ -210,69 +206,105 @@ export function todoStakes(scene,camera,controls,terrain,domElement,reset,canMov
   group.visible=false
   scene.add(group)
 
-  const postGeo=new T.CylinderGeometry(1.7,2.1,22,10)
-  const postMat=new T.MeshStandardMaterial({color:0x8a6440,roughness:.8,emissive:0x2b1e12,emissiveIntensity:.32})
-  const boardGeo=new RoundedBoxGeometry(52,25,3.8,3,1.8)
-  const boardMat=new T.MeshStandardMaterial({color:0x9e7750,roughness:.72,emissive:0x322316,emissiveIntensity:.3})
-  const faceGeo=new T.PlaneGeometry(49,22.5)
-  const hitGeo=new T.BoxGeometry(58,34,18)
+  // Slender horizontal wooden slip lying flat on the meadow grass.
+  const slipGeo=new RoundedBoxGeometry(108,4.6,18,3,1.8)
+  const slipMat=new T.MeshStandardMaterial({
+    color:0xd8bc94,
+    roughness:.66,
+    metalness:.03,
+    emissive:0x3f3222,
+    emissiveIntensity:.32,
+  })
+  const faceGeo=new T.PlaneGeometry(104,15.6)
+  const hitGeo=new T.BoxGeometry(118,16,23)
   const hitMat=new T.MeshBasicMaterial({visible:false})
 
   const hitTargets=[]
-  const slots=[]
+  const pool=[]
 
-  for(let i=0;i<MAX_VISIBLE_STAKES;i++){
+  for(let i=0;i<POOL_SIZE;i++){
     const pivot=new T.Group()
     pivot.visible=false
 
-    const stakeGroup=new T.Group()
-    pivot.add(stakeGroup)
+    const slipGroup=new T.Group()
+    pivot.add(slipGroup)
 
-    const post=new T.Mesh(postGeo,postMat)
-    post.position.y=10
-    post.castShadow=true
-    post.receiveShadow=true
-    stakeGroup.add(post)
+    const body=new T.Mesh(slipGeo,slipMat)
+    body.castShadow=true
+    body.receiveShadow=true
+    slipGroup.add(body)
 
-    const boardPivot=new T.Group()
-    boardPivot.position.y=24
-    stakeGroup.add(boardPivot)
+    const frontCanvas=document.createElement('canvas')
+    frontCanvas.width=512
+    frontCanvas.height=96
+    const frontTex=new T.CanvasTexture(frontCanvas)
+    frontTex.colorSpace=T.SRGBColorSpace
+    const frontFace=new T.Mesh(faceGeo,new T.MeshBasicMaterial({map:frontTex}))
+    frontFace.rotation.x=-PI/2
+    frontFace.position.y=2.42
+    slipGroup.add(frontFace)
 
-    const board=new T.Mesh(boardGeo,boardMat)
-    board.castShadow=true
-    board.receiveShadow=true
-    boardPivot.add(board)
-
-    const canvas=document.createElement('canvas')
-    canvas.width=320
-    canvas.height=148
-    const tex=new T.CanvasTexture(canvas)
-    tex.colorSpace=T.SRGBColorSpace
-    const faceMat=new T.MeshBasicMaterial({map:tex})
-    const face=new T.Mesh(faceGeo,faceMat)
-    face.position.z=2.05
-    boardPivot.add(face)
+    const backCanvas=document.createElement('canvas')
+    backCanvas.width=512
+    backCanvas.height=96
+    const backTex=new T.CanvasTexture(backCanvas)
+    backTex.colorSpace=T.SRGBColorSpace
+    const backFace=new T.Mesh(faceGeo,new T.MeshBasicMaterial({map:backTex}))
+    // Rotate so when the wooden slip flips 180° around X, backFace reads upright!
+    backFace.rotation.x=PI/2
+    backFace.position.y=-2.42
+    slipGroup.add(backFace)
 
     const hit=new T.Mesh(hitGeo,hitMat)
-    hit.position.y=22
-    hit.userData.slotIndex=i
-    stakeGroup.add(hit)
+    hit.userData.poolIndex=i
+    slipGroup.add(hit)
     hitTargets.push(hit)
 
     const flower=buildFlowerMesh()
     pivot.add(flower.root)
 
     group.add(pivot)
-    slots.push({
-      pivot,stakeGroup,boardPivot,canvas,tex,flower,hit,
-      x:0,y:0,z:0,
-      flowerDx:0,flowerDy:0,flowerDz:0,
-      id:null,completed:false,selected:false,sig:'',
-      pop:{v:0,vel:0,target:0},
-      bounce:{v:0,vel:0,target:0},
-      bloom:{v:0,vel:0,target:0},
-      delay:0,
+    pool.push({
+      pivot,slipGroup,frontCanvas,frontTex,backCanvas,backTex,flower,hit,
+      itemIndex:-1,
+      itemId:null,
+      sig:'',
     })
+  }
+
+  // Per-item spring state keyed by todo id so scrolling never loses flip/pull animation.
+  const itemSprings=new Map()
+  function ensureSpring(item,index,isNewBatch){
+    let st=itemSprings.get(item.id)
+    if(!st){
+      st={
+        pop:{v:0,vel:0,target:1},
+        pull:{v:0,vel:0,target:item.selected?1:0},
+        flip:{v:item.completed?1:0,vel:0,target:item.completed?1:0},
+        bloom:{v:item.completed?1:0,vel:0,target:item.completed?1:0},
+        delay:isNewBatch?.03+min(index,6)*.045:0,
+        completed:!!item.completed,
+        selected:!!item.selected,
+      }
+      itemSprings.set(item.id,st)
+      return st
+    }
+    if(isNewBatch){
+      st.pop.v=0;st.pop.vel=0;st.pop.target=1
+      st.delay=.03+min(index,6)*.045
+    }else{
+      st.pop.target=1
+    }
+    st.pull.target=item.selected?1:0
+    if(st.completed!==!!item.completed){
+      st.completed=!!item.completed
+      st.flip.target=st.completed?1:0
+      st.flip.vel=st.completed?6:-6
+      st.bloom.target=st.completed?1:0
+      st.bloom.vel=st.completed?7:-4
+    }
+    st.selected=!!item.selected
+    return st
   }
 
   let active=false
@@ -280,113 +312,119 @@ export function todoStakes(scene,camera,controls,terrain,domElement,reset,canMov
   let awaitCam=false
   let onSelectCb=null
   let closeDoneCb=null
-  let currentCount=0
+  let items=[]
   let currentBatchKey=''
+  let scroll=0
+  let scrollTarget=0
+  let scrollVel=0
   let origin=null
   let camT=0,camFrom=0,camTo=0,camStart=0,camDur=720,camMoving=false
-  const pathTarget=new T.Vector3(-154,18,52)
-  const pathOffset=new T.Vector3(260,1040,1260)
+
+  // High-angle meadow view so horizontal slips read cleanly with zero canopy occlusion.
+  const pathTarget=new T.Vector3(-34,14,82)
+  const pathOffset=new T.Vector3(50,1520,760)
   const tmpOffset=new T.Vector3(),tmpHome=new T.Vector3()
   const raycaster=new T.Raycaster(),pointer=new T.Vector2()
-  let downPos=null
+
+  // Pointer drag scrolling + tap picking (1a: tap slip to pull out, tap empty grass to put back).
+  let drag=null
+
+  function maxScroll(){
+    return max(0,items.length-5)
+  }
 
   function fitZoom(){
     const w=camera.right*2,h=camera.top*2
-    return Math.min(w/250,h/440)
+    return Math.min(w/188,h/350)
   }
 
   function applyState(state,forcePop){
-    const items=Array.isArray(state?.items)?state.items.slice(0,MAX_VISIBLE_STAKES):[]
+    const nextItems=Array.isArray(state?.items)?state.items:[]
     const batchKey=state?.batchKey||''
     const isNewBatch=forcePop||batchKey!==currentBatchKey
     currentBatchKey=batchKey
-    currentCount=items.length
-    const placements=stakeSlots(terrain,currentCount)
+    items=nextItems
 
-    for(let i=0;i<MAX_VISIBLE_STAKES;i++){
-      const s=slots[i]
-      if(i>=currentCount){
-        s.pivot.visible=false
-        s.id=null
-        s.pop.target=0
-        continue
-      }
-      const item=items[i]
-      const place=placements[i]
-      const prevId=s.id
-      const prevCompleted=s.completed
-      const prevSelected=s.selected
-      const sig=`${item.id}|${item.text}|${item.completed?1:0}|${item.selected?1:0}|${item.categoryId||''}`
-
-      s.x=place.x
-      s.y=place.y
-      s.z=place.z
-      s.flowerDx=place.flowerX-place.x
-      s.flowerDy=place.flowerY-place.y
-      s.flowerDz=place.flowerZ-place.z
-      s.id=item.id
-      s.completed=!!item.completed
-      s.selected=!!item.selected
-
-      const pal=catPalette(item.categoryId)
-      s.flower.petalMat.color.setHex(pal.petal)
-
-      if(s.sig!==sig){
-        s.sig=sig
-        drawSignCanvas(s.canvas,item)
-        s.tex.needsUpdate=true
-      }
-
-      if(isNewBatch||prevId!==item.id){
-        s.pop.v=0
-        s.pop.vel=0
-        s.pop.target=1
-        s.bounce.v=0
-        s.bounce.vel=0
-        s.bloom.v=s.completed?1:0
-        s.bloom.vel=0
-        s.bloom.target=s.completed?1:0
-        s.delay=.03+i*.05
-      }else{
-        s.pop.target=1
-        s.bloom.target=s.completed?1:0
-        if(prevCompleted!==s.completed){
-          s.bounce.vel=max(s.bounce.vel,s.completed?13:8.5)
-          s.bloom.vel=s.completed?8:-4
-        }else if(!prevSelected&&s.selected){
-          s.bounce.vel=max(s.bounce.vel,7.5)
-        }
-      }
-      s.pivot.visible=!awaitCam
+    const keepIds=new Set(items.map(it=>it.id))
+    for(const id of itemSprings.keys()){
+      if(!keepIds.has(id))itemSprings.delete(id)
     }
+
+    if(isNewBatch){
+      scroll=0
+      scrollTarget=0
+      scrollVel=0
+    }else{
+      const limit=maxScroll()
+      if(scrollTarget>limit)scrollTarget=limit
+      if(scrollTarget<0)scrollTarget=0
+    }
+
+    items.forEach((item,idx)=>{
+      ensureSpring(item,idx,isNewBatch)
+    })
   }
 
   function onPointerDown(e){
     if(!active||closing||awaitCam||e.button>0)return
-    downPos={x:e.clientX,y:e.clientY}
+    drag={x:e.clientX,y:e.clientY,lastY:e.clientY,moved:false,time:performance.now()}
+    scrollVel=0
+  }
+
+  function onPointerMove(e){
+    if(!active||closing||awaitCam||!drag)return
+    const dy=e.clientY-drag.lastY
+    const totalMove=hypot(e.clientX-drag.x,e.clientY-drag.y)
+    if(totalMove>6)drag.moved=true
+    if(drag.moved&&items.length>0){
+      // Drag finger UP (negative dy) scrolls list DOWN (increases scrollTarget) so upper slips shrink & vanish.
+      const deltaSlots=-dy/56
+      scrollTarget+=deltaSlots
+      const limit=maxScroll()
+      // Soft rubber-band resistance past ends.
+      if(scrollTarget<-.45)scrollTarget=-.45
+      if(scrollTarget>limit+.45)scrollTarget=limit+.45
+      scrollVel=deltaSlots*18
+    }
+    drag.lastY=e.clientY
   }
 
   function onPointerUp(e){
-    if(!active||closing||awaitCam||!downPos)return
-    const dx=e.clientX-downPos.x,dy=e.clientY-downPos.y
-    downPos=null
-    if(hypot(dx,dy)>10)return
+    if(!active||closing||awaitCam||!drag)return
+    const wasDrag=drag.moved
+    drag=null
+    // Clamp rubber-band back to valid scroll range on release.
+    scrollTarget=T.MathUtils.clamp(scrollTarget,0,maxScroll())
+    if(wasDrag)return
+
     const rect=domElement.getBoundingClientRect()
     pointer.x=((e.clientX-rect.left)/rect.width)*2-1
     pointer.y=-((e.clientY-rect.top)/rect.height)*2+1
     raycaster.setFromCamera(pointer,camera)
-    const activeHits=hitTargets.slice(0,currentCount)
+    const activeHits=pool.filter(p=>p.pivot.visible&&p.itemId!==null).map(p=>p.hit)
     const hits=raycaster.intersectObjects(activeHits,false)
-    if(!hits.length)return
-    const idx=hits[0].object.userData.slotIndex
-    const s=slots[idx]
-    if(!s||s.id===null)return
-    s.bounce.vel=9.5
-    onSelectCb?.(s.id)
+    if(!hits.length){
+      // 1a: tapping empty grass puts the pulled slip back cleanly.
+      onSelectCb?.(null)
+      return
+    }
+    const pIdx=hits[0].object.userData.poolIndex
+    const slot=pool[pIdx]
+    if(!slot||slot.itemId===null)return
+    onSelectCb?.(slot.itemId)
+  }
+
+  function onWheel(e){
+    if(!active||closing||awaitCam)return
+    e.preventDefault()
+    scrollTarget=T.MathUtils.clamp(scrollTarget+e.deltaY/120,0,maxScroll())
   }
 
   domElement.addEventListener('pointerdown',onPointerDown)
+  domElement.addEventListener('pointermove',onPointerMove)
   domElement.addEventListener('pointerup',onPointerUp)
+  domElement.addEventListener('pointercancel',()=>{drag=null;scrollTarget=T.MathUtils.clamp(scrollTarget,0,maxScroll())})
+  domElement.addEventListener('wheel',onWheel,{passive:false})
 
   function open(state,onSelect,onReady){
     onSelectCb=onSelect||null
@@ -394,6 +432,8 @@ export function todoStakes(scene,camera,controls,terrain,domElement,reset,canMov
     closeDoneCb=null
     active=true
     group.visible=true
+    // Disable OrbitControls drag while in meadow list so vertical swipe smoothly scrolls wooden slips.
+    controls.enabled=false
     if(!origin){
       origin={
         target:controls.target.clone(),
@@ -410,11 +450,8 @@ export function todoStakes(scene,camera,controls,terrain,domElement,reset,canMov
       camera.zoom=fitZoom()
       camera.updateProjectionMatrix()
       controls.update()
-      for(let i=0;i<currentCount;i++){
-        slots[i].delay=0
-        slots[i].pop.v=1
-        slots[i].pop.vel=0
-        slots[i].pivot.visible=true
+      for(const st of itemSprings.values()){
+        st.delay=0;st.pop.v=1;st.pop.vel=0
       }
       onReady?.()
       return
@@ -439,9 +476,11 @@ export function todoStakes(scene,camera,controls,terrain,domElement,reset,canMov
     closing=true
     awaitCam=false
     closeDoneCb=done||null
-    for(let i=0;i<currentCount;i++){
-      slots[i].pop.target=0
-      slots[i].delay=i*.02
+    let idx=0
+    for(const st of itemSprings.values()){
+      st.pop.target=0
+      st.pull.target=0
+      st.delay=(idx++)*.015
     }
     if(!canMove()){
       stop()
@@ -461,6 +500,10 @@ export function todoStakes(scene,camera,controls,terrain,domElement,reset,canMov
     awaitCam=false
     camMoving=false
     camT=0
+    drag=null
+    scroll=0
+    scrollTarget=0
+    scrollVel=0
     group.visible=false
     origin=null
     currentBatchKey=''
@@ -504,54 +547,107 @@ export function todoStakes(scene,camera,controls,terrain,domElement,reset,canMov
     }
 
     const stepDt=min(.05,max(.001,dt))
-    for(let i=0;i<currentCount;i++){
-      const s=slots[i]
-      if(awaitCam){
-        s.pivot.visible=false
-        moving=true
+
+    // Smooth scroll + gentle inertia decay.
+    if(!drag&&abs(scrollVel)>.02){
+      scrollTarget=T.MathUtils.clamp(scrollTarget+scrollVel*stepDt,0,maxScroll())
+      scrollVel*=Math.exp(-stepDt*7.5)
+      moving=true
+    }
+    const scrollDiff=scrollTarget-scroll
+    if(abs(scrollDiff)>1e-3){
+      scroll+=scrollDiff*min(1,stepDt*14)
+      moving=true
+    }else{
+      scroll=scrollTarget
+    }
+
+    if(awaitCam){
+      for(const p of pool)p.pivot.visible=false
+      return true
+    }
+
+    // Pick up to POOL_SIZE items around current scroll window.
+    const startIdx=max(0,Math.floor(scroll)-1)
+    const endIdx=min(items.length,startIdx+POOL_SIZE)
+
+    for(let slotIdx=0;slotIdx<POOL_SIZE;slotIdx++){
+      const p=pool[slotIdx]
+      const itemIdx=startIdx+slotIdx
+      if(itemIdx>=endIdx){
+        p.pivot.visible=false
+        p.itemId=null
         continue
       }
-      s.pivot.visible=true
-      if(s.delay>0){
-        s.delay-=stepDt
+      const item=items[itemIdx]
+      const st=ensureSpring(item,itemIdx,false)
+      const slotPos=itemIdx-scroll
+      const edge=edgeVisibility(slotPos)
+
+      if(!edge.visible){
+        p.pivot.visible=false
+        p.itemId=null
+        continue
+      }
+
+      if(st.delay>0){
+        st.delay-=stepDt
         moving=true
       }else{
-        if(stepSpring(s.pop,stepDt,270,14))moving=true
+        if(stepSpring(st.pop,stepDt,280,15))moving=true
       }
-      if(stepSpring(s.bounce,stepDt,330,14))moving=true
-      if(stepSpring(s.bloom,stepDt,240,13))moving=true
+      if(stepSpring(st.pull,stepDt,260,16))moving=true
+      if(stepSpring(st.flip,stepDt,210,15))moving=true
+      if(stepSpring(st.bloom,stepDt,240,13))moving=true
 
-      const pop=max(0,s.pop.v)
-      const hover=s.selected?3.6+sin(simTime*3.6)*.9:0
-      const bounceY=s.bounce.v*2.4
-      const y=T.MathUtils.lerp(s.y-24,s.y,pop)+hover+bounceY
-
-      const velScale=T.MathUtils.clamp(s.pop.vel*.024+s.bounce.vel*.026,-.2,.26)
-      const baseScale=s.selected?1.1:1
-      const scaleXZ=max(.001,pop*baseScale*(1-velScale*.5))
-      const scaleY=max(.001,pop*baseScale*(1+velScale))
-
-      s.pivot.position.set(s.x,y,s.z)
-      s.stakeGroup.scale.set(scaleXZ,scaleY,scaleXZ)
-      // Face camera cleanly so wooden signboards stay effortlessly legible.
-      s.boardPivot.quaternion.copy(camera.quaternion)
-      if(s.completed){
-        s.boardPivot.rotateX(-.14)
+      const sig=`${item.id}|${item.text}|${item.selected?1:0}|${item.categoryId||''}`
+      if(p.sig!==sig){
+        p.sig=sig
+        drawFrontCanvas(p.frontCanvas,item)
+        p.frontTex.needsUpdate=true
+        drawBackCanvas(p.backCanvas,item)
+        p.backTex.needsUpdate=true
       }
 
-      // Position companion flower beside the stake and animate bud -> bloom.
-      s.flower.root.position.set(s.flowerDx,s.flowerDy,s.flowerDz)
-      const fScale=max(.001,pop*(.85+.3*max(0,s.bloom.v)))
-      s.flower.root.scale.setScalar(fScale)
-      const openAmt=T.MathUtils.clamp(s.bloom.v,0,1.2)
-      s.flower.head.position.y=12.5+openAmt*2.2
-      s.flower.head.rotation.y=simTime*.25+i
-      s.flower.core.scale.setScalar(max(.01,.25+openAmt*.85))
+      const pal=catPalette(item.categoryId)
+      p.flower.petalMat.color.setHex(pal.petal)
+
+      const pop=max(0,st.pop.v)
+      const pull=max(0,st.pull.v)
+      const combinedScale=max(.001,pop*edge.scale)
+
+      const pos=stakePosition(terrain,slotPos)
+      // Pulled-out slip glides slightly right and lifts softly off the grass.
+      const liftY=pull*(8.5+sin(simTime*3.4)*.8)+(1-edge.scale)*(-4)
+      const pullX=pull*10
+      const dropY=T.MathUtils.lerp(-18,0,pop)
+
+      p.pivot.visible=true
+      p.itemId=item.id
+      p.itemIndex=itemIdx
+      p.pivot.position.set(pos.x+pullX,pos.y+dropY+liftY,pos.z)
+
+      // Smooth scale shrink at top/bottom edges + subtle tactile squash on pop.
+      const squash=T.MathUtils.clamp(st.pop.vel*.018,-.14,.18)
+      p.slipGroup.scale.set(
+        combinedScale*(1+squash*.35),
+        combinedScale*(1-squash*.35),
+        combinedScale*(1+squash*.35),
+      )
+      // Slight gentle tilt toward camera + 180° X flip when completed.
+      p.slipGroup.rotation.set(.18+st.flip.v*PI,0,pull*.025)
+
+      // Companion flower sits beside the right end of each wooden slip.
+      p.flower.root.position.set(pos.flowerX-pos.x-pullX,pos.flowerY-pos.y-dropY-liftY,pos.flowerZ-pos.z)
+      p.flower.root.scale.setScalar(max(.001,combinedScale*(.85+.25*max(0,st.bloom.v))))
+      const openAmt=T.MathUtils.clamp(st.bloom.v,0,1.2)
+      p.flower.head.position.y=10+openAmt*2
+      p.flower.head.rotation.y=simTime*.25+itemIdx
+      p.flower.core.scale.setScalar(max(.01,.25+openAmt*.85))
       const petalTilt=T.MathUtils.lerp(-1.18,-.08,min(1.15,openAmt))
-      for(const p of s.flower.petals){
-        p.rotation.x=petalTilt
-      }
-      if(s.selected)moving=true
+      for(const petal of p.flower.petals)petal.rotation.x=petalTilt
+
+      if(pull>.01)moving=true
     }
     return moving
   }
@@ -560,6 +656,10 @@ export function todoStakes(scene,camera,controls,terrain,domElement,reset,canMov
     get active(){return active},
     get moving(){return camMoving},
     get awaitingFocus(){return awaitCam},
+    get scroll(){return scroll},
+    scrollBy(delta){
+      scrollTarget=T.MathUtils.clamp(scrollTarget+delta,0,maxScroll())
+    },
     open,
     update,
     close,

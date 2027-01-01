@@ -197,7 +197,7 @@ export default function App() {
   const previewDevice = device ?? (preview ? devices[1] : undefined);
   return <div className={`app-shell${previewDevice ? ' app-shell--device-preview' : ''}`}>
     {import.meta.env.DEV && <aside className="preview-toolbar"><div className="preview-brand"><Smartphone size={18}/><strong>小日子</strong><span>设备预览</span></div><div className="device-options">{devices.map(item => <button key={item.width} aria-pressed={previewDevice?.width === item.width} onClick={() => setDevice(item)}>{item.name}<small>{item.width} × {item.height}</small></button>)}</div><a href={preview ? './' : './?preview=1'}>{preview ? '返回应用' : '组件与状态 ↗'}</a><p>仅开发环境可见</p></aside>}
-    <div ref={phone} className="phone phone--no-nav" style={previewDevice && { '--device-width': `${previewDevice.width}px`, '--device-height': `${previewDevice.height}px` } as React.CSSProperties}>
+    <div ref={phone} className={`phone phone--no-nav${islandTrial ? ' phone--island-trial' : ''}`} style={previewDevice && { '--device-width': `${previewDevice.width}px`, '--device-height': `${previewDevice.height}px` } as React.CSSProperties}>
       <main className="app-content">
         {preview && PreviewStates ? (
           <div key="preview" className="view-stage">

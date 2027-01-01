@@ -464,6 +464,10 @@ const stakesApi={
     stakes.update(state)
     dirty=true
   },
+  scrollBy(delta){
+    stakes.scrollBy(delta)
+    dirty=true
+  },
   close(done){
     stakes.close(done)
     dirty=true

@@ -1,24 +1,29 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {buildIsland} from './model.js'
-import {MAX_VISIBLE_STAKES,stakeSlots} from './todo-stakes.js'
+import {edgeVisibility,stakePosition} from './todo-stakes.js'
 
-test('stakeSlots places up to 6 non-overlapping stakes flanking the meadow path on valid ground',()=>{
+test('edgeVisibility keeps center slips full size and shrinks scrolled-up slips smoothly before vanishing',()=>{
+  assert.equal(edgeVisibility(2).scale,1)
+  assert.equal(edgeVisibility(2).visible,true)
+
+  const midTop=edgeVisibility(-0.4)
+  assert.ok(midTop.scale>0&&midTop.scale<1,`expected partial shrink while sliding up, got ${midTop.scale}`)
+  assert.equal(midTop.visible,true)
+
+  const goneTop=edgeVisibility(-1.1)
+  assert.equal(goneTop.scale,0)
+  assert.equal(goneTop.visible,false)
+
+  const midBot=edgeVisibility(5.7)
+  assert.ok(midBot.scale>0&&midBot.scale<1,`expected partial shrink at bottom edge, got ${midBot.scale}`)
+})
+
+test('stakePosition places horizontal slips neatly on open meadow grass outside pond',()=>{
   const island=buildIsland()
-  for(const count of [1,3,6]){
-    const slots=stakeSlots(island.terrain,count)
-    assert.equal(slots.length,count)
-    for(let i=0;i<slots.length;i++){
-      const a=slots[i]
-      assert.equal(a.slot,i)
-      assert.ok(Number.isFinite(a.y),'stake y should match terrain height')
-      assert.ok(island.terrain.pool(a.x,a.z)>0,`stake ${i} should sit on meadow grass outside pond`)
-      for(let j=i+1;j<slots.length;j++){
-        const b=slots[j]
-        const dist=Math.hypot(a.x-b.x,a.z-b.z)
-        assert.ok(dist>=36,`stakes ${i} and ${j} should not overlap (dist=${dist.toFixed(1)})`)
-      }
-    }
+  for(let i=0;i<6;i++){
+    const p=stakePosition(island.terrain,i)
+    assert.ok(Number.isFinite(p.y))
+    assert.ok(island.terrain.pool(p.x,p.z)>0,`slot ${i} should stay outside the pond`)
   }
-  assert.equal(stakeSlots(island.terrain,12).length,MAX_VISIBLE_STAKES)
 })

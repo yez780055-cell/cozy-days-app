@@ -1,3 +1,4 @@
+import {recess} from './hollows.js'
 import {Color,Vector3} from 'three'
 import {lipAngle} from './water.js'
 const {sin,cos,abs,PI,max,min,exp}=Math
@@ -21,7 +22,8 @@ export function limestone(cliff,rim,height){
     const bed=.5+.5*cos(5*a+i*2.3+sin(11*a))
     const ledge=(4+bed*14)*sin(PI*t)*(1-lip)
     const grain=sin(39*a+l)+.55*cos(73*a-1.4*l)+.3*sin(106*a+l)
-    const r=(338+(rim(a)-338)*taper)*f+strength*(ledge-11*crack+grain*1.7-lip*(13+6*sin(33*a))
+    const hollow=recess(a,l)
+    const r=-71*hollow+(338+(rim(a)-338)*taper)*f+strength*(ledge-11*crack+grain*1.7-lip*(13+6*sin(33*a))
       +(1-f)*(24*cos(5*a+l*.45)+16*sin(8*a)))
     const y=height(cos(a)*rim(a),sin(a)*rim(a))*f**4-h+
       strength*(7*sin(4*a+l*.44)+4*sin(13*a+.7*l)+1.4*grain+3*crack+6*cos(6*a+.48*l))
@@ -33,6 +35,7 @@ export function limestone(cliff,rim,height){
     const moss=clamp(.34+.33*sin(8*a)+.32*cos(23*a)+.16*grain)*clamp(1.6-l)
     c.lerp(new Color(0x677b35),moss*.81)
     c.lerp(new Color(0xc1b4a4),1-taper)
+    c.lerp(new Color(0x132735),hollow*.98)
     return [p,c]
   }
   cliff.grid(80,320,(v,u)=>point(u*tau,v*8))

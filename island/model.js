@@ -1,3 +1,4 @@
+import {hideaways} from './hollows.js'
 import {refuges} from './habitat.js'
 import {limestone,tendrils} from './limestone.js'
 import {steps,pathDistance,groundCover,channelBed,bank,riverside} from './landscape.js'
@@ -328,5 +329,6 @@ export function buildIsland(){
   tendrils({Surface,island,wall,branch,blade,vines,at,rim})
   vines.add(island,'Trailing ivy')
   refuges({island,Surface,branch,fork:attach(local(79,107,13))})
+  hideaways({Surface,island,wall,at,branch,blade})
   return island
 }

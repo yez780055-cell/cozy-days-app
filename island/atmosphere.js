@@ -1,3 +1,4 @@
+import {illumination,moonFace} from './moon.js'
 import * as T from 'three'
 
 // cloud cover %, visibility km, °C, precipitation %, phase, wind
@@ -41,6 +42,7 @@ export function atmosphere(main,scene,camera,controls,key,fill,ambient,u){
   const fog=new T.Fog(0xcedaee,1500,5000)
   scene.fog=fog
   const sky=$('sky'),mist=$('mist'),shade=$('shade'),sun=$('sun'),stars=$('stars')
+  const paint=moonFace(sun)
   const warm=new T.Color(0xffa168),noon=new T.Color(0xfff3d4),moon=new T.Color(0x86aaff)
   const air=new T.Color(),pos=new T.Vector3()
   for(let i=1;i<=125;i++){
@@ -51,15 +53,18 @@ export function atmosphere(main,scene,camera,controls,key,fill,ambient,u){
   return function light(t,hour,haze,storm,reduced,paused){
     const {x,y,daylight,dusk}=solar(hour)
     const cloud=u.overcast.value,night=1-daylight
+    const phase=u.phaseAngle.value,lit=illumination(phase)
+    const passing=1-cloud*.46*(1+Math.sin(t*.24+hour))
+    u.moonlight.value=lit*night*passing*(1-cloud)*(1-haze)
     const az=controls.getAzimuthalAngle()
     const parallax=Math.sin(az)
     const flash=reduced||paused?0:storm*Math.pow(Math.max(0,Math.cos(.49*t+1)),120)
     key.position.set(x*(2*daylight-1),Math.max(.16,Math.abs(y)),-.6).setLength(1120)
     key.color.copy(moon).lerp(noon,daylight).lerp(warm,dusk*.92)
-    key.intensity=(.59+2.64*daylight)*(1-.91*cloud)*(1-.47*haze)+flash*.45
+    key.intensity=(.11+.48*lit*passing+daylight*(3.12-.48*lit*passing))*(1-.91*cloud)*(1-.47*haze)+flash*.45
     fill.intensity=.18+.66*daylight-.14*cloud+flash*.6
     fill.color.copy(moon).lerp(noon,daylight).lerp(warm,dusk*.65)
-    ambient.intensity=.55+1.31*daylight+.22*cloud
+    ambient.intensity=.55-.18*night*(1-lit)+1.31*daylight+.22*cloud
     ambient.color.set(0x7396df).lerp(air.set(0xe3edff),daylight).lerp(warm,.28*dusk)
     ambient.groundColor.set(0x47577e).lerp(air.set(0xffeddf),daylight)
     fog.color.set(0x334773).lerp(air.set(0xdeeaf4),daylight).lerp(warm,dusk*.43)
@@ -73,7 +78,9 @@ export function atmosphere(main,scene,camera,controls,key,fill,ambient,u){
     main.style.setProperty('--dusk',dusk)
     main.style.setProperty('--veil',haze*.53)
     shade.style.opacity=Math.min(1,night+.88*dusk)
-    stars.style.opacity=night*(1-cloud)*(1-haze)
+    stars.style.opacity=night*(1-cloud)*(1-haze)*(1-.59*lit)
+    stars.style.setProperty('--spark',.65+.25*Math.sin(t*1.4))
+    stars.style.transform='translateX('+(4*parallax+1.3*Math.sin(t*.007))+ '%)'
     mist.style.opacity=Math.min(1,cloud*.89+haze*.22)
     mist.style.filter='brightness('+(1-.69*night-.13*cloud+flash*.42)+')'
     sky.style.filter='saturate('+(1-cloud*.82)+') brightness('+(1-.2*cloud-.67*night)+')'
@@ -87,9 +94,14 @@ export function atmosphere(main,scene,camera,controls,key,fill,ambient,u){
     pos.copy(key.position).setLength(392)
     pos.y+=88
     pos.project(camera)
+    if(night>.5){
+      paint(phase)
+      pos.x=.43-.42*x+.19*parallax
+      pos.y=.58-.28*(1-Math.abs(y))
+    }
     sun.style.left=(50+pos.x*50)+'%'
     sun.style.top=(50-pos.y*50)+'%'
-    sun.style.opacity=(1-cloud)**1.5*(1-haze)*smooth(Math.abs(y),.04,.18)
+    sun.style.opacity=(night>.5?passing*Math.min(1,lit*6):1)*(1-cloud)**1.5*(1-haze)*smooth(Math.abs(y),.04,.18)
     sun.classList.toggle('moon',night>.5)
     $('glow').style.opacity=flash*.21
   }

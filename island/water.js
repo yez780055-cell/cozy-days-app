@@ -226,6 +226,20 @@ const poolFragment=`
   float ice=iceCover*(1.-smoothstep(1.,21.+5.*sin(p.y*.2),depthEdge.x))*smoothstep(16.,50.,dist);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.79,.91),ice);
   diffuseColor.a=mix(diffuseColor.a,.96,ice);
+  if(moonlight>.001){
+    vec2 disc=(p-vec2(226.+27.*sunDir.x-29.*eye.x,4.-29.*eye.z))/vec2(20.,29.);
+    disc+=vec2(c*.04,slope*.21);
+    float edgeMoon=1.-smoothstep(.88,1.05,length(disc));
+    float lit=disc.x*sin(phaseAngle*6.283185)-sqrt(max(0.,1.-dot(disc,disc)))*cos(phaseAngle*6.283185);
+    float shine=edgeMoon*smoothstep(-.035,.04,lit)+.23*exp(-dot(disc,disc)*.5);
+    totalEmissiveRadiance+=vec3(.88,.95,1.)*moonlight*shine*(1.-ice);
+  }
+  if(macro>0.){
+    vec2 dust=p*.13+vec2(.09*sin(t*.5),-.061*t);
+    float pollen=(1.-smoothstep(.01,.085,length(fract(dust)-.5)))*step(.86,fract(sin(dot(floor(dust),vec2(13.,78.)))*7123.));
+    diffuseColor.rgb+=macro*seasons.x*(1.-ice)*pollen*vec3(.8,.61,.16);
+    diffuseColor.rgb*=1.-macro*.18*exp(-depthEdge.x*.53);
+  }
 `
 
 // Inject after Three's vertex-color stage so lights and fog remain shared.

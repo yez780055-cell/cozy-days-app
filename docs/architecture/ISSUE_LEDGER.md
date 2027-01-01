@@ -209,3 +209,9 @@
 - 首次拆分岩壁代码时遗漏鸟巢随机源，模型检查与浏览器检查发现并修复，补充初始化错误断言。按相机射线选取无遮挡的鸟巢观察角度。运行 `node island/habitat.test.mjs` 验证 730 天、24 节气、365 日中 62 个候选日、触发门槛及页面内去重。模拟 66 秒，10、30、60 Hz 均为四次点水、两次归巢。240 秒路径样本中鱼中心距池底至少 16.38 设计单位。
 - 运行 island/ 下的 conditions、nature、quality、landscape、inspection 的 .test.mjs 检查通过。静态三档分别为 871837、591503、555585 面，详见 [手册](../../island/ROADMAP.md)。运行 build.mjs 和 Chromium habitat.check.mjs 采集全景和近景。最终调整机位、预览冰雪初始值、降雨条件和离线许可信息后复测 nest、aurora 两个机位，quality.check.mjs 三档切换、暂停恢复、减少动态效果及窄屏设置通过。其他图来自本轮前一构建。habitat.gallery.mjs 输出 14 张图的离线图册，artifacts/CozyDays-E5-E8.html 和图册未入库。
 - 限制包括参数化动物路线、温带示意气候、二维天空事件、当日去重仅页面内有效。未接业务记录、长期生长、真实天气及声音。后续候选 E9 空间声场，待手机长时复核动物绘制和交互成本。
+
+## 云岛第八轮 E9–E12 岛后与月夜
+- 基线 `bf7639b`，只改 /island/ 独立样稿及交接文档。新增默认关闭的六路 Web Audio 环境音、树后花园、背面晶石岩洞、滴水涟漪、近景蛛网与叶石水材质、日期估算月相及池中月影。初次截图发现岩台边缘过于平直，改为底部收进岩层的不规则岩台，调高洞口机位并复拍。保留原有自由定轴。
+- island/ 下的 explore.test.mjs、nature.test.mjs、quality.test.mjs、inspection.test.mjs、measure.mjs 通过。覆盖八种相位面积、两个参考日期、旋转及缩放声像、十次滴水、岩层接缝、三档索引及草尖四档风场。静态主岛精细、均衡、节能档分别为 901365、621031、585113 面。均衡较上轮增加约 5%，不等于帧时间变化。
+- build.mjs 构建。设置 CHROMIUM_PATH=/usr/bin/chromium，explore.check.mjs 采集 12 张 360 × 640 样图，检查默认静音、六路声像及暂停增益。quality.check.mjs 通过三档切换、暂停恢复、减少动态与窄屏设置检查。listen.mjs 用相同声音引擎离线渲染 16 秒 24 kHz 双声道，峰值 0.078。explore.gallery.mjs 生成内嵌试听的图册。证据在本机 artifacts/E12、CozyDays-E9-E12.html、CozyDays-E9-E12-Gallery.html、CozyDays-Island.wav，未入库。
+- 声音采用程序合成，月相按平均朔望月估计，星位及倒影为视觉近似。手机帧率、发热、耗电与实际听感待验证。下一批候选 E13 生活物件，沿用首页留白要求。

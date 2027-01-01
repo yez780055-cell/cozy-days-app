@@ -1,3 +1,6 @@
+import {soundscape} from './ambience.js'
+import {web,seepage} from './hollows.js'
+import {lunarPhase} from './moon.js'
 import {calendar,garden,sunHour,year} from './year.js'
 import {encounters,previews} from './encounters.js'
 import {visitors,skimmer} from './habitat.js'
@@ -83,6 +86,13 @@ function followDate(d){
   const {index,fraction}=calendar(d)
   term.options[1].text='今天 · '+year[index][0]
   setStage(index,fraction)
+}
+const sound=soundscape(camera,controls,model,pause),dripping=seepage(scene,model),silk=web(scene,model)
+const moonPhase=$('#moonPhase')
+moonPhase.onchange=()=>{
+  manual()
+  if(moonPhase.selectedIndex)inputs.hour.value=23
+  updateLabel()
 }
 const dialog=$('dialog')
 $('#gear').onclick=$('#weather').onclick=()=>dialog.showModal()
@@ -240,6 +250,8 @@ function draw(delta,now=0){
   storm+=(Number(weather.value==='雷阵雨')-storm)*amount
   u.clockTime.value=t
   u.wind.value.fromArray(windState(t))
+  u.phaseAngle.value=moonPhase.selectedIndex?(moonPhase.selectedIndex-1)/4:lunarPhase(today*86400000+43200000)
+  u.macro.value=quality.value==='eco'?0:T.MathUtils.smoothstep(camera.zoom,1.52,3.6)
   light(t,sunHour(hour,phenology.hours),haze,storm,reduced.matches,pause.checked)
   // Entering winter supplies an initial snowpack. A warm spell can then
   // melt it completely even with winter plants still in view.
@@ -259,6 +271,7 @@ function draw(delta,now=0){
   for(const name in trace)u[name].value=trace[name]
   lod.update(camera,quality.value)
   for(const mesh of model.children){
+    if(mesh.userData.deciduous)mesh.visible=seasons.w<.67
     const s=mesh.userData.season
     if(s!==undefined)mesh.visible=(mesh.name==='Snow pillows'?trace.pack:seasons.getComponent(s))>.001
   }
@@ -273,6 +286,8 @@ function draw(delta,now=0){
   u.hasHits.value=u.hits.value.some(hit=>t-hit.z<.74)
   const noon=seasons.y*Math.exp(-((hour-12)**2)*.22)*(1-u.overcast.value)
   swim(dt,trace.iceCover,u.daylight.value,noon,dip)
+  silk(t,u.macro.value,trace.dew,wind)
+  sound(t,u,dripping(t,trace.runoff))
   distant(t,haze,quality.value,focus.selectedIndex===8)
   reflectWater(profile.mirror)
   if(t-lastShadow>=profile.interval||lastShadow<0||instant&&dirty){renderer.shadowMap.needsUpdate=true;lastShadow=t}
@@ -320,8 +335,17 @@ function setFocus(index){
     [0,92,0,-560,495,1880,.74],
     [...model.perch.toArray(),-799,875,1219,9.4],
     [135,43,110,480,465,1800,2.8],
-    [-74,30,244,210,770,1800,5.3]
+    [-74,30,244,210,770,1800,5.3],
+    [-145,84,-238,280,740,-1700,4.5],
+    [...model.grotto.toArray(),-165,468,-1800,5.9],
+    [225,2,5,75,1280,1480,3.1],
+    [...model.silk.toArray(),170,210,-1800,11.4]
   ]
+  if(index===14){
+    manual()
+    inputs.hour.value=23
+    updateLabel()
+  }
   resetMeter()
   main.classList.toggle('detail',index!==0)
   focus.selectedIndex=index

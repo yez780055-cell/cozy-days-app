@@ -26,7 +26,9 @@ canvas{z-index:1}
 #shade:after{content:"";position:absolute;inset:0;background:linear-gradient(#051531,#1c3764 47%,#42608c99);opacity:var(--night)}
 #stars em{position:absolute;aspect-ratio:1;border-radius:50%;background:white;box-shadow:0 0 5px #c4dcff}
 #sun{position:absolute;transform:translate(-50%,-50%);width:32%;aspect-ratio:1;background:radial-gradient(closest-side,#fff 8%,#fffcbded 12%,#ffdc7588 26%,#ffe89124 58%,transparent);pointer-events:none}
-#sun.moon{background:radial-gradient(closest-side,#fffde6 16%,#d0efff80 18%,#d5f4ff26 38%,transparent)}
+#sun:not(.moon) canvas{display:none}
+#sun.moon{background:radial-gradient(closest-side,#e5faff92 16%,#c5ddff42 45%,transparent)}
+#stars em:nth-child(3n){opacity:var(--spark)!important}
 #lowCloud{inset:64% -22% -15%;background:radial-gradient(ellipse 30% 22% at 20% 56%,#fff,transparent),radial-gradient(ellipse 40% 24% at 74% 41%,#edf6ff,transparent);filter:url(#cloudNoise) blur(4px);mask-image:linear-gradient(transparent,#000 42%)}
 #glow{z-index:2;background:white}
 #metrics{position:absolute;z-index:4;pointer-events:none;left:4%;bottom:15%;max-width:92%;box-sizing:border-box;background:#132d39df;color:white;padding:8px 12px;border-radius:12px;font:12px/1.6 system-ui;white-space:pre-line}
@@ -79,8 +81,11 @@ main.detail #gear{background:#ffffffab;border-radius:50%}
 <dialog>
 <div>岛上的时光<button id="close" aria-label="关闭">×</button></div>
 <label>画质<select id="quality"><option value="balanced">均衡</option><option value="high">精细</option><option value="eco">节能</option></select></label>
-<label>观察位置<select id="focus"><option>浮岛全景</option><option>瀑布出口</option><option>池塘与泉眼</option><option>草坡石径</option><option>树下枝叶</option><option>岛底岩壁</option><option>花丛访客</option><option>林间溪流</option><option>远岛云海</option><option>枝间鸟巢</option><option>萤火草坡</option><option>四季花境</option></select></label>
+<label>观察位置<select id="focus"><option>浮岛全景</option><option>瀑布出口</option><option>池塘与泉眼</option><option>草坡石径</option><option>树下枝叶</option><option>岛底岩壁</option><option>花丛访客</option><option>林间溪流</option><option>远岛云海</option><option>枝间鸟巢</option><option>萤火草坡</option><option>四季花境</option><option>树后花园</option><option>晶石岩洞</option><option>月下水池</option><option>林间蛛网</option></select></label>
 <label>季节<select id="season"><option>春天</option><option>夏天</option><option>秋天</option><option>冬天</option></select></label>
+<label>环境音<input id="sound" type="checkbox"></label>
+<label>音量<input id="volume" type="range" min="0" max="100" value="38"></label><small id="soundStatus" role="status"></small>
+<label>月相<select id="moonPhase"><option>跟随今天</option><option>新月</option><option>上弦月</option><option>满月</option><option>下弦月</option></select></label>
 <label>节气<select id="term"><option>随季节</option><option>跟随今天</option></select></label>
 <label>奇遇<select id="event"><option>自然发生</option><option>预览雨后彩虹</option><option>预览流星</option><option>预览冬夜极光</option><option>预览候鸟迁徙</option><option>关闭</option></select></label>
 <label>时刻 <output for="hour"></output><input type="range" min="0" max="23.75" step=".25" value="9" id="hour"></label>

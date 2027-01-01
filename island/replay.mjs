@@ -5,8 +5,8 @@ import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 const input=readFileSync('island/view.js','utf8')
-  .replace('function draw(delta)','function draw(delta,skip=false)')
-  .replace('  reflectWater()','  if(skip)return; reflectWater()')
+  .replace('function draw(delta,now=0)','function draw(delta,skip=false,now=0)')
+  .replace('  reflectWater(profile.mirror)','  if(skip)return; reflectWater(profile.mirror)')
   .replace('  fly(t,','  window.bugs=fly(t,')
 const script=(await build({stdin:{resolveDir:process.cwd()+'/island',contents:input+`
 window.run=(s,w,f,steps)=>{

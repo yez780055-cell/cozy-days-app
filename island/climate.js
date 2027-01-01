@@ -113,6 +113,7 @@ const colors={
 export function climate(model){
   const uniforms={daylight:{value:1},cold:{value:0},sunDir:{value:new T.Vector3(-.5,.7,-.5)},skyTint:{value:new T.Color(0xaaddff)},wind:{value:new T.Vector3(1,0,1)},reflected:{value:null},mirrorVP:{value:new T.Matrix4()},runoff:{value:0},seasons:{value:new T.Vector4(1,0,0,0)}}
   const impacts=impactBuffer()
+  uniforms.hasHits={value:false}
   uniforms.hits={value:impacts.hits}
   Object.defineProperty(uniforms,'impacts',{value:impacts})
   for(const name of ['wet','dew','pack','iceCover','clockTime','windPower','rain','snow','overcast'])uniforms[name]={value:0}

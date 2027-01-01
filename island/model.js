@@ -21,6 +21,10 @@ class Surface {
   }
   quad(a,b,c,d){this.indices.push(a,b,d,b,c,d)}
   grid(rows,columns,fn){
+    if((rows===134&&columns===320)||(rows===9&&columns===16)||(rows===5&&columns===8)){
+      this.patches??=[]
+      this.patches.push([this.indices.length,this.positions.length/3,rows,columns])
+    }
     const w=columns+1
     for(let i=0;i<=rows;i++) for(let j=0;j<=columns;j++){
       const k=this.point(...fn(i/rows,j/columns,i,j))
@@ -32,6 +36,7 @@ class Surface {
     g.setAttribute('position',new T.Float32BufferAttribute(this.positions,3))
     g.setAttribute('color',new T.Float32BufferAttribute(this.colors,3))
     g.setIndex(this.indices)
+    if(this.patches)g.patches=this.patches
     g.computeVertexNormals()
     const mesh=new T.Mesh(g,new T.MeshStandardMaterial({
       side:T.DoubleSide, vertexColors:true, roughness:.92,...options

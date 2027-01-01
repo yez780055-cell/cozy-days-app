@@ -185,3 +185,10 @@
 - `node island/measure.mjs` 测得模型 792,845 个三角面，含未显示的季节批次。14,400 个叶基点和 40,853 株草通过原有检查。`node island/conditions.test.mjs` 覆盖 15 种天气和四季模型。`node island/nature.test.mjs` 检查边界、天气留痕、漂叶以及昆虫。春季风力 0.75，以每步 50 毫秒连续模拟 120 秒，访问 24 个不同花心，累计 13.55 秒没有可见昆虫。此为程序跟踪，未连续录制两分钟视频。
 - 使用 `node island/build.mjs` 构建。设置 `CHROMIUM_PATH=/usr/bin/chromium` 后运行 `node island/check.mjs`、`node island/replay.mjs` 和 `node island/orbit.mjs`。竖屏截图为 450 × 800，上午 9 点，使用预设风力和固定种子。环绕单独显示岩壳、草地表面、岩石、根须、垂藤和瀑布，风力 0.65，省略倒影和阴影。48 帧按每秒 8 帧输出 6 秒一周。证据在本机 artifacts/ 下，含 46360f8/、CozyDays-Island-CRB.html、Island-Changes.html 和 Island-Orbit.mp4，未入库。
 - 软件 WebGL 仅用于功能和外观检查，手机帧率、耗电及发热待测。下一项 P1 采集设备基线，优先检查换季和池面近景。
+
+## 云岛第四轮 P1 性能分级
+- 基于 `9d18db0`，仅改独立浮岛。增加精细、均衡、节能三档，默认均衡。复用顶点与风场，切换草叶、圆石和部分地形及花心的索引。分档设置渲染像素比、阴影尺寸与更新频率、倒影尺寸及动画节奏。近景保留完整细节，对主相机按范围裁剪，保持阴影和倒影投射物。内置性能数据显示帧间隔与实际绘制量。
+- `node island/quality.test.mjs` 检查索引、草尖、视野可见性、镜像相机、还原索引、缩放阈值与导出模型。完整、均衡、节能全景几何分别为 792,845、545,757 和 509,265 个三角面，含未显示的季节模型。此数字与含多通道的实际提交量分开计算。
+- 设置 `CHROMIUM_PATH=/usr/bin/chromium`。对旧源码运行 `node island/perf.mjs baseline`，对新源码运行 `node island/perf.mjs balanced`。五个场景的实测数据和限制见 [P1 本地性能记录](../../island/ROADMAP.md)。仅裁剪草叶时，雨中池塘平均提交 690,696 面，中位耗时从 3,181 ms 增到 3,252 ms。扩展到地形等大批次后复测为 324,020 面、1,925 ms。两次均衡档的池塘末帧 PNG 字节一致。
+- 运行 `node island/build.mjs`、`node island/quality.check.mjs` 和 `node island/check.mjs` 检查离线版。覆盖 DPR 2 三档切换、暂停与模拟页面隐藏和恢复、减少动态效果、季节天气轮播。修正窄屏设置文字截断、底部按钮遮盖控件。证据位于本机 artifacts/ 的 perf-baseline、perf-first、perf-balanced、perf-controls、CozyDays-Island-P1.html 和 Island-P1-Report.html，未入库。
+- 暂无目标手机，实际帧时间、长时发热和耗电待设备复核。软件渲染同步回读仅作局部排障。首次进入近景需要建立分区，峰值内存和切换延迟也应在真机检查。后续候选 E1 调整花草与石径时复用本轮场景。

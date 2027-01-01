@@ -1,3 +1,4 @@
+import {detail,profiles,stats} from './quality.js'
 import {surfaceState,advance,canopy} from './traces.js'
 import {atmosphere,conditions,forecasts,tour} from './atmosphere.js'
 import * as T from 'three'
@@ -12,9 +13,11 @@ import {precipitation,wildlife} from './wildlife.js'
 
 const main=document.querySelector('main')
 const renderer=new T.WebGLRenderer({alpha:true,antialias:true})
+const quality=document.querySelector('#quality')
+let profile=profiles[quality.value]
 function resize(){
-  const width=Math.min(900,Math.round(main.clientWidth*Math.min(2,devicePixelRatio)))
-  renderer.setSize(width,Math.round(width*16/9),false)
+  const width=Math.min(profile.width,Math.round(main.clientWidth*Math.min(profile.dpr,devicePixelRatio)))
+  if(renderer.domElement.width!==width||renderer.domElement.height!==Math.round(width*16/9))renderer.setSize(width,Math.round(width*16/9),false)
 }
 resize()
 renderer.shadowMap.enabled=true
@@ -34,7 +37,7 @@ const key=new T.DirectionalLight(0xfff2c9,3.1)
 key.position.set(-530,850,-450)
 key.castShadow=true
 Object.assign(key.shadow.camera,{left:-456,right:456,top:456,bottom:-456,near:200,far:1800})
-key.shadow.mapSize.set(1536,1536)
+key.shadow.mapSize.setScalar(profile.shadow)
 key.shadow.bias=-.0003
 key.shadow.normalBias=1.1
 const fill=new T.DirectionalLight(0xfff5ea,.85)
@@ -44,6 +47,7 @@ scene.add(model,key,fill,ambient)
 const u=climate(model), fly=wildlife(scene,model), fall=precipitation(scene,model,u.impacts)
 const trace=surfaceState(),shed=canopy(scene,model,u.impacts)
 let rainStart=-1,winterPeak=0
+const lod=detail(model)
 const reflectWater=reflections(renderer,scene,camera,model,u)
 const $=selector=>document.querySelector(selector)
 const cycle=$('#cycle'), pause=$('#pause'), season=$('#season'), weather=$('#skyMode')
@@ -68,6 +72,41 @@ weather.add(new Option('自定义'))
 let t=0,elapsed=0,index=0,last=0,lastShadow=-1,dirty=true
 let hour=9,haze=0,storm=0
 const weights=new T.Vector4()
+const metrics=$('#metrics'),monitor=$('#monitor')
+let samples=[],lastReading=0,nextFrameAt=0
+function resetMeter(){
+  samples=[]
+  lastReading=0
+  metrics.hidden=!monitor.checked
+  metrics.textContent='采样中…'
+}
+function measure(now,delta){
+  if(!monitor.checked)return
+  if(delta>0&&!pause.checked){
+    samples.push(delta*1000)
+    if(samples.length>120)samples.shift()
+  }
+  if(!dirty&&now-lastReading<500)return
+  lastReading=now
+  const {calls,triangles}=renderer.info.render
+  const {width,height}=renderer.domElement
+  const {median,p95}=samples.length?stats(samples):{}
+  const timing=pause.checked?'已暂停':samples.length<5?'采样中…':
+    '帧间隔中位数 '+median.toFixed(1)+' ms · P95 '+p95.toFixed(1)+' ms'
+  metrics.textContent=timing+'\n'+width+' × '+height+' · '+calls+' 次绘制 · '+(triangles/10000).toFixed(1)+' 万面'
+}
+monitor.onchange=()=>{resetMeter();dirty=true}
+quality.onchange=()=>{
+  profile=profiles[quality.value]
+  nextFrameAt=0
+  lastShadow=-1
+  resize()
+  key.shadow.mapSize.setScalar(profile.shadow)
+  key.shadow.map?.setSize(profile.shadow,profile.shadow)
+  resetMeter()
+  dirty=true
+}
+
 function values(){
   return Object.fromEntries(names.map(k=>[k,k==='phase'?inputs[k].value:Number(inputs[k].value)]))
 }
@@ -105,7 +144,8 @@ cycle.onchange=()=>{
   index=Math.max(0,tour.findIndex(([s,w])=>s===season.selectedIndex&&w===weather.selectedIndex))
 }
 preset(0)
-function draw(delta){
+function draw(delta,now=0){
+  renderer.info.reset()
   const dt=Math.min(.12,delta)
   t+=dt
   if(cycle.checked&&(elapsed+=delta)>=14){
@@ -145,26 +185,40 @@ function draw(delta){
   winterPeak=seasons.w
   advance(trace,dt,{rain,snow,temperature:settings.temperature,daylight:u.daylight.value,wind})
   for(const name in trace)u[name].value=trace[name]
+  lod.update(camera,quality.value)
   for(const mesh of model.children){
     const s=mesh.userData.season
     if(s!==undefined)mesh.visible=(mesh.name==='Snow pillows'?trace.pack:seasons.getComponent(s))>.001
   }
+  // The leaf and herb shaders contract these entire batches to zero in winter.
+  model.getObjectByName('Crown').visible=seasons.w<.9999
+  for(const name of ['Herbs','Daisies and lupines'])model.getObjectByName(name).visible=seasons.x+seasons.y>.001
   fly(t,wind,seasons,u.daylight.value,stormComing||rain+snow>.01||trace.pack>.27||settings.temperature<8,instant)
   fall(t,dt,wind,rain,snow)
   shed(t,dt,wind,trace.dew,seasons,trace.pack)
-  reflectWater()
-  if(t-lastShadow>.12||dirty){renderer.shadowMap.needsUpdate=true;lastShadow=t}
+  u.hasHits.value=u.hits.value.some(hit=>t-hit.z<.74)
+  reflectWater(profile.mirror)
+  if(t-lastShadow>=profile.interval||lastShadow<0||instant&&dirty){renderer.shadowMap.needsUpdate=true;lastShadow=t}
   renderer.render(scene,camera)
+  measure(now,delta)
   dirty=false
 }
+renderer.info.autoReset=false
 renderer.shadowMap.autoUpdate=false
 controls.addEventListener('change',()=>{dirty=true})
 window.addEventListener('resize',()=>{resize();dirty=true})
-pause.onchange=()=>{last=0;dirty=true}
-document.addEventListener('visibilitychange',()=>{last=0})
+pause.onchange=()=>{last=0;resetMeter();dirty=true}
+reduced.addEventListener('change',event=>{
+  if(event.matches){pause.checked=true;pause.onchange()}
+})
+document.addEventListener('visibilitychange',()=>{last=0;resetMeter();dirty=true})
 function frame(now){
-  if(!document.hidden&&(dirty||(!pause.checked&&now-last>=1000/40))){
-    draw(pause.checked||!last?0:(now-last)/1000)
+  if(!document.hidden&&(dirty||(!pause.checked&&now>=nextFrameAt-.5))){
+    // Retain fractional time across display ticks. Drop missed frames rather
+    // than catching up after changing tabs or a long compilation stall.
+    const period=1000/profile.fps
+    nextFrameAt=(dirty||!last||now-nextFrameAt>=period?now:nextFrameAt)+period
+    draw(pause.checked||!last?0:(now-last)/1000,now)
     last=now
   }
   requestAnimationFrame(frame)
@@ -180,6 +234,7 @@ function setFocus(index){
     [0,-88,0,540,-390,1800,.94],
     [-224,39,238,210,690,1650,3.7]
   ]
+  resetMeter()
   main.classList.toggle('detail',index!==0)
   focus.selectedIndex=index
   if(!index)controls.reset()
@@ -196,7 +251,7 @@ function setFocus(index){
 focus.onchange=()=>setFocus(focus.selectedIndex)
 main.ondblclick=()=>setFocus(0)
 async function download(){
-  const glb=await new GLTFExporter().parseAsync(model,{binary:true})
+  const glb=await new GLTFExporter().parseAsync(lod.exportModel(),{binary:true})
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([glb]))
   a.download='CozyDays.glb'

@@ -119,7 +119,11 @@ export function reflections(renderer,scene,camera,model,u){
   const meshes=model.children.filter(m=>m.userData.mode||['Meadow','Tree','Crown','Pebbles and stepping stones','Herbs','Daisies and lupines'].includes(m.name))
   u.reflected.value=target.texture
   let last=''
-  return ()=>{
+  return (width=320)=>{
+    if(target.width!==width){
+      target.setSize(width,Math.round(width*1.6))
+      last=''
+    }
     const id=[...camera.position.toArray(),camera.zoom,Math.round(u.pack.value*6),Math.round(u.wet.value*4),Math.round(u.daylight.value*5),Math.round(u.sunDir.value.x*5),Math.round(u.overcast.value*3),...u.seasons.value.toArray().map(x=>Math.round(x*3))].join(',')
     if(last===id)return
     last=id
@@ -166,7 +170,7 @@ const poolFragment=`
   float b=cos(p.y*.65-p.x*.18+t*3.7+sin(p.y*.1));
   float c=sin(p.x*.21+p.y*.25-t*1.8);
   float ripple=0.;
-  for(int i=0;i<${ringCount};i++){
+  if(hasHits)for(int i=0;i<${ringCount};i++){
     vec4 hit=hits[i];
     float age=t-hit.z;
     if(age<0.||age>.74)continue;
@@ -226,7 +230,7 @@ export const waterShaders={
   },
   Spring:{
     header:poolHeader+'attribute vec2 basinDepth;',
-    fragmentHeader:poolHeader+`uniform sampler2D reflected; uniform mat4 mirrorVP; uniform vec4 hits[${ringCount}];`,
+    fragmentHeader:poolHeader+`uniform sampler2D reflected; uniform mat4 mirrorVP; uniform bool hasHits; uniform vec4 hits[${ringCount}];`,
     vertex:`
       waterXZ=position.xz;depthEdge=basinDepth;
       transformed.y+=.24*sin(position.x*.12+position.z*.24-clockTime*2.6)*windPower*smoothstep(2.,25.,basinDepth.y);

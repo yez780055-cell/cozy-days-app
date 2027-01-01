@@ -17,10 +17,12 @@ import { useCloudAccount } from '../features/cloud/CloudAccount';
 import { clearTodoUndoError, expireTodoUndo, performTodoUndo, useTodoUndo } from './todoUndo';
 import { WorldFocusShell, type Journal } from '../world/WorldFocusShell';
 import type { PondBridge } from '../dev/PeriodPondOverlay';
+import type { StakesBridge } from '../dev/TodoStakesOverlay';
 import type { WorldZone } from '../world/types';
 
 const PreviewStates = import.meta.env.DEV ? lazy(() => import('../dev/PreviewStates')) : null;
 const PeriodPondOverlay = import.meta.env.DEV ? lazy(() => import('../dev/PeriodPondOverlay')) : null;
+const TodoStakesOverlay = import.meta.env.DEV ? lazy(() => import('../dev/TodoStakesOverlay')) : null;
 // Share only concurrent startup reads for the same account database, including
 // StrictMode remounts. Never retain a settled snapshot for later visits.
 const startupReads = new WeakMap<object, HomeStartup>();
@@ -43,6 +45,7 @@ export default function App() {
   const [page, setPage] = useState<AppPage>('home');
   const [journal, setJournal] = useState<Journal>();
   const [pond, setPond] = useState<PondBridge>();
+  const [stakes, setStakes] = useState<StakesBridge>();
   const [zoneOriginRect, setZoneOriginRect] = useState<import('../world/types').WorldZoneOriginRect | null>(null);
   const [subpageClosing, setSubpageClosing] = useState(false);
   const [viewTransition, setViewTransition] = useState<ViewTransition>('');
@@ -86,6 +89,7 @@ export default function App() {
     if (next === 'home') {
       setJournal(undefined);
       setPond(undefined);
+      setStakes(undefined);
       setSubpageClosing(false);
       setViewTransition('');
     } else if (next === 'settings') {
@@ -203,9 +207,9 @@ export default function App() {
           <div className="world25d-stack">
             <div
               className="world25d-stack-home"
-              aria-hidden={page !== 'home' && !(page === 'period' && pond) ? true : undefined}
+              aria-hidden={page !== 'home' && !(page === 'period' && pond) && !(page === 'todo' && stakes) ? true : undefined}
               // @ts-expect-error inert is supported in modern Chromium/WebKit/Android WebView
-              inert={page !== 'home' && !(page === 'period' && pond) ? '' : undefined}
+              inert={page !== 'home' && !(page === 'period' && pond) && !(page === 'todo' && stakes) ? '' : undefined}
             >
               <HomePage
                 islandTrial={islandTrial}
@@ -214,9 +218,10 @@ export default function App() {
                 receded={page !== 'home' && !subpageClosing}
                 onInitialReady={setHomeReady}
                 onSettings={openSettings}
-                onNavigate={(next, originRect, book, pondBridge) => {
+                onNavigate={(next, originRect, book, pondBridge, stakesBridge) => {
                   setJournal(book);
                   setPond(pondBridge);
+                  setStakes(stakesBridge);
                   setZoneOriginRect(originRect ?? null);
                   setSubpageClosing(false);
                   navigateTo(next);
@@ -226,13 +231,22 @@ export default function App() {
             {page !== 'home' && (
               <div
                 className="world25d-stack-overlay"
-                style={page === 'period' && pond ? { pointerEvents: 'none' } : undefined}
+                style={(page === 'period' && pond) || (page === 'todo' && stakes) ? { pointerEvents: 'none' } : undefined}
               >
                 {page === 'period' && pond && PeriodPondOverlay ? (
                   <Suspense fallback={null}>
                     <PeriodPondOverlay
                       key={`pond-${restoreEpoch}`}
                       pond={pond}
+                      onBackHome={() => navigateTo('home')}
+                      registerBackHandler={fn => { subpageBackRef.current = fn; }}
+                    />
+                  </Suspense>
+                ) : page === 'todo' && stakes && TodoStakesOverlay ? (
+                  <Suspense fallback={null}>
+                    <TodoStakesOverlay
+                      key={`stakes-${restoreEpoch}`}
+                      stakes={stakes}
                       onBackHome={() => navigateTo('home')}
                       registerBackHandler={fn => { subpageBackRef.current = fn; }}
                     />

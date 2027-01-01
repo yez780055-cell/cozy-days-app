@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
-import { CloudSun, Droplet, Gift } from 'lucide-react';
+import { BookOpen, CloudSun, Droplet, Gift } from 'lucide-react';
 import type { WorldSummary, WorldZone } from '../world/types';
 import { World25dStage } from '../world/World25dStage';
 import { islandSignals, type IslandSignals } from './islandSignals';
@@ -8,10 +8,12 @@ import './island-stage.css';
 
 import type { Journal } from '../world/WorldFocusShell';
 import type { PondBridge } from './PeriodPondOverlay';
+import type { StakesBridge } from './TodoStakesOverlay';
 
 type Stage = Window & {
   cozyJournal?: Journal;
   cozyPond?: PondBridge;
+  cozyStakes?: StakesBridge;
   cozyRender?: (signals: IslandSignals, suspended: boolean) => void;
 };
 type Props = {
@@ -19,7 +21,7 @@ type Props = {
   receded: boolean;
   hasSettingsAlert?: boolean;
   onOpenSettings?: () => void;
-  onSelectZone: (zone: WorldZone, journal?: Journal, pond?: PondBridge) => void;
+  onSelectZone: (zone: WorldZone, journal?: Journal, pond?: PondBridge, stakes?: StakesBridge) => void;
 };
 
 export default function IslandStage({ summary, receded, hasSettingsAlert = false, onOpenSettings, onSelectZone }: Props) {
@@ -97,6 +99,9 @@ export default function IslandStage({ summary, receded, hasSettingsAlert = false
       )}
     </>, slot)}
     <nav aria-label="云岛功能">
+      <button type="button" onClick={() => onSelectZone('todo', undefined, undefined, stage?.cozyStakes)}>
+        <BookOpen />待办 <small>{summary.todo.done}/{summary.todo.total}</small>
+      </button>
       <button type="button" onClick={() => onSelectZone('period', undefined, stage?.cozyPond)}><Droplet />生理期</button>
       <button type="button" onClick={() => onSelectZone('anniversary')}><Gift />纪念日</button>
     </nav>

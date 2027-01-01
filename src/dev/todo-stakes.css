@@ -1,0 +1,364 @@
+.stakes-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: max(12px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
+  pointer-events: none;
+  z-index: 20;
+  color: #243b32;
+}
+
+.stakes-overlay--closing {
+  opacity: 0;
+  transition: opacity 240ms ease;
+}
+
+.stakes-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stakes-pill,
+.stakes-icon-btn,
+.stakes-seg {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  border-radius: 24px;
+  background: rgba(248, 252, 250, 0.86);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 4px 16px rgba(20, 48, 42, 0.12);
+  color: #243b32;
+}
+
+.stakes-pill {
+  padding: 0 13px;
+  font-size: 14px;
+  font-weight: 500;
+  gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.stakes-icon-btn {
+  width: 44px;
+  padding: 0;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.stakes-icon-btn[aria-expanded='true'] {
+  background: #335c4c;
+  color: #fffaf4;
+  border-color: #335c4c;
+}
+
+.stakes-seg {
+  padding: 3px;
+  gap: 2px;
+}
+
+.stakes-seg button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 19px;
+  background: transparent;
+  color: #486358;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.stakes-seg button[aria-pressed='true'] {
+  background: #335c4c;
+  color: #fffaf4;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgba(51, 92, 76, 0.24);
+}
+
+.stakes-filter-tag {
+  pointer-events: auto;
+  align-self: center;
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 16px;
+  background: rgba(248, 252, 250, 0.88);
+  border: 1px solid rgba(51, 92, 76, 0.18);
+  font-size: 12px;
+  color: #2f4e42;
+  cursor: pointer;
+}
+
+.stakes-pager {
+  pointer-events: auto;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: 18px;
+  background: rgba(248, 252, 250, 0.82);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-size: 12px;
+  color: #2f4e42;
+}
+
+.stakes-pager button {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 14px;
+  background: rgba(51, 92, 76, 0.08);
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.stakes-pager button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.stakes-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.stakes-tray {
+  pointer-events: auto;
+  max-height: 52vh;
+  overflow-y: auto;
+  padding: 12px 14px 14px;
+  border-radius: 22px;
+  background: rgba(252, 250, 245, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 10px 28px rgba(18, 42, 36, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stakes-tray-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stakes-tray-head strong {
+  font-size: 14.5px;
+  color: #243b32;
+}
+
+.stakes-close-btn {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 17px;
+  background: rgba(48, 70, 60, 0.08);
+  color: #263d34;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.stakes-input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 42px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(51, 92, 76, 0.24);
+  background: #ffffff;
+  color: #243b32;
+  font: inherit;
+  font-size: 14.5px;
+}
+
+.stakes-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.stakes-chip {
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: 16px;
+  border: 1px solid rgba(51, 92, 76, 0.16);
+  background: rgba(255, 255, 255, 0.92);
+  color: #2c473d;
+  font-size: 12.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.stakes-chip[aria-pressed='true'] {
+  background: #335c4c;
+  border-color: #335c4c;
+  color: #fffaf4;
+  font-weight: 500;
+}
+
+.stakes-dock {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 24px;
+  background: rgba(252, 250, 244, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 8px 26px rgba(18, 42, 36, 0.16);
+}
+
+.stakes-dock-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stakes-dock-title {
+  font-size: 15.5px;
+  font-weight: 600;
+  color: #243b32;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stakes-dock-title--done {
+  text-decoration: line-through;
+  color: #6b7f75;
+}
+
+.stakes-dock-meta {
+  font-size: 12px;
+  color: #5b6d64;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.stakes-dock-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stakes-btn-primary {
+  flex: 1;
+  min-height: 44px;
+  border: 0;
+  border-radius: 22px;
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  background: #335c4c;
+  color: #fffaf5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-shadow: 0 3px 10px rgba(51, 92, 76, 0.25);
+}
+
+.stakes-btn-primary--muted {
+  background: #6c8279;
+}
+
+.stakes-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.stakes-btn-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  border: 1px solid rgba(51, 92, 76, 0.2);
+  background: rgba(255, 255, 255, 0.9);
+  color: #2c4c40;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.stakes-btn-icon--danger {
+  border-color: rgba(207, 99, 99, 0.32);
+  color: #a63d3d;
+}
+
+.stakes-btn-add {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 22px;
+  background: #335c4c;
+  color: #fffaf5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(51, 92, 76, 0.28);
+}
+
+.stakes-error {
+  pointer-events: auto;
+  align-self: center;
+  margin-top: 8px;
+  padding: 6px 14px;
+  border-radius: 18px;
+  background: rgba(255, 248, 238, 0.94);
+  border: 1px solid rgba(207, 99, 99, 0.38);
+  color: #8c3434;
+  font-size: 13px;
+}
+
+.stakes-confirm-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 16px;
+  background: #fff3f2;
+  border: 1px solid rgba(207, 99, 99, 0.28);
+  font-size: 13px;
+  color: #7a2d2d;
+}
+
+.stakes-inline-add {
+  display: flex;
+  gap: 6px;
+}

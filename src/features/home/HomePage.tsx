@@ -1,5 +1,6 @@
 import type { Journal } from '../../world/WorldFocusShell';
 import type { PondBridge } from '../../dev/PeriodPondOverlay';
+import type { StakesBridge } from '../../dev/TodoStakesOverlay';
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { Plus, SlidersHorizontal, X } from 'lucide-react';
 import { Button } from '../../components/Button';
@@ -37,7 +38,7 @@ function defaultGreetingIndex(): number {
 
 export function HomePage({ islandTrial = false, onNavigate, onSettings, startup, receded = false, onInitialReady }: {
   islandTrial?: boolean;
-  onNavigate: (page: Destination, originRect?: WorldZoneOriginRect, journal?: Journal, pond?: PondBridge) => void;
+  onNavigate: (page: Destination, originRect?: WorldZoneOriginRect, journal?: Journal, pond?: PondBridge, stakes?: StakesBridge) => void;
   onSettings: () => void;
   startup?: HomeStartup;
   receded?: boolean;
@@ -303,7 +304,7 @@ export function HomePage({ islandTrial = false, onNavigate, onSettings, startup,
               receded={receded}
               hasSettingsAlert={hasSettingsAlert}
               onOpenSettings={onSettings}
-              onSelectZone={(zone, journal, pond) => onNavigate(zone, undefined, journal, pond)}
+              onSelectZone={(zone, journal, pond, stakes) => onNavigate(zone, undefined, journal, pond, stakes)}
             />
           </Suspense>
         ) : <World25dStage

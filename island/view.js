@@ -1,6 +1,7 @@
 import {journalDemo} from './journal-demo.js'
 import {journal} from './journal.js'
 import {pondCalendar} from './pond-calendar.js'
+import {todoStakes} from './todo-stakes.js'
 import {demoControls} from './link-demo.js'
 import {lifeGarden} from './life.js'
 import {soundscape} from './ambience.js'
@@ -248,6 +249,7 @@ if(embedded){
 const canAnimate=()=>!pause.checked&&!reduced.matches&&!document.hidden&&!renderer.getContext().isContextLost()
 const diary=embedded||demo?journal(scene,camera,controls,model.terrain,()=>setFocus(0),canAnimate):null
 const pond=pondCalendar(scene,camera,controls,model.terrain,u.impacts,renderer.domElement,()=>setFocus(0),canAnimate)
+const stakes=todoStakes(scene,camera,controls,model.terrain,renderer.domElement,()=>setFocus(0),canAnimate)
 let beforeBook=signals
 function draw(delta,now=0){
   diary?.step(now)
@@ -317,6 +319,7 @@ function draw(delta,now=0){
   const dip=patrol(t,seasons.y,u.daylight.value,wind,rain+snow,settings.temperature,trace.iceCover)
   shed(t,dt,wind,trace.dew,seasons,trace.pack,landed?model.perch:null,u.growthScale.value.x)
   if(pond.step(dt,now,t))dirty=true
+  if(stakes.step(dt,now,t))dirty=true
   u.hasHits.value=u.hits.value.some(hit=>t-hit.z<.74)
   const noon=seasons.y*Math.exp(-((hour-12)**2)*.22)*(1-u.overcast.value)
   swim(dt,trace.iceCover,u.daylight.value,noon,dip)
@@ -343,7 +346,7 @@ reduced.addEventListener('change',event=>{
 })
 document.addEventListener('visibilitychange',()=>{last=0;resetMeter();dirty=true})
 function frame(now){
-  const active3d=diary?.moving||pond.active
+  const active3d=diary?.moving||pond.active||stakes.active
   if((!suspended||active3d)&&!document.hidden&&(active3d||dirty||(!pause.checked&&now>=nextFrameAt-.5))){
     // Retain fractional time across display ticks. Drop missed frames rather
     // than catching up after changing tabs or a long compilation stall.
@@ -358,8 +361,8 @@ const focus=$('#focus')
 const home=$("#home")
 const syncInspection=inspection(controls,model,()=>{
   main.classList.toggle("detail",focus.selectedIndex!==0||camera.zoom>1.15)
-  home.hidden=pond.active||(focus.selectedIndex===0&&Math.abs(camera.zoom-1)<1e-6&&controls.target.distanceToSquared(controls.target0)<1e-6)
-},()=>pond.active||!!diary?.moving)
+  home.hidden=pond.active||stakes.active||(focus.selectedIndex===0&&Math.abs(camera.zoom-1)<1e-6&&controls.target.distanceToSquared(controls.target0)<1e-6)
+},()=>pond.active||stakes.active||!!diary?.moving)
 home.onclick=()=>setFocus(0)
 function setFocus(index){
   const presets=[
@@ -405,7 +408,7 @@ function setFocus(index){
 }
 // Reset pending taps and the depth cache when switching preset cameras.
 focus.onchange=()=>setFocus(focus.selectedIndex)
-main.ondblclick=()=>{if(!pond.active)setFocus(0)}
+main.ondblclick=()=>{if(!pond.active&&!stakes.active)setFocus(0)}
 async function download(){
   const glb=await new GLTFExporter().parseAsync(lod.exportModel(),{binary:true})
   const a=document.createElement('a')
@@ -416,7 +419,7 @@ async function download(){
 }
 window.onkeydown=e=>{
   if(dialog.open)return
-  if(e.key==='Home'&&!pond.active)setFocus(0)
+  if(e.key==='Home'&&!pond.active&&!stakes.active)setFocus(0)
   if(e.key==='h')document.querySelector('.overlay').toggleAttribute('hidden')
   if(e.key==='g')download()
 }
@@ -450,6 +453,26 @@ const pondApi={
     dirty=true
   },
 }
+const stakesApi={
+  open(state,onSelect,onReady){
+    syncInspection()
+    stakes.open(state,onSelect,onReady)
+    last=0
+    dirty=true
+  },
+  update(state){
+    stakes.update(state)
+    dirty=true
+  },
+  close(done){
+    stakes.close(done)
+    dirty=true
+  },
+  stop(){
+    stakes.stop()
+    dirty=true
+  },
+}
 if(bookDemo){
   cycle.checked=false
   journalDemo(journalApi,next=>{signals=next;dirty=true},hidden=>{suspended=hidden;last=0})
@@ -463,6 +486,7 @@ requestAnimationFrame(frame)
 main.dataset.triangles=renderer.info.render.triangles
 
 window.cozyPond=pondApi
+window.cozyStakes=stakesApi
 if(embedded){
   window.cozyJournal=journalApi
   window.cozyRender=(snapshot,hidden)=>{

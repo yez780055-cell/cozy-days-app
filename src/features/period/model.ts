@@ -65,3 +65,46 @@ export function validPeriodData(value: unknown): value is PeriodData {
     && !!d.days && typeof d.days === 'object' && !Array.isArray(d.days) && Object.entries(d.days).every(([key, e]) => date(key) && e && e.date === key && Array.isArray(e.symptoms) && Array.from(e.symptoms).every(s => typeof s === 'string') && (e.flow === undefined || typeof e.flow === 'string') && (e.mood === undefined || typeof e.mood === 'string'))
     && !!d.settings && Number.isInteger(d.settings.cycleLength) && d.settings.cycleLength >= 15 && d.settings.cycleLength <= 90 && Number.isInteger(d.settings.periodLength) && d.settings.periodLength >= 1 && d.settings.periodLength <= Math.min(15, d.settings.cycleLength);
 }
+
+export interface PeriodStartPlan {
+  mode: 'ongoing' | 'backfill';
+  start: string;
+  end?: string;
+}
+
+export function planPeriodStart(selected: string, data: PeriodData, today: string): PeriodStartPlan {
+  const stats = cycleStats(data, today);
+  const defaultLen = Math.max(1, stats.periodLength || data.settings.periodLength || 5);
+  const laterPeriod = sortedPeriods(data.periods).find(p => p.start > selected);
+  const daysAgo = daysBetween(selected, today);
+
+  if (laterPeriod || daysAgo >= defaultLen) {
+    let end = addDays(selected, defaultLen - 1);
+    if (end > today) end = today;
+    if (laterPeriod) {
+      const latestAllowed = addDays(laterPeriod.start, -1);
+      if (end > latestAllowed) end = latestAllowed;
+    }
+    if (end < selected) end = selected;
+    return { mode: 'backfill', start: selected, end };
+  }
+
+  return { mode: 'ongoing', start: selected };
+}
+
+export function findExtendablePeriod(selected: string, data: PeriodData): PeriodEntry | undefined {
+  const sorted = sortedPeriods(data.periods);
+  let candidate: PeriodEntry | undefined;
+  for (const entry of sorted) {
+    if (!entry.end) continue;
+    if (entry.end < selected) {
+      const gap = daysBetween(entry.end, selected);
+      if (gap >= 1 && gap <= 10) candidate = entry;
+    }
+  }
+  if (!candidate) return undefined;
+  const overlapsLater = sorted.some(
+    p => p.id !== candidate!.id && p.start > candidate!.start && p.start <= selected,
+  );
+  return overlapsLater ? undefined : candidate;
+}

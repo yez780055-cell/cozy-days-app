@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { ChevronLeft, ChevronRight, Droplet, Pencil, SlidersHorizontal, Trash2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Droplet, Pencil, Plus, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import { useAndroidBack } from '../native/back';
 import { localId } from '../data/localId';
 import {
@@ -8,7 +8,9 @@ import {
   dateStatus,
   dayNumber,
   daysBetween,
+  findExtendablePeriod,
   localToday,
+  planPeriodStart,
   shiftMonth,
   shortDate,
   sortedPeriods,
@@ -100,7 +102,7 @@ export default function PeriodPondOverlay({
   const [closing, setClosing] = useState(false);
   const [drawer, setDrawer] = useState<DrawerMode>(null);
   const [cycleTab, setCycleTab] = useState<CycleTab>('history');
-  const [editing, setEditing] = useState<{ id: string; start: string; end: string } | null>(null);
+  const [editing, setEditing] = useState<{ id: string; start: string; end: string; isNew?: boolean } | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [confirmCancel, setConfirmCancel] = useState<PeriodEntry | null>(null);
   const [toggleError, setToggleError] = useState('');
@@ -185,10 +187,18 @@ export default function PeriodPondOverlay({
   const selectedClosed = data.periods.find(p => p.end && p.start <= selected && selected <= p.end);
   const selectedCurrent = data.periods.find(p => !p.end && p.start <= selected);
   const selectedFuture = selected > today;
+  const startPlan = useMemo(
+    () => (selectedFuture || selectedClosed || selectedCurrent ? null : planPeriodStart(selected, data, today)),
+    [selectedFuture, selectedClosed, selectedCurrent, selected, data, today],
+  );
+  const extendablePeriod = useMemo(
+    () => (selectedFuture || selectedClosed || selectedCurrent ? undefined : findExtendablePeriod(selected, data)),
+    [selectedFuture, selectedClosed, selectedCurrent, selected, data],
+  );
   const dailyEntry: DailyEntry = data.days[selected] ?? { date: selected, symptoms: [] };
   const hasDailyLog = Boolean(dailyEntry.flow || dailyEntry.mood || dailyEntry.symptoms.length > 0);
 
-  function writePeriod(entry: PeriodEntry, action: 'start' | 'end' | 'cancel') {
+  function writePeriod(entry: PeriodEntry, action: 'start' | 'end' | 'cancel' | 'edit') {
     setToggleError('');
     let validation = '';
     void update(d => {
@@ -197,7 +207,7 @@ export default function PeriodPondOverlay({
         validation = '这次经期记录已保存。';
         return d;
       }
-      if (action !== 'start' && (!previous || previous.end || previous.start !== entry.start)) {
+      if ((action === 'end' || action === 'cancel') && (!previous || previous.end || previous.start !== entry.start)) {
         validation = '这次经期记录已变更，请重新选择日期。';
         return d;
       }
@@ -234,10 +244,16 @@ export default function PeriodPondOverlay({
       }
       return;
     }
-    const entry = { id: localId(), start: selected };
-    if (writePeriod(entry, 'start')) {
+    const plan = planPeriodStart(selected, data, today);
+    const entry: PeriodEntry = { id: localId(), start: plan.start, ...(plan.end ? { end: plan.end } : {}) };
+    if (writePeriod(entry, 'start') && plan.mode === 'ongoing') {
       setQuickUndo({ id: entry.id });
     }
+  }
+
+  function handleAdjustClosedEnd(target: PeriodEntry, nextEnd: string) {
+    if (!ready || selectedFuture) return;
+    writePeriod({ ...target, end: nextEnd }, 'edit');
   }
 
   function handleDailyChange(next: DailyEntry) {
@@ -293,17 +309,23 @@ export default function PeriodPondOverlay({
         ? selected === selectedCurrent.start
           ? '撤销经期开始'
           : '经期结束'
-        : '经期来了';
+        : startPlan?.mode === 'backfill'
+          ? '补录经期'
+          : '经期来了';
 
-  const statusText = selectedStatus
-    ? stateLabels[selectedStatus]
-    : stats.remaining !== undefined && selected === today
-      ? stats.remaining > 0
-        ? `预计 ${stats.remaining} 天后`
-        : stats.remaining === 0
-          ? '预计今天开始'
-          : `已推迟 ${Math.abs(stats.remaining)} 天`
-      : '轻点池边小石头选日期';
+  const statusText = selectedClosed
+    ? `${shortDate(selectedClosed.start)}–${shortDate(selectedClosed.end!)} · 已记录`
+    : startPlan?.mode === 'backfill' && startPlan.end
+      ? `补录 ${shortDate(startPlan.start)}–${shortDate(startPlan.end)}`
+      : selectedStatus
+        ? stateLabels[selectedStatus]
+        : stats.remaining !== undefined && selected === today
+          ? stats.remaining > 0
+            ? `预计 ${stats.remaining} 天后`
+            : stats.remaining === 0
+              ? '预计今天开始'
+              : `已推迟 ${Math.abs(stats.remaining)} 天`
+          : '轻点池边小石头选日期';
 
   return (
     <section
@@ -526,9 +548,27 @@ export default function PeriodPondOverlay({
                   </div>
                 </div>
 
+                {!editing && (
+                  <button
+                    type="button"
+                    className="pond-action-secondary"
+                    style={{ width: '100%', justifyContent: 'center' }}
+                    disabled={!ready || saving}
+                    onClick={() => {
+                      const base = selected <= today ? selected : today;
+                      const plan = planPeriodStart(base, data, today);
+                      setEditing({ id: localId(), start: plan.start, end: plan.end ?? base, isNew: true });
+                      setToggleError('');
+                    }}
+                  >
+                    <Plus size={15} />
+                    补录历史经期
+                  </button>
+                )}
+
                 {editing && (
                   <form className="pond-history-item" onSubmit={e => void saveEditedPeriod(e)}>
-                    <strong style={{ fontSize: 13 }}>修改经期日期</strong>
+                    <strong style={{ fontSize: 13 }}>{editing.isNew ? '补录历史经期' : '修改经期日期'}</strong>
                     <label className="pond-field">
                       <span>开始日期</span>
                       <input
@@ -543,6 +583,7 @@ export default function PeriodPondOverlay({
                       <span>结束日期</span>
                       <input
                         type="date"
+                        required={editing.isNew}
                         min={editing.start}
                         max={today}
                         value={editing.end}
@@ -552,7 +593,7 @@ export default function PeriodPondOverlay({
                     <div className="pond-dock-actions">
                       <button type="button" className="pond-action-secondary" onClick={() => setEditing(null)}>取消</button>
                       <button type="submit" className="pond-action-primary pond-action-primary--soft" disabled={saving}>
-                        保存修改
+                        {editing.isNew ? '保存补录' : '保存修改'}
                       </button>
                     </div>
                   </form>
@@ -686,6 +727,26 @@ export default function PeriodPondOverlay({
               >
                 {primaryLabel}
               </button>
+              {selectedClosed && selected < selectedClosed.end! && (
+                <button
+                  type="button"
+                  className="pond-action-secondary"
+                  disabled={!ready || saving}
+                  onClick={() => handleAdjustClosedEnd(selectedClosed, selected)}
+                >
+                  设这天结束
+                </button>
+              )}
+              {extendablePeriod && (
+                <button
+                  type="button"
+                  className="pond-action-secondary"
+                  disabled={!ready || saving}
+                  onClick={() => handleAdjustClosedEnd(extendablePeriod, selected)}
+                >
+                  延至这天
+                </button>
+              )}
               <button
                 type="button"
                 className="pond-action-secondary"

@@ -168,3 +168,85 @@
 - 与安装版本号解耦的网页协议常量固定3：APK4复用既有已签名shell3更新、目录与回滚身份，原证书/应用ID/origin不变。
 - 补齐发现级GitHub兜底、固定正式CloudBase源、资源预检/硬上限、验证后单调活动入口推进；完整包仅GitHub。
 - 此记录仅实现/授权状态。远端CI、实际对象计量、APK字节/证书及覆盖安装设备结果分别待验收后补记。
+
+## 云岛首页建模预览
+- 从 bb9375c 在环境提供的 work 分支制作独立 island/ 样稿。正式入口、业务数据和部署未变动。
+- 三维几何按部件生成，天空使用生成的背景图片。通过 Vite 构建、隔离 Chromium 正面与旋转视角截图、GLB 导出及网格回读检查。见 island/README.md。
+- 待评审构图及写实程度，移动端性能、业务接入与转场未验收。
+
+## 云岛环境动效
+- 在独立 island/ 预览加入共享风场、季节植被、雨雪和水纹、蝴蝶与蜜蜂。天气为本地演示，未新增远程连接或数据写入。
+- 记录 440 组花心与根部坐标，检查顶点数和两分钟模拟飞行位置。离线预览检查入口为 island/check.mjs。未做手机真机性能验收，未接入正式首页。
+
+## 云岛自然场景审查与续作计划
+- 以 `4beac9d` 为现状基线，[持续开发手册](../../island/ROADMAP.md)记录草叶抽样、分批任务、四季布景与验收方法。状态以手册为准。
+- 本批仅文档，未改变渲染或正式应用。下一项 W1 从池塘出口到水雾的连续性，先留对照证据。
+
+## 云岛首轮 W1、W2、G1、G2、T1
+- 在 `404e250` 基础上修改独立预览。首版动效为 `4beac9d`。水膜和出水口连通，加入后岸泉眼、反射、水底碎石及焦散。分段草叶、蕨类、树皮、短枝和叶柄共用风场。未接入正式首页。
+- 以 `node island/measure.mjs` 检查网格、漂叶水域、出口、叶片邻域和草尖，数值见[手册](../../island/ROADMAP.md)。静态 GLB 导出后回读得到 14 个网格、613,401 三角面，属性有限且索引未越界。
+- 通过 `node island/build.mjs` 生成离线文件。使用 `DETAILS=1 CHROMIUM_PATH=/usr/bin/chromium node island/check.mjs` 检查四季、四个近景、复位以及天气切换和暂停。截图在本机 artifacts/ 下，包含 Spring、Outlet、Pond、Path、Oak、Reset、Rain、Autumn、Snow。
+- 瀑布以相同的 capture.mjs 在旧模型和新模型上各渲染 96 帧。种子 1298，正面与侧面，晴天风力 0 和 1，雨天风力 2.178。交付的 Waterfall.mp4 按半速并列回放，每个条件展示 1 秒模拟时间。局部镜头关闭全景倒影、动态阴影、昆虫与降水粒子，保留水幕、喷雾和水面效果。证据为本地交付文件，未入库。
+- 仅在软件 WebGL 环境验证。未验收手机帧时间、发热和耗电。下一项 S1 先保存当前四季画面，再调整独立花期和植被。
+
+## 云岛第二轮 S1、L1、C1
+- 基于 `257a8fc` 改造独立预览。新增八组季节模型、分株花期、昼夜光照与云雾、15 个天气预设和六项手动气象参数。修复首次进入太阳投影落在岛底的问题。正式首页保持原状。
+- `node island/measure.mjs` 统计含非当季模型共 766,217 个三角面。通过 `node island/conditions.test.mjs` 检查预设、雨雪相态、太阳方向、季节植被和 43 个共用访花点。
+- `node island/build.mjs` 构建后运行 `SEASONS=1 CHROMIUM_PATH=/usr/bin/chromium node island/check.mjs`，检查同机位晴天四季、晨雾、夕照、月夜、雷雨和自定义气象。在本地 artifacts/ 保留旧版对照目录 257a8fc、离线样稿 CozyDays-Seasons.html 和图集 CozyDays-Gallery.html，未入库。
+- 仅验证软件 WebGL，手机性能待测。天气和天体为离线模拟。C2 继续处理降水与场景交互、雨后湿润和冰雪留痕。
+
+## 云岛第三轮 C2、R1、B1
+- 基于 `46360f8`，保留独立的 `/island/`、15 个天气预设和 17 段自动演示。未修改正式首页和业务数据。天气记忆仅在当前页面生效，雨丝检测静水面，未逐片检测遮挡物。
+- C2 雨滴命中与水纹共享时间和坐标，加入叶尖滴水、径流滞后、湿润消退、积雪融冰和落叶漂移。R1 连续岩壳匹配草地边沿，焊合接缝并增加根须、侵蚀与垂藤。B1 按花期与天气选择可达的上层花心，最多三只同时在场。修正首版低处落点被花瓣遮挡、来访间隔过密和岛底过尖的问题。
+- `node island/measure.mjs` 测得模型 792,845 个三角面，含未显示的季节批次。14,400 个叶基点和 40,853 株草通过原有检查。`node island/conditions.test.mjs` 覆盖 15 种天气和四季模型。`node island/nature.test.mjs` 检查边界、天气留痕、漂叶以及昆虫。春季风力 0.75，以每步 50 毫秒连续模拟 120 秒，访问 24 个不同花心，累计 13.55 秒没有可见昆虫。此为程序跟踪，未连续录制两分钟视频。
+- 使用 `node island/build.mjs` 构建。设置 `CHROMIUM_PATH=/usr/bin/chromium` 后运行 `node island/check.mjs`、`node island/replay.mjs` 和 `node island/orbit.mjs`。竖屏截图为 450 × 800，上午 9 点，使用预设风力和固定种子。环绕单独显示岩壳、草地表面、岩石、根须、垂藤和瀑布，风力 0.65，省略倒影和阴影。48 帧按每秒 8 帧输出 6 秒一周。证据在本机 artifacts/ 下，含 46360f8/、CozyDays-Island-CRB.html、Island-Changes.html 和 Island-Orbit.mp4，未入库。
+- 软件 WebGL 仅用于功能和外观检查，手机帧率、耗电及发热待测。下一项 P1 采集设备基线，优先检查换季和池面近景。
+
+## 云岛第四轮 P1 性能分级
+- 基于 `9d18db0`，仅改独立浮岛。增加精细、均衡、节能三档，默认均衡。复用顶点与风场，切换草叶、圆石和部分地形及花心的索引。分档设置渲染像素比、阴影尺寸与更新频率、倒影尺寸及动画节奏。近景保留完整细节，对主相机按范围裁剪，保持阴影和倒影投射物。内置性能数据显示帧间隔与实际绘制量。
+- `node island/quality.test.mjs` 检查索引、草尖、视野可见性、镜像相机、还原索引、缩放阈值与导出模型。完整、均衡、节能全景几何分别为 792,845、545,757 和 509,265 个三角面，含未显示的季节模型。此数字与含多通道的实际提交量分开计算。
+- 设置 `CHROMIUM_PATH=/usr/bin/chromium`。对旧源码运行 `node island/perf.mjs baseline`，对新源码运行 `node island/perf.mjs balanced`。五个场景的实测数据和限制见 [P1 本地性能记录](../../island/ROADMAP.md)。仅裁剪草叶时，雨中池塘平均提交 690,696 面，中位耗时从 3,181 ms 增到 3,252 ms。扩展到地形等大批次后复测为 324,020 面、1,925 ms。两次均衡档的池塘末帧 PNG 字节一致。
+- 运行 `node island/build.mjs`、`node island/quality.check.mjs` 和 `node island/check.mjs` 检查离线版。覆盖 DPR 2 三档切换、暂停与模拟页面隐藏和恢复、减少动态效果、季节天气轮播。修正窄屏设置文字截断、底部按钮遮盖控件。证据位于本机 artifacts/ 的 perf-baseline、perf-first、perf-balanced、perf-controls、CozyDays-Island-P1.html 和 Island-P1-Report.html，未入库。
+- 暂无目标手机，实际帧时间、长时发热和耗电待设备复核。软件渲染同步回读仅作局部排障。首次进入近景需要建立分区，峰值内存和切换延迟也应在真机检查。后续候选 E1 调整花草与石径时复用本轮场景。
+
+## 云岛第五轮 E1–E4 岛上与远方
+- 基于 `90ba6fb`，仅改独立样稿。E1 共用贴坡石径与植被遮罩，增加磨损土边和花草群落。E2 扩展树冠纵深、树皮细节与枝影。E3 连接后坡溪床、碎石浅滩和池塘，增加水草、浮萍、香蒲及五条鱼。E4 增加五座远岛和分层云片，节能档保留两岛。新增林间溪流、远岛云海机位。
+- 运行 island/ 下的 measure.mjs、conditions.test.mjs、quality.test.mjs、nature.test.mjs 和 landscape.test.mjs。修正陡岸强风穿地，复测四档通过。花根避让、鱼群路径、远岛视差和分档数量见 [第五轮记录](../../island/ROADMAP.md)。静态主岛均衡档面数较 P1 增加约 4.2%，不含远岛及鱼群。
+- 运行 build.mjs、check.mjs、quality.check.mjs 与 landscape.check.mjs，天气轮播、三档切换、暂停恢复及窄屏设置检查通过。使用 Chromium 对照旧、新离线版。发现暂停时雪景后的暖季机位残留积雪，改在雪景前采集并重新拍摄两处新机位。本机 artifacts/E-before、E-after 共 18 张 360 × 640 样图。离线版 CozyDays-E1-E4.html 和同机位对照 CozyDays-E1-E4-Gallery.html 未入库。
+- 远岛按镜头方向模拟视差，云雾为分层贴片，近景隐藏远景。鱼群在高光中偏淡。仍需真机复查缩放切换、鱼群辨识度、帧时间、耗电和温升。正式首页、数据及发布流程未动。
+
+## 云岛第六轮 自由观察
+- 基于 `0ca4fd1`。原相机禁用平移并固定中心缩放。独立预览增加主岛网格点选定轴、近景旋转前深度校正、指向缩放、双指和右键平移，最大倍率由 7 调至 12。新增返回全景按钮，保留双击、Home 和九个预设机位。正式首页未动。
+- `node island/inspection.test.mjs` 通过，覆盖偏心点选、旋转、画布偏移、12 倍锚点稳定、右键平移与深度校正。`node island/build.mjs` 和 `CHROMIUM_PATH=/usr/bin/chromium node island/inspection.check.mjs` 通过。360 × 640 Chromium 模拟触屏与鼠标，检查池塘点选、返回、滚轮、拖动、Home、双指缩放平移及双击复位。样图为 artifacts/Inspect-Pond.png、Inspect-Tree.png、Inspect-Pinch.png。
+- 远岛、天空不参与点选，动态顶点着色器位移与网格拾取存在差异。待真机复核触摸响应和密集几何拾取成本。
+
+## 云岛第七轮 E5–E8 生态、物候、连锁反应与奇遇
+- 以 `4543ff6` 为基线，按用户明确的 E1–E17 清单实施 E5–E8。移除中途试作的岩壁布景，保留鸟巢和四季花境。新增鸟类停栖、蜻蜓巡水、鱼群午间避光与萤火。接入项目已有 lunar-typescript，提供跟随今天与手动节气选项。归巢震露及点水避鱼共享原有水滴和波纹。四种奇遇按日抽取并有独立预览。
+- 首次拆分岩壁代码时遗漏鸟巢随机源，模型检查与浏览器检查发现并修复，补充初始化错误断言。按相机射线选取无遮挡的鸟巢观察角度。运行 `node island/habitat.test.mjs` 验证 730 天、24 节气、365 日中 62 个候选日、触发门槛及页面内去重。模拟 66 秒，10、30、60 Hz 均为四次点水、两次归巢。240 秒路径样本中鱼中心距池底至少 16.38 设计单位。
+- 运行 island/ 下的 conditions、nature、quality、landscape、inspection 的 .test.mjs 检查通过。静态三档分别为 871837、591503、555585 面，详见 [手册](../../island/ROADMAP.md)。运行 build.mjs 和 Chromium habitat.check.mjs 采集全景和近景。最终调整机位、预览冰雪初始值、降雨条件和离线许可信息后复测 nest、aurora 两个机位，quality.check.mjs 三档切换、暂停恢复、减少动态效果及窄屏设置通过。其他图来自本轮前一构建。habitat.gallery.mjs 输出 14 张图的离线图册，artifacts/CozyDays-E5-E8.html 和图册未入库。
+- 限制包括参数化动物路线、温带示意气候、二维天空事件、当日去重仅页面内有效。未接业务记录、长期生长、真实天气及声音。后续候选 E9 空间声场，待手机长时复核动物绘制和交互成本。
+
+## 云岛第八轮 E9–E12 岛后与月夜
+- 基线 `bf7639b`，只改 /island/ 独立样稿及交接文档。新增默认关闭的六路 Web Audio 环境音、树后花园、背面晶石岩洞、滴水涟漪、近景蛛网与叶石水材质、日期估算月相及池中月影。初次截图发现岩台边缘过于平直，改为底部收进岩层的不规则岩台，调高洞口机位并复拍。保留原有自由定轴。
+- island/ 下的 explore.test.mjs、nature.test.mjs、quality.test.mjs、inspection.test.mjs、measure.mjs 通过。覆盖八种相位面积、两个参考日期、旋转及缩放声像、十次滴水、岩层接缝、三档索引及草尖四档风场。静态主岛精细、均衡、节能档分别为 901365、621031、585113 面。均衡较上轮增加约 5%，不等于帧时间变化。
+- build.mjs 构建。设置 CHROMIUM_PATH=/usr/bin/chromium，explore.check.mjs 采集 12 张 360 × 640 样图，检查默认静音、六路声像及暂停增益。quality.check.mjs 通过三档切换、暂停恢复、减少动态与窄屏设置检查。listen.mjs 用相同声音引擎离线渲染 16 秒 24 kHz 双声道，峰值 0.078。explore.gallery.mjs 生成内嵌试听的图册。证据在本机 artifacts/E12、CozyDays-E9-E12.html、CozyDays-E9-E12-Gallery.html、CozyDays-Island.wav，未入库。
+- 声音采用程序合成，月相按平均朔望月估计，星位及倒影为视觉近似。手机帧率、发热、耗电与实际听感待验证。下一批候选 E13 生活物件，沿用首页留白要求。
+
+## 云岛 E12 月面修订
+- 基于 `42d5934`。用户指出旧版弦月像贴纸。移除二维月盘和固定深色暗面，用 Three.js 球面网格、程序起伏、法线光照及偏向亮面的柔光绘制。月盘遮住后方星点，水面采用相同的入射光方向与独立水波。新增四种中间相位，保持旧预设顺序。
+- 运行 island/ 下的 moon.test.mjs、explore.test.mjs、build.mjs，使用 `CAPTURE_DIR=artifacts/Moon SHOTS=wax,wane,crescent,waning,full,pool,waxPool,gibbous,late,dark CHROMIUM_PATH=/usr/bin/chromium node island/explore.check.mjs`。八种月相、四档缩放、两个参考日期、晴夜十张截图与音频回归通过。moon.gallery.mjs 对照上轮 artifacts/E12 截图，生成 CozyDays-Moon-Gallery.html。动态版 CozyDays-Moon.html 位于 artifacts/，均未入库。
+- 亮面倾角、位置及水面反射为视觉模拟，无精确天文定位。独立预览之外未改动正式首页，真机复核仍待进行。
+
+## 云岛 E15、E16 接入准备
+- 基于 `df781ce`，当前本地分支 work。开发参数 `/?island=1` 复用现有三页与首页摘要，只给同源场景花位数、开花数、纪念花状态和可选水色。周期联动本次挂载默认关闭。未改数据结构、仓库、同步或默认首页。另有无数据的离线模拟版，见[接入方案](../../island/INTEGRATION.md)。
+- Node 24 运行 island/link.test.mjs，覆盖 2080 种待办组合、纪念窗口、预测排除、授权和四季晴雨。隔离 Chromium 软件渲染运行 island/link.check.mjs，初测发现 Three.Color 混色方法错误，改用颜色加权后重测，通过快速添加、完成返回、三页导航、当天纪念花和周期授权开关。两次独立构建 build.mjs 与 build.mjs --demo 通过。link-demo.check.mjs 验证三组机位及水色切换。截图和离线包在 artifacts/，不入库。
+- tsc --noEmit 与关闭云服务的 Vite 应用构建通过，存在体积警告，产物脚本未检出联调入口标记。未连接真实数据、部署或测真机。开发环境仍使用真实写入链，复测使用隔离配置。镜头物件动画、自然奇遇与成功操作的协调、多年保存和多账户回归尚未实施。
+
+## 云岛 E16 待办手账
+- 基于 `b24ebf6`，在当前 work 提交。开发入口通过同源手账对象协调 WorldFocusShell 和三维镜头，保留 TodoPage 编辑、分类、筛选和撤销。仅在今日完成保存成功且返回时开花数增长时经过花径。支持开书中途返回、静态模式和超时结束。原业务存储、同步和默认首页保持不变。
+- `node island/journal.test.mjs` 覆盖开合反转、重复使用、远端变化、撤销和减少动态，`node island/link.test.mjs` 通过。构建 `node island/build.mjs --journal` 后以本地 Chromium 跑 journal.check.mjs，发现并修复树叶穿页、离线样稿控件被画布遮挡，复测按坐标点开、勾选、返回并检查六张关键帧。离线版仅含内存示例。
+- link.check.mjs 初测受开发服务重载影响，关闭测试热更新后隔离软件渲染通过快速添加、编辑、完成、撤销、再次完成、浏览器返回、按钮返回、其他两页与授权开关。应用测试启用减少动态，镜头在离线版分帧验证。tsc --noEmit 和关闭云服务的 Vite 应用构建通过，存在体积警告。未部署、未测真机帧率或安卓手势。后续见[接入方案](../../island/INTEGRATION.md)。
+
+## 云岛全局 UI 规划
+- 基于 012b030，复查项目留存的首页、手账、场景截图和 WorldFocusShell、IslandStage、全局样式与功能页结构。发现铺满右页后地标消失，另外两页仍依赖固定背景。新规划先调整阅读态和共用控件，后做水岸、树后物件。仅改文档，未修改运行时代码。
+- artifacts/CozyDays-UI.html 与 ui-check.png 是已有实景截图配示例排版的构图提案，不代表实装。Chromium 以页面内容加载，检查 360、390、768、1200 宽度无横向溢出及环境显隐。未测业务、真机、动态光影。规划与验收详见[全局界面规划](../../island/UI-PLAN.md)。

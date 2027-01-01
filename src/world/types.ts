@@ -35,6 +35,7 @@ export interface WorldPeriodSummary {
   /** Three flip-card slots matching the miniature branch calendar, e.g. ['Mar', '1', '9'] or ['D', '1', '4'] */
   flipCards: [string, string, string];
   countdownText: string;
+  state?: 'actual' | 'predicted' | 'ovulation' | 'fertile' | '';
 }
 
 export interface WorldSummary {

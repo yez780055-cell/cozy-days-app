@@ -69,6 +69,7 @@ export function buildWorldSummary({
     period: {
       flipCards,
       countdownText,
+      state: periodState,
     },
   };
 }

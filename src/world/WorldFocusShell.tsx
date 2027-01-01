@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useAndroidBack } from '../native/back';
 import { prefersReducedMotion } from './worldPreferences';
-import type { WorldZone, WorldZoneOriginRect } from './types';
+import type { WorldSummary, WorldZone, WorldZoneOriginRect } from './types';
 import { world25dAssetUrl } from './world25dConfig';
 import './world-workspaces.css';
 
@@ -66,7 +66,15 @@ const STAGE_CONFIGS: Record<WorldZone, StageConfig> = {
   },
 };
 
+export interface Journal {
+  start(open: boolean, done: () => void): void;
+  complete(): void;
+  stop(): void;
+}
+
 export function WorldFocusShell({
+  journal,
+  summary,
   zone,
   originRect = null,
   onClosingStart,
@@ -75,6 +83,8 @@ export function WorldFocusShell({
   children,
 }: {
   zone: WorldZone;
+  summary?: WorldSummary;
+  journal?: Journal;
   originRect?: WorldZoneOriginRect | null;
   onClosingStart?: () => void;
   onBackHome: () => void;
@@ -87,11 +97,39 @@ export function WorldFocusShell({
   const closingRef = useRef(false);
   const timerRef = useRef<number | null>(null);
 
+  // A stalled WebGL frame must never trap navigation.
+  const runJournal = useCallback((open: boolean, done: () => void) => {
+    if (!journal) return;
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    const finish = () => {
+      if (timerRef.current === null) return;
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+      done();
+    };
+    const skip = () => {
+      try { journal.stop(); } finally { finish(); }
+    };
+    timerRef.current = window.setTimeout(skip, open ? 2300 : 2600);
+    try { journal.start(open, finish); } catch { skip(); }
+  }, [journal]);
+
+  useLayoutEffect(() => {
+    if (!journal || reducedMotion) return;
+    runJournal(true, () => { if (!closingRef.current) setPhase('open'); });
+    return () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+      journal.stop();
+    };
+  }, [journal, reducedMotion, runJournal]);
+
   useEffect(() => {
     if (reducedMotion) {
       setPhase('open');
       return;
     }
+    if (journal) return;
     let raf2 = 0;
     const raf1 = window.requestAnimationFrame(() => {
       raf2 = window.requestAnimationFrame(() => {
@@ -106,7 +144,7 @@ export function WorldFocusShell({
       if (raf2) window.cancelAnimationFrame(raf2);
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
     };
-  }, [reducedMotion]);
+  }, [journal, reducedMotion]);
 
   const handleBack = useCallback(() => {
     if (closingRef.current) return;
@@ -116,6 +154,11 @@ export function WorldFocusShell({
       return;
     }
     closingRef.current = true;
+    if (journal) {
+      setPhase('closing');
+      runJournal(false, onBackHome);
+      return;
+    }
     if (timerRef.current !== null) window.clearTimeout(timerRef.current);
     onClosingStart?.();
     setPhase('closing');
@@ -123,7 +166,7 @@ export function WorldFocusShell({
       timerRef.current = null;
       onBackHome();
     }, COLLAPSE_MS);
-  }, [onBackHome, onClosingStart, reducedMotion]);
+  }, [journal, runJournal, onBackHome, onClosingStart, reducedMotion]);
 
   // Register animated shared-element collapse handler for popstate / Esc / Android back
   useEffect(() => {
@@ -132,6 +175,16 @@ export function WorldFocusShell({
   }, [handleBack, registerBackHandler]);
 
   useAndroidBack('page', true, handleBack);
+
+  if (journal) return (
+    <section className={`island-journal island-journal--${phase}`} aria-label="日常手账">
+      <button type="button" onClick={handleBack} disabled={phase === 'closing'}>‹ 返回小岛</button>
+      {phase === 'open' && <>
+        <header><strong>日常手账</strong>{summary && <span>今日已完成 {summary.todo.done} / {summary.todo.total}</span>}</header>
+        {children}
+      </>}
+    </section>
+  );
 
   const stageStyle = (
     originRect

@@ -15,7 +15,7 @@ import { backFromAndroidHome, resetAndroidExit, useAndroidBack } from '../native
 import { UndoToast } from '../features/todo/UndoToast';
 import { useCloudAccount } from '../features/cloud/CloudAccount';
 import { clearTodoUndoError, expireTodoUndo, performTodoUndo, useTodoUndo } from './todoUndo';
-import { WorldFocusShell } from '../world/WorldFocusShell';
+import { WorldFocusShell, type Journal } from '../world/WorldFocusShell';
 import type { WorldZone } from '../world/types';
 
 const PreviewStates = import.meta.env.DEV ? lazy(() => import('../dev/PreviewStates')) : null;
@@ -39,6 +39,7 @@ type ViewTransition = '' | 'forward' | 'backward' | 'fade';
 export default function App() {
   const preview = import.meta.env.DEV && new URLSearchParams(location.search).has('preview');
   const [page, setPage] = useState<AppPage>('home');
+  const [journal, setJournal] = useState<Journal>();
   const [zoneOriginRect, setZoneOriginRect] = useState<import('../world/types').WorldZoneOriginRect | null>(null);
   const [subpageClosing, setSubpageClosing] = useState(false);
   const [viewTransition, setViewTransition] = useState<ViewTransition>('');
@@ -80,6 +81,7 @@ export default function App() {
       }
     }
     if (next === 'home') {
+      setJournal(undefined);
       setSubpageClosing(false);
       setViewTransition('');
     } else if (next === 'settings') {
@@ -183,6 +185,7 @@ export default function App() {
     if (!startupLoaded || reloadRequired || preview || (page === 'home' && !homeReady) || !phone.current) return;
     return publishStartupSurface(phone.current);
   }, [startupLoaded, reloadRequired, preview, page, homeReady]);
+  const islandTrial = import.meta.env.DEV && new URLSearchParams(location.search).get('island') === '1';
   const previewDevice = device ?? (preview ? devices[1] : undefined);
   return <div className={`app-shell${previewDevice ? ' app-shell--device-preview' : ''}`}>
     {import.meta.env.DEV && <aside className="preview-toolbar"><div className="preview-brand"><Smartphone size={18}/><strong>小日子</strong><span>设备预览</span></div><div className="device-options">{devices.map(item => <button key={item.width} aria-pressed={previewDevice?.width === item.width} onClick={() => setDevice(item)}>{item.name}<small>{item.width} × {item.height}</small></button>)}</div><a href={preview ? './' : './?preview=1'}>{preview ? '返回应用' : '组件与状态 ↗'}</a><p>仅开发环境可见</p></aside>}
@@ -201,12 +204,14 @@ export default function App() {
               inert={page !== 'home' ? '' : undefined}
             >
               <HomePage
+                islandTrial={islandTrial}
                 key={`home-${restoreEpoch}`}
                 startup={initialHome.current ? startup : undefined}
                 receded={page !== 'home' && !subpageClosing}
                 onInitialReady={setHomeReady}
                 onSettings={openSettings}
-                onNavigate={(next, originRect) => {
+                onNavigate={(next, originRect, book) => {
+                  setJournal(book);
                   setZoneOriginRect(originRect ?? null);
                   setSubpageClosing(false);
                   navigateTo(next);
@@ -216,6 +221,7 @@ export default function App() {
             {page !== 'home' && (
               <div className="world25d-stack-overlay">
                 <WorldFocusShell
+                  journal={journal}
                   zone={page}
                   originRect={zoneOriginRect}
                   onClosingStart={() => setSubpageClosing(true)}
@@ -223,7 +229,10 @@ export default function App() {
                   registerBackHandler={fn => { subpageBackRef.current = fn; }}
                 >
                   {page === 'todo' ? (
-                    <TodoPage key={`todo-${restoreEpoch}`} />
+                    <TodoPage
+                      key={`todo-${restoreEpoch}`}
+                      onTodayComplete={journal?.complete}
+                    />
                   ) : page === 'anniversary' ? (
                     <AnniversaryPage key={`anniversary-${restoreEpoch}`} />
                   ) : (

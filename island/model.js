@@ -1,3 +1,4 @@
+import {refuges} from './habitat.js'
 import {limestone,tendrils} from './limestone.js'
 import {steps,pathDistance,groundCover,channelBed,bank,riverside} from './landscape.js'
 import {plantSeasons} from './seasons.js'
@@ -326,5 +327,6 @@ export function buildIsland(){
   plantSeasons({Surface,island,crownBases,rocks,at,pool,edge,rand,vary,blade,branch,steps})
   tendrils({Surface,island,wall,branch,blade,vines,at,rim})
   vines.add(island,'Trailing ivy')
+  refuges({island,Surface,branch,fork:attach(local(79,107,13))})
   return island
 }

@@ -8,6 +8,7 @@ import * as T from 'three'
 const common = `
 uniform float clockTime, windPower, rain, snow, overcast, runoff;
 uniform vec4 seasons;
+uniform vec3 growthScale;
 uniform float cold,daylight,wet,dew,pack,iceCover;
 uniform vec3 sunDir,skyTint;
 ${windGLSL}
@@ -70,12 +71,12 @@ const flowers = `
   transformed.y-=h*.04*pow(abs(breeze(rootPoint)),2.);
   float phase=hash1(dot(rootPoint.xz,vec2(.13,.04)));
   float vitality=flowerKind<.5?seasons.x+seasons.y:flowerKind<1.5?seasons.x:seasons.y;
-  transformed=mix(rootPoint,transformed,smoothstep(.42*phase,.42*phase+.47,vitality));
+  transformed=mix(rootPoint,transformed,smoothstep(.42*phase,.42*phase+.47,vitality*growthScale.z));
 `
 const motion={
   Grass:grassGLSL+`
     float seasonHeight=dot(seasons,vec4(.83,1.25,.88,.16));
-    transformed=rootPoint+(transformed-rootPoint)*seasonHeight*(1.-.54*pack);
+    transformed=rootPoint+(transformed-rootPoint)*seasonHeight*growthScale.y*(1.-.54*pack);
   `,
   Tree:'transformed+=branchOffset(position);',
   Crown:`
@@ -86,7 +87,7 @@ const motion={
     float angle=windPower*wind.z*(.28*flutter+.12*breeze(rootPoint));
     v.yz=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*v.yz;
     float bud=tracked?.08/.74:hash1(id+.37);
-    float growth=dot(seasons,vec4(.65,1.,.54,0.));
+    float growth=growthScale.x*dot(seasons,vec4(.65,1.,.54,0.));
     float size=smoothstep(bud*.74,bud*.74+.25,growth);
     transformed=rootPoint+branchOffset(rootPoint)+v*size*(1.+.24*seasons.y);
   `,
@@ -118,7 +119,7 @@ const colors={
   `,
 }
 export function climate(model){
-  const uniforms={daylight:{value:1},cold:{value:0},sunDir:{value:new T.Vector3(-.5,.7,-.5)},skyTint:{value:new T.Color(0xaaddff)},wind:{value:new T.Vector3(1,0,1)},reflected:{value:null},mirrorVP:{value:new T.Matrix4()},runoff:{value:0},seasons:{value:new T.Vector4(1,0,0,0)}}
+  const uniforms={growthScale:{value:new T.Vector3(1,1,1)},daylight:{value:1},cold:{value:0},sunDir:{value:new T.Vector3(-.5,.7,-.5)},skyTint:{value:new T.Color(0xaaddff)},wind:{value:new T.Vector3(1,0,1)},reflected:{value:null},mirrorVP:{value:new T.Matrix4()},runoff:{value:0},seasons:{value:new T.Vector4(1,0,0,0)}}
   const impacts=impactBuffer()
   uniforms.hasHits={value:false}
   uniforms.hits={value:impacts.hits}

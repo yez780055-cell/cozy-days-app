@@ -137,6 +137,36 @@ export function plantSeasons({Surface,island,crownBases,rocks,at,pool,edge,rand,
     caps.plant(p,()=>branch(caps.part,[p,p.clone().add(vec(0,-22-rand(40),0))],[4,.08],0xbce9ff,6,4))
   }
   caps.finish()
+  // Revisit the same south-facing patch throughout the year.
+  for(const [season,name] of ['Bluebells','Lavender','Cosmos','Snowdrops'].entries()){
+    const bed=habitat(name,season)
+    for(const [x,z,n] of [[-101,255,8],[-71,235,11],[-49,254,6]]){
+      patch(bed,x,z,n,13,p=>{
+        const h=[20,35,31,15][season]+rand(11)
+        const tip=bed.stem(p,h)
+        for(let i=0;i<4;i++)blade(bed.part,p,radial(i*2.4,6+rand(6),h*.52),1.65,season===3?0x255738:0x567634)
+        if(season===2){
+          bed.rosette(tip,6+rand(4),[0xd5446d,0xffb1cc,0xfff6da][Math.floor(rand(3))],8,.18)
+        }else if(season===1){
+          for(let i=0;i<11;i++){
+            const q=tip.clone().lerp(p,i*.029).add(radial(i*2.4,1.3,0))
+            bed.oval(q,1.4,2.1,1.4,i%3?0x7855b8:0xbd9af5)
+          }
+        }else{
+          const count=season===0?4:1
+          for(let i=0;i<count;i++){
+            const a=i*1.8+p.x
+            const base=tip.clone().lerp(p,i*.1)
+            const bell=base.clone().add(radial(a,5,-1))
+            branch(bed.part,[base,base.clone().add(radial(a,3,1.6)),bell],[.55,.34],0x4c7b31,4,4)
+            for(let k=0;k<6;k++)blade(bed.part,bell,radial(k*PI/3,2.6,season===0?-5:-8),
+              1.44,season===0?(k%2?0x819afa:0x596ed4):0xfcffef,true)
+          }
+        }
+      })
+    }
+    bed.finish()
+  }
 }
 
 export function seasonalMotion({season,mode}){
@@ -148,7 +178,7 @@ export function seasonalMotion({season,mode}){
   }
   const growth=season===3&&mode==='ground'?'pack':`seasons[${season}]`
   return `
-    float openBud=smoothstep(startAt,startAt+.45,${growth});
+    float openBud=smoothstep(startAt,startAt+.45,${growth}${mode==='ground'?'':'*growthScale.z'});
     transformed=rootPoint+(position-rootPoint)*openBud;
     ${motion[mode]}
   `

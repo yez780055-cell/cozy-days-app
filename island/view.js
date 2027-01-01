@@ -1,3 +1,6 @@
+import {calendar,garden,sunHour,year} from './year.js'
+import {encounters,previews} from './encounters.js'
+import {visitors,skimmer} from './habitat.js'
 import {inspection} from "./inspection.js"
 import {horizon} from './horizon.js'
 import {shoal} from './shoal.js'
@@ -50,9 +53,37 @@ const trace=surfaceState(),shed=canopy(scene,model,u.impacts)
 let rainStart=-1,winterPeak=0
 const lod=detail(model)
 const distant=horizon(scene,camera,controls,u),swim=shoal(scene)
+const visit=visitors(scene,model),patrol=skimmer(scene,u.impacts)
 const reflectWater=reflections(renderer,scene,camera,model,u)
 const $=selector=>document.querySelector(selector)
 const cycle=$('#cycle'), pause=$('#pause'), season=$('#season'), weather=$('#skyMode')
+const term=$('#term'),special=$('#event'),skyEvent=encounters(main)
+for(const [name] of year)term.add(new Option(name))
+let today,stage=-1,phenology=garden(-1)
+function setStage(i,fraction=0){
+  stage=i
+  phenology=garden(i,fraction)
+  if(i<0)return
+  season.selectedIndex=Math.floor(i/6)
+  preset(year[i][8])
+  inputs.temperature.value=[4,7,12,16,16,19,22,24,26,28,31,33,29,26,21,17,12,7,4,1,-3,-6,-8,-10][i]
+  trace.pack=phenology.snow
+  trace.iceCover=phenology.ice
+  updateLabel()
+}
+function checkDate(){
+  const d=new Date()
+  const day=Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000
+  if(today!==day){
+    today=day
+    if(term.selectedIndex===1)followDate(d)
+  }
+}
+function followDate(d){
+  const {index,fraction}=calendar(d)
+  term.options[1].text='今天 · '+year[index][0]
+  setStage(index,fraction)
+}
 const dialog=$('dialog')
 $('#gear').onclick=$('#weather').onclick=()=>dialog.showModal()
 $('#done').onclick=$('#close').onclick=()=>dialog.close()
@@ -73,7 +104,7 @@ for(const [title] of forecasts)weather.add(new Option(title))
 weather.add(new Option('自定义'))
 let t=0,elapsed=0,index=0,last=0,lastShadow=-1,dirty=true
 let hour=9,haze=0,storm=0
-const weights=new T.Vector4()
+const weights=new T.Vector4(),weights3=new T.Vector3()
 const metrics=$('#metrics'),monitor=$('#monitor')
 let samples=[],lastReading=0,nextFrameAt=0
 function resetMeter(){
@@ -131,9 +162,34 @@ function preset(i){
   if(forecasts[i])names.forEach((k,j)=>{inputs[k].value=forecasts[i][j+1]})
   updateLabel()
 }
-function manual(){cycle.checked=false;elapsed=0}
+function manual(){
+  cycle.checked=false
+  elapsed=0
+  if(special.selectedIndex!==5)special.selectedIndex=0
+}
+term.onchange=()=>{
+  manual()
+  if(term.selectedIndex===1)followDate(new Date())
+  else setStage(Math.max(-1,term.selectedIndex-2))
+  dirty=true
+}
+special.onchange=()=>{
+  const preview=previews[special.selectedIndex-1]
+  if(preview){
+    cycle.checked=false
+    term.selectedIndex=0
+    setStage(-1)
+    trace.pack=preview[0]===3?.94:0
+    trace.iceCover=preview[0]===3?.81:0
+    season.selectedIndex=preview[0]
+    inputs.hour.value=preview[2]
+    preset(preview[1])
+    setFocus(0)
+  }
+  dirty=true
+}
 weather.onchange=()=>{manual();preset(weather.selectedIndex)}
-season.onchange=()=>{manual();updateLabel()}
+season.onchange=()=>{manual();term.selectedIndex=0;setStage(-1);updateLabel()}
 for(const [name,input] of Object.entries(inputs)){
   input.oninput=()=>{
     manual()
@@ -142,11 +198,17 @@ for(const [name,input] of Object.entries(inputs)){
   }
 }
 cycle.onchange=()=>{
+  if(cycle.checked){
+    term.selectedIndex=0
+    setStage(-1)
+    if(special.selectedIndex!==5)special.selectedIndex=0
+  }
   elapsed=0
   index=Math.max(0,tour.findIndex(([s,w])=>s===season.selectedIndex&&w===weather.selectedIndex))
 }
 preset(0)
 function draw(delta,now=0){
+  checkDate()
   renderer.info.reset()
   const dt=Math.min(.12,delta)
   t+=dt
@@ -162,6 +224,7 @@ function draw(delta,now=0){
   const amount=instant?1:1-Math.exp(-dt*1.15)
   const adjust=(param,value,k=amount)=>param.value+=(value-param.value)*k
   const seasons=u.seasons.value.lerp(weights.setScalar(0).setComponent(season.selectedIndex,1),instant?1:1-Math.exp(-dt*.64))
+  u.growthScale.value.lerp(weights3.set(phenology.canopy,phenology.grass,phenology.bloom),amount)
   const settings=values(),target=conditions(settings)
   const stormComing=target.rain+target.snow>0
   if(!stormComing)rainStart=-1
@@ -177,15 +240,22 @@ function draw(delta,now=0){
   storm+=(Number(weather.value==='雷阵雨')-storm)*amount
   u.clockTime.value=t
   u.wind.value.fromArray(windState(t))
-  light(t,hour,haze,storm,reduced.matches,pause.checked)
+  light(t,sunHour(hour,phenology.hours),haze,storm,reduced.matches,pause.checked)
   // Entering winter supplies an initial snowpack. A warm spell can then
   // melt it completely even with winter plants still in view.
-  if(seasons.w>winterPeak&&winterPeak<.96){
+  if(stage<0&&seasons.w>winterPeak&&winterPeak<.96){
     trace.pack=Math.max(trace.pack,seasons.w*.94)
     trace.iceCover=Math.max(trace.iceCover,seasons.w*.81)
   }
   winterPeak=seasons.w
   advance(trace,dt,{rain,snow,temperature:settings.temperature,daylight:u.daylight.value,wind})
+  const morning=Math.exp(-((hour-6.6)**2)*.42)
+  trace.dew=Math.max(trace.dew,phenology.dew*morning)
+  if(stage>=0){
+    trace.pack=Math.max(trace.pack,phenology.snow*.64)
+    trace.iceCover=Math.max(trace.iceCover,phenology.ice*.72)
+  }
+  skyEvent(t,special.selectedIndex,today,{hour,season:season.selectedIndex,cloud:u.overcast.value,wet:trace.wet,liquid:rain,rain:rain+snow,wind})
   for(const name in trace)u[name].value=trace[name]
   lod.update(camera,quality.value)
   for(const mesh of model.children){
@@ -195,11 +265,14 @@ function draw(delta,now=0){
   // The leaf and herb shaders contract these entire batches to zero in winter.
   model.getObjectByName('Crown').visible=seasons.w<.9999
   for(const name of ['Herbs','Daisies and lupines'])model.getObjectByName(name).visible=seasons.x+seasons.y>.001
-  fly(t,wind,seasons,u.daylight.value,stormComing||rain+snow>.01||trace.pack>.27||settings.temperature<8,instant)
+  fly(t,wind,seasons,u.daylight.value,phenology.bloom<.6||stormComing||rain+snow>.01||trace.pack>.27||settings.temperature<8,instant)
   fall(t,dt,wind,rain,snow)
-  shed(t,dt,wind,trace.dew,seasons,trace.pack)
+  const landed=visit(t,seasons,u.daylight.value,wind,rain+snow,settings.temperature,quality.value==='eco')
+  const dip=patrol(t,seasons.y,u.daylight.value,wind,rain+snow,settings.temperature,trace.iceCover)
+  shed(t,dt,wind,trace.dew,seasons,trace.pack,landed?model.perch:null,u.growthScale.value.x)
   u.hasHits.value=u.hits.value.some(hit=>t-hit.z<.74)
-  swim(dt,trace.iceCover,u.daylight.value)
+  const noon=seasons.y*Math.exp(-((hour-12)**2)*.22)*(1-u.overcast.value)
+  swim(dt,trace.iceCover,u.daylight.value,noon,dip)
   distant(t,haze,quality.value,focus.selectedIndex===8)
   reflectWater(profile.mirror)
   if(t-lastShadow>=profile.interval||lastShadow<0||instant&&dirty){renderer.shadowMap.needsUpdate=true;lastShadow=t}
@@ -244,7 +317,10 @@ function setFocus(index){
     [0,-88,0,540,-390,1800,.94],
     [-224,39,238,210,690,1650,3.7],
     [126,9,-173,170,1490,1280,3.28],
-    [0,92,0,-560,495,1880,.74]
+    [0,92,0,-560,495,1880,.74],
+    [...model.perch.toArray(),-799,875,1219,9.4],
+    [135,43,110,480,465,1800,2.8],
+    [-74,30,244,210,770,1800,5.3]
   ]
   resetMeter()
   main.classList.toggle('detail',index!==0)

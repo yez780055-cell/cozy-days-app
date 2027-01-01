@@ -203,3 +203,9 @@
 - 基于 `0ca4fd1`。原相机禁用平移并固定中心缩放。独立预览增加主岛网格点选定轴、近景旋转前深度校正、指向缩放、双指和右键平移，最大倍率由 7 调至 12。新增返回全景按钮，保留双击、Home 和九个预设机位。正式首页未动。
 - `node island/inspection.test.mjs` 通过，覆盖偏心点选、旋转、画布偏移、12 倍锚点稳定、右键平移与深度校正。`node island/build.mjs` 和 `CHROMIUM_PATH=/usr/bin/chromium node island/inspection.check.mjs` 通过。360 × 640 Chromium 模拟触屏与鼠标，检查池塘点选、返回、滚轮、拖动、Home、双指缩放平移及双击复位。样图为 artifacts/Inspect-Pond.png、Inspect-Tree.png、Inspect-Pinch.png。
 - 远岛、天空不参与点选，动态顶点着色器位移与网格拾取存在差异。待真机复核触摸响应和密集几何拾取成本。
+
+## 云岛第七轮 E5–E8 生态、物候、连锁反应与奇遇
+- 以 `4543ff6` 为基线，按用户明确的 E1–E17 清单实施 E5–E8。移除中途试作的岩壁布景，保留鸟巢和四季花境。新增鸟类停栖、蜻蜓巡水、鱼群午间避光与萤火。接入项目已有 lunar-typescript，提供跟随今天与手动节气选项。归巢震露及点水避鱼共享原有水滴和波纹。四种奇遇按日抽取并有独立预览。
+- 首次拆分岩壁代码时遗漏鸟巢随机源，模型检查与浏览器检查发现并修复，补充初始化错误断言。按相机射线选取无遮挡的鸟巢观察角度。运行 `node island/habitat.test.mjs` 验证 730 天、24 节气、365 日中 62 个候选日、触发门槛及页面内去重。模拟 66 秒，10、30、60 Hz 均为四次点水、两次归巢。240 秒路径样本中鱼中心距池底至少 16.38 设计单位。
+- 运行 island/ 下的 conditions、nature、quality、landscape、inspection 的 .test.mjs 检查通过。静态三档分别为 871837、591503、555585 面，详见 [手册](../../island/ROADMAP.md)。运行 build.mjs 和 Chromium habitat.check.mjs 采集全景和近景。最终调整机位、预览冰雪初始值、降雨条件和离线许可信息后复测 nest、aurora 两个机位，quality.check.mjs 三档切换、暂停恢复、减少动态效果及窄屏设置通过。其他图来自本轮前一构建。habitat.gallery.mjs 输出 14 张图的离线图册，artifacts/CozyDays-E5-E8.html 和图册未入库。
+- 限制包括参数化动物路线、温带示意气候、二维天空事件、当日去重仅页面内有效。未接业务记录、长期生长、真实天气及声音。后续候选 E9 空间声场，待手机长时复核动物绘制和交互成本。

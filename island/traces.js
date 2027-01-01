@@ -66,13 +66,13 @@ export function canopy(scene,model,impacts){
   // Every 17th blade has the same bud threshold and flutter frequency on
   // the GPU. This keeps release points on living leaves during transitions.
   const source=()=>17*Math.floor(rand()*Math.floor(crown.count/85))
-  function tip(id,t,w,season){
+  function tip(id,t,w,season,scale){
     const root=V().fromBufferAttribute(crown,id*5)
     const dir=V().fromBufferAttribute(crown,id*5+4).sub(root)
     const growth=season.x*.65+season.y+season.z*.54
     const angle=w*windState(t)[2]*(.28*sin(6*t+id)+.12*gust(root.x,root.z,t,w))
     dir.applyAxisAngle(V(1,0,0),angle)
-    return anchor(root,t,w).addScaledVector(dir,T.MathUtils.smoothstep(growth,.08,.33)*(1+.24*season.y))
+    return anchor(root,t,w).addScaledVector(dir,T.MathUtils.smoothstep(growth*scale,.08,.33)*(1+.24*season.y))
   }
   const water=[],litter=[]
   let drip=0,detach=0
@@ -83,7 +83,12 @@ export function canopy(scene,model,impacts){
     temp.updateMatrix()
     obj.setMatrixAt(obj.count++,temp.matrix)
   }
-  return (t,dt,wind,dew,season,pack)=>{
+  return (t,dt,wind,dew,season,pack,landing=null,canopyScale=1)=>{
+    if(landing&&dew>.16){
+      for(let i=0;i<5&&water.length<48;i++){
+        water.push({release:landing.clone().add(V(rand()*24-12,rand()*5,rand()*12-6)),start:t,hold:.05+i*.035})
+      }
+    }
     drops.count=leaves.count=0
     if((drip+=dt*dew*14)>=1&&water.length<48){
       drip--
@@ -91,8 +96,8 @@ export function canopy(scene,model,impacts){
     }
     for(let i=water.length-1;i>=0;i--){
       const d=water[i],age=t-d.start,f=max(0,age-d.hold)
-      if(!d.release&&f>0)d.release=tip(d.root,t-f,wind,season)
-      const p=d.release?d.release.clone():tip(d.root,t,wind,season)
+      if(!d.release&&f>0)d.release=tip(d.root,t-f,wind,season,canopyScale)
+      const p=d.release?d.release.clone():tip(d.root,t,wind,season,canopyScale)
       p.y-=2+386*f*f
       p.x+=wind*12*f*f
       if(p.y<=max(0,height(p.x,p.z))){
@@ -105,7 +110,7 @@ export function canopy(scene,model,impacts){
     }
     if((detach+=dt*season.z*(.25+wind*1.8)*(.7+.6*sin(t*1.8)))>=1&&litter.length<64){
       detach--
-      const p=tip(source(),t,wind,season)
+      const p=tip(source(),t,wind,season,canopyScale)
       litter.push({p,start:t,seed:rand()*6.28,life:28+rand()*31})
     }
     for(let i=litter.length-1;i>=0;i--){

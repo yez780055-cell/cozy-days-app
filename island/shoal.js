@@ -1,10 +1,15 @@
 import * as T from 'three'
 const {cos,sin,PI}=Math
 // Follow a curved route through the deeper middle, below floating lilies.
-export function minnow(t,i){
+export function minnow(t,i,shade=0,alarm=0){
   const a=t*.38+i*.32+.18*sin(.72*t+i)
   const z=13+(59+i*3)*sin(a)+4*cos(t+i)
-  return new T.Vector3(224+30*sin(.015*z)+(15+i*2.1)*cos(a),-8-i*.83+sin(a*2),z)
+  const p=new T.Vector3(224+30*sin(.015*z)+(15+i*2.1)*cos(a),-8-i*.83+sin(a*2)-alarm*5,z)
+  // Summer noon refuge below the two lily beds.
+  const side=i<3?-1:1
+  p.x+=(side*17+8*sin(a*2+i)+226-p.x)*shade*.87
+  p.z+=(side*51+13*cos(a*1.8+i)-p.z)*shade*.87
+  return p
 }
 export function shoal(scene){
   const g=new T.BufferGeometry(),p=[],c=[],idx=[]
@@ -33,15 +38,17 @@ export function shoal(scene){
   const fish=new T.InstancedMesh(g,mat,5),pose=new T.Object3D()
   fish.frustumCulled=false
   scene.add(fish)
-  let travel=0
-  return (dt,ice,day)=>{
-    travel+=dt*(1-.75*ice)
+  let travel=0,alarm=0,shade=0
+  return (dt,ice,day,noon=0,dip=false)=>{
+    alarm=dip?1:alarm*Math.exp(-dt*1.9)
+    shade+=(noon-shade)*(1-Math.exp(-dt*.84))
+    travel+=dt*(1-.75*ice)*(1-.49*shade+alarm*2.1)
     clock.value=travel
     fish.visible=ice<.93&&day>.12
     if(!fish.visible)return
     for(let i=0;i<5;i++){
-      pose.position.copy(minnow(travel,i))
-      pose.lookAt(minnow(travel+.09,i))
+      pose.position.copy(minnow(travel,i,shade,alarm))
+      pose.lookAt(minnow(travel+.09,i,shade,alarm))
       pose.scale.setScalar((1-.07*i)*(1-T.MathUtils.smoothstep(ice,.5,.93))*T.MathUtils.smoothstep(day,.12,.45))
       pose.updateMatrix()
       fish.setMatrixAt(i,pose.matrix)

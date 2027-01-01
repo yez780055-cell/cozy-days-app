@@ -98,3 +98,18 @@
 在「月相」里选择上弦月和下弦月，分别观察右下方和左下方的受光区。两者受光面积都约一半。选择蛾眉月或残月可看到更窄的亮弧。预设统一使用 23:00 方便画面对比，未按所在地推算可见时段或方位。
 
 运行 `node island/moon.test.mjs` 与 `node island/explore.test.mjs`。构建离线版后使用 `CAPTURE_DIR=artifacts/Moon CHROMIUM_PATH=/usr/bin/chromium node island/explore.check.mjs` 采集新版。保留旧版 42d5934 生成的 artifacts/E12 下 wax、wane、full、pool 四张截图，运行 `node island/moon.gallery.mjs` 生成前后对照图册。
+
+## 三项功能联调
+
+先读[接入方案](INTEGRATION.md)。在独立浏览器配置中运行 `VITE_CLOUDBASE_ENABLED=false npm run dev -- --host 127.0.0.1` 并打开开发服务器的 `/?island=1`。使用合成数据，原功能页的编辑仍会写入本地。通过「岛上时光」选择环境和本次水色授权。刷新恢复默认关闭。普通首页和生产构建不启用联调。
+
+只评审视觉时运行 `node island/build.mjs --demo`，用支持 WebGL 2 的浏览器打开 `artifacts/CozyDays-Link-Demo.html`。反复点底栏可切换五朵花的完成数量、模拟珠光和三种纪念花状态，齿轮可换季和天气。只使用模拟值，不连接应用。
+
+在仓库根目录使用 Node 24 复测。浏览器脚本可指定 CHROMIUM_PATH。离线检查前先构建模拟版。
+
+```sh
+node island/link.test.mjs
+node island/link.check.mjs
+node island/build.mjs --demo
+node island/link-demo.check.mjs
+```

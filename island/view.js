@@ -1,3 +1,5 @@
+import {demoControls} from './link-demo.js'
+import {lifeGarden} from './life.js'
 import {soundscape} from './ambience.js'
 import {web,seepage} from './hollows.js'
 import {lunarPhase} from './moon.js'
@@ -25,8 +27,17 @@ const renderer=new T.WebGLRenderer({alpha:true,antialias:true})
 const quality=document.querySelector('#quality')
 let profile=profiles[quality.value]
 function resize(){
+  const ratio=main.clientHeight/Math.max(1,main.clientWidth)
+  if(document.body.classList.contains('embedded')&&ratio>0){
+    camera.right=Math.max(360,640/ratio)
+    camera.left=-camera.right
+    camera.top=camera.right*ratio
+    camera.bottom=-camera.top
+    camera.updateProjectionMatrix()
+  }
   const width=Math.min(profile.width,Math.round(main.clientWidth*Math.min(profile.dpr,devicePixelRatio)))
-  if(renderer.domElement.width!==width||renderer.domElement.height!==Math.round(width*16/9))renderer.setSize(width,Math.round(width*16/9),false)
+  const height=Math.round(width*(document.body.classList.contains('embedded')?ratio:16/9))
+  if(renderer.domElement.width!==width||renderer.domElement.height!==height)renderer.setSize(width,height,false)
 }
 resize()
 renderer.shadowMap.enabled=true
@@ -218,6 +229,18 @@ cycle.onchange=()=>{
   index=Math.max(0,tour.findIndex(([s,w])=>s===season.selectedIndex&&w===weather.selectedIndex))
 }
 preset(0)
+const embedded=import.meta.env.DEV&&window.parent!==window&&new URLSearchParams(location.search).get('embedded')==='1'
+let suspended=false,signals={shoots:0,flowers:0,memory:'quiet',pearl:false}
+const demo=import.meta.env.MODE==='link-demo'
+const gardenView=embedded||demo?lifeGarden(scene,model):null
+if(embedded){
+  document.body.classList.add('embedded')
+  resize()
+  term.selectedIndex=1
+  term.onchange()
+  inputs.hour.value=new Date().getHours()
+  updateLabel()
+}
 function draw(delta,now=0){
   checkDate()
   renderer.info.reset()
@@ -290,6 +313,10 @@ function draw(delta,now=0){
   silk(t,u.macro.value,trace.dew,wind)
   sound(t,u,dripping(t,trace.runoff))
   distant(t,haze,quality.value,focus.selectedIndex===8)
+  if(gardenView){
+    u.pearl.value=signals.pearl?1:0
+    gardenView(signals,u,dt,instant)
+  }
   reflectWater(profile.mirror)
   if(t-lastShadow>=profile.interval||lastShadow<0||instant&&dirty){renderer.shadowMap.needsUpdate=true;lastShadow=t}
   renderer.render(scene,camera)
@@ -306,7 +333,7 @@ reduced.addEventListener('change',event=>{
 })
 document.addEventListener('visibilitychange',()=>{last=0;resetMeter();dirty=true})
 function frame(now){
-  if(!document.hidden&&(dirty||(!pause.checked&&now>=nextFrameAt-.5))){
+  if(!suspended&&!document.hidden&&(dirty||(!pause.checked&&now>=nextFrameAt-.5))){
     // Retain fractional time across display ticks. Drop missed frames rather
     // than catching up after changing tabs or a long compilation stall.
     const period=1000/profile.fps
@@ -340,7 +367,9 @@ function setFocus(index){
     [-145,84,-238,280,740,-1700,4.5],
     [...model.grotto.toArray(),-165,468,-1800,5.9],
     [225,2,5,75,1280,1480,3.1],
-    [...model.silk.toArray(),170,210,-1800,11.4]
+    [...model.silk.toArray(),170,210,-1800,11.4],
+    [-153,29,145,-280,1050,1620,5.1],
+    [-91,model.terrain.height(-91,-65)+25,-65,280,880,1550,4.7]
   ]
   if(index===14){
     manual()
@@ -380,7 +409,22 @@ window.onkeydown=e=>{
   if(e.key==='h')document.querySelector('.overlay').toggleAttribute('hidden')
   if(e.key==='g')download()
 }
+if(demo){
+  cycle.checked=false
+  demoControls(next=>{signals=next;dirty=true},setFocus)
+}
 u.windPower.value=1
 draw(0)
 requestAnimationFrame(frame)
 main.dataset.triangles=renderer.info.render.triangles
+
+if(embedded){
+  window.cozyRender=(snapshot,hidden)=>{
+    signals=snapshot
+    suspended=hidden
+    document.body.classList.toggle('suspended',hidden)
+    document.dispatchEvent(new Event('island-visibility'))
+    last=0
+    dirty=true
+  }
+}

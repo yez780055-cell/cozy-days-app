@@ -220,3 +220,8 @@
 - 基于 `42d5934`。用户指出旧版弦月像贴纸。移除二维月盘和固定深色暗面，用 Three.js 球面网格、程序起伏、法线光照及偏向亮面的柔光绘制。月盘遮住后方星点，水面采用相同的入射光方向与独立水波。新增四种中间相位，保持旧预设顺序。
 - 运行 island/ 下的 moon.test.mjs、explore.test.mjs、build.mjs，使用 `CAPTURE_DIR=artifacts/Moon SHOTS=wax,wane,crescent,waning,full,pool,waxPool,gibbous,late,dark CHROMIUM_PATH=/usr/bin/chromium node island/explore.check.mjs`。八种月相、四档缩放、两个参考日期、晴夜十张截图与音频回归通过。moon.gallery.mjs 对照上轮 artifacts/E12 截图，生成 CozyDays-Moon-Gallery.html。动态版 CozyDays-Moon.html 位于 artifacts/，均未入库。
 - 亮面倾角、位置及水面反射为视觉模拟，无精确天文定位。独立预览之外未改动正式首页，真机复核仍待进行。
+
+## 云岛 E15、E16 接入准备
+- 基于 `df781ce`，当前本地分支 work。开发参数 `/?island=1` 复用现有三页与首页摘要，只给同源场景花位数、开花数、纪念花状态和可选水色。周期联动本次挂载默认关闭。未改数据结构、仓库、同步或默认首页。另有无数据的离线模拟版，见[接入方案](../../island/INTEGRATION.md)。
+- Node 24 运行 island/link.test.mjs，覆盖 2080 种待办组合、纪念窗口、预测排除、授权和四季晴雨。隔离 Chromium 软件渲染运行 island/link.check.mjs，初测发现 Three.Color 混色方法错误，改用颜色加权后重测，通过快速添加、完成返回、三页导航、当天纪念花和周期授权开关。两次独立构建 build.mjs 与 build.mjs --demo 通过。link-demo.check.mjs 验证三组机位及水色切换。截图和离线包在 artifacts/，不入库。
+- tsc --noEmit 与关闭云服务的 Vite 应用构建通过，存在体积警告，产物脚本未检出联调入口标记。未连接真实数据、部署或测真机。开发环境仍使用真实写入链，复测使用隔离配置。镜头物件动画、自然奇遇与成功操作的协调、多年保存和多账户回归尚未实施。

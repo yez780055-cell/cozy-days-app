@@ -40,7 +40,7 @@ export function soundscape(camera,controls,model,pause){
   }
   function mute(){
     if(!ctx)return
-    const on=toggle.checked&&!pause.checked&&!document.hidden
+    const on=toggle.checked&&!pause.checked&&!document.hidden&&!document.body.classList.contains('suspended')
     bus.gain.setTargetAtTime(on?Number(volume.value)/100:0,ctx.currentTime,.045)
   }
   toggle.onchange=async()=>{
@@ -58,6 +58,7 @@ export function soundscape(camera,controls,model,pause){
   volume.oninput=mute
   pause.addEventListener('change',mute)
   document.addEventListener('visibilitychange',mute)
+  document.addEventListener('island-visibility',mute)
   function chirp(i,start,stop,duration,delay=0){
     const osc=ctx.createOscillator(),env=ctx.createGain(),now=ctx.currentTime+delay
     osc.frequency.setValueAtTime(start,now)

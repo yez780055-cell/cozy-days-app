@@ -66,6 +66,9 @@ main.detail #gear{background:#ffffffab;border-radius:50%}
   dialog input[type=range]{width:49%}
   #metrics{font-size:10px;padding:6px}
 }
+body.embedded main{width:100vw;height:100dvh;aspect-ratio:auto}
+body.embedded .overlay>:not(#home){display:none}
+body.embedded #home{top:19%}
 </style>
 <svg style="position:absolute;width:0;height:0" aria-hidden="true"><filter id="cloudNoise"><feTurbulence type="fractalNoise" baseFrequency=".006 .013" numOctaves="5"/><feColorMatrix type="matrix" values="0 0 0 0 .86  0 0 0 0 .92  0 0 0 0 1  2.8 0 0 0 -.94"/></filter></svg>
 <main><div id="metrics" hidden></div><div id="sky"></div><div id="shade"></div><div id="stars"></div><div id="sun"></div><div id="mist"></div><div id="lowCloud"></div><div id="glow"></div><div class="overlay">
@@ -78,6 +81,7 @@ main.detail #gear{background:#ffffffab;border-radius:50%}
 </footer></div></main>
 <dialog>
 <div>岛上的时光<button id="close" aria-label="关闭">×</button></div>
+<aside id="privacy-slot"></aside>
 <label>画质<select id="quality"><option value="balanced">均衡</option><option value="high">精细</option><option value="eco">节能</option></select></label>
 <label>观察位置<select id="focus"><option>浮岛全景</option><option>瀑布出口</option><option>池塘与泉眼</option><option>草坡石径</option><option>树下枝叶</option><option>岛底岩壁</option><option>花丛访客</option><option>林间溪流</option><option>远岛云海</option><option>枝间鸟巢</option><option>萤火草坡</option><option>四季花境</option><option>树后花园</option><option>晶石岩洞</option><option>月下水池</option><option>林间蛛网</option></select></label>
 <label>季节<select id="season"><option>春天</option><option>夏天</option><option>秋天</option><option>冬天</option></select></label>

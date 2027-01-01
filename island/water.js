@@ -226,6 +226,7 @@ const poolFragment=`
   float ice=iceCover*(1.-smoothstep(1.,21.+5.*sin(p.y*.2),depthEdge.x))*smoothstep(16.,50.,dist);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.79,.91),ice);
   diffuseColor.a=mix(diffuseColor.a,.96,ice);
+  totalEmissiveRadiance+=pearl*vec3(.094,.044,.117)*(.76+.2*sin(t*.86+slope))*(1.-.7*ice);
   if(moonlight>.001){
     vec2 disc=(p-vec2(226.+27.*sunDir.x-29.*eye.x,4.-29.*eye.z))/vec2(20.,29.);
     disc+=vec2(c*.04,slope*.21);

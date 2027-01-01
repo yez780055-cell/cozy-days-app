@@ -210,6 +210,7 @@ export default function App() {
               inert={page !== 'home' ? '' : undefined}
             >
               <HomePage
+                islandSummary={import.meta.env.DEV && new URLSearchParams(location.search).get('island') === '1' ? worldSummary : undefined}
                 key={`home-${restoreEpoch}`}
                 startup={initialHome.current ? startup : undefined}
                 receded={page !== 'home' && !subpageClosing}

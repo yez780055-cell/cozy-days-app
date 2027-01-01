@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { Plus, SlidersHorizontal, X } from 'lucide-react';
 import { Button } from '../../components/Button';
 import { DEFAULT_CATEGORY } from '../../data/categories';
@@ -15,8 +15,10 @@ import { periodRepository } from '../period/repository';
 import { todayKey, weekday } from '../todo/dates';
 import { World25dStage } from '../../world/World25dStage';
 import { buildWorldSummary } from '../../world/summary';
-import type { WorldZone, WorldZoneOriginRect } from '../../world/types';
+import type { WorldSummary, WorldZone, WorldZoneOriginRect } from '../../world/types';
 import './home.css';
+
+const IslandStage = import.meta.env.DEV ? lazy(() => import('../../dev/IslandStage')) : null;
 
 type Destination = WorldZone;
 export type HomeStartup = Promise<[Todo[], Anniversary[]]>;
@@ -31,7 +33,8 @@ function defaultGreetingIndex(): number {
   return 3;
 }
 
-export function HomePage({ onNavigate, onSettings, startup, receded = false, onInitialReady }: {
+export function HomePage({ islandSummary, onNavigate, onSettings, startup, receded = false, onInitialReady }: {
+  islandSummary?: WorldSummary;
   onNavigate: (page: Destination, add?: boolean, all?: boolean, originRect?: WorldZoneOriginRect) => void;
   onSettings: () => void;
   startup?: HomeStartup;
@@ -290,11 +293,16 @@ export function HomePage({ onNavigate, onSettings, startup, receded = false, onI
           </div>
         )}
 
-        <World25dStage
+        {IslandStage && islandSummary ? (
+          <Suspense fallback={<p role="status">正在打开云岛…</p>}>
+            <IslandStage summary={islandSummary} receded={receded}
+              onSelectZone={zone => onNavigate(zone, false, true)} />
+          </Suspense>
+        ) : <World25dStage
           summary={worldSummary}
           receded={receded}
           onSelectZone={(zone, originRect) => onNavigate(zone, false, true, originRect)}
-        />
+        />}
       </div>
     </section>
   );

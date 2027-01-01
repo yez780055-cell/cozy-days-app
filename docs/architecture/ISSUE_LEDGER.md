@@ -198,3 +198,8 @@
 - 运行 island/ 下的 measure.mjs、conditions.test.mjs、quality.test.mjs、nature.test.mjs 和 landscape.test.mjs。修正陡岸强风穿地，复测四档通过。花根避让、鱼群路径、远岛视差和分档数量见 [第五轮记录](../../island/ROADMAP.md)。静态主岛均衡档面数较 P1 增加约 4.2%，不含远岛及鱼群。
 - 运行 build.mjs、check.mjs、quality.check.mjs 与 landscape.check.mjs，天气轮播、三档切换、暂停恢复及窄屏设置检查通过。使用 Chromium 对照旧、新离线版。发现暂停时雪景后的暖季机位残留积雪，改在雪景前采集并重新拍摄两处新机位。本机 artifacts/E-before、E-after 共 18 张 360 × 640 样图。离线版 CozyDays-E1-E4.html 和同机位对照 CozyDays-E1-E4-Gallery.html 未入库。
 - 远岛按镜头方向模拟视差，云雾为分层贴片，近景隐藏远景。鱼群在高光中偏淡。仍需真机复查缩放切换、鱼群辨识度、帧时间、耗电和温升。正式首页、数据及发布流程未动。
+
+## 云岛第六轮 自由观察
+- 基于 `0ca4fd1`。原相机禁用平移并固定中心缩放。独立预览增加主岛网格点选定轴、近景旋转前深度校正、指向缩放、双指和右键平移，最大倍率由 7 调至 12。新增返回全景按钮，保留双击、Home 和九个预设机位。正式首页未动。
+- `node island/inspection.test.mjs` 通过，覆盖偏心点选、旋转、画布偏移、12 倍锚点稳定、右键平移与深度校正。`node island/build.mjs` 和 `CHROMIUM_PATH=/usr/bin/chromium node island/inspection.check.mjs` 通过。360 × 640 Chromium 模拟触屏与鼠标，检查池塘点选、返回、滚轮、拖动、Home、双指缩放平移及双击复位。样图为 artifacts/Inspect-Pond.png、Inspect-Tree.png、Inspect-Pinch.png。
+- 远岛、天空不参与点选，动态顶点着色器位移与网格拾取存在差异。待真机复核触摸响应和密集几何拾取成本。

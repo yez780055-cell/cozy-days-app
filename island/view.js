@@ -1,3 +1,4 @@
+import {inspection} from "./inspection.js"
 import {horizon} from './horizon.js'
 import {shoal} from './shoal.js'
 import {detail,profiles,stats} from './quality.js'
@@ -28,12 +29,10 @@ main.prepend(renderer.domElement)
 const scene=new T.Scene(), model=buildIsland()
 const camera=new T.OrthographicCamera(-360,360,640,-640,1,4000)
 const controls=new OrbitControls(camera,renderer.domElement)
-controls.enablePan=false
 controls.target.y=105
 camera.position.set(0,755,1900)
 controls.update()
 controls.minZoom=.55
-controls.maxZoom=7
 controls.saveState()
 const key=new T.DirectionalLight(0xfff2c9,3.1)
 key.position.set(-530,850,-450)
@@ -229,6 +228,12 @@ function frame(now){
   requestAnimationFrame(frame)
 }
 const focus=$('#focus')
+const home=$("#home")
+const syncInspection=inspection(controls,model,()=>{
+  main.classList.toggle("detail",focus.selectedIndex!==0||camera.zoom>1.15)
+  home.hidden=focus.selectedIndex===0&&Math.abs(camera.zoom-1)<1e-6&&controls.target.distanceToSquared(controls.target0)<1e-6
+})
+home.onclick=()=>setFocus(0)
 function setFocus(index){
   const presets=[
     null,
@@ -253,8 +258,11 @@ function setFocus(index){
     camera.updateProjectionMatrix()
     controls.update()
   }
+  syncInspection()
+  home.hidden=index===0
   dirty=true
 }
+// Reset pending taps and the depth cache when switching preset cameras.
 focus.onchange=()=>setFocus(focus.selectedIndex)
 main.ondblclick=()=>setFocus(0)
 async function download(){

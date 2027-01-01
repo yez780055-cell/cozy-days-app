@@ -261,7 +261,7 @@ export function pondCalendar(scene,camera,controls,terrain,impacts,domElement,re
       const pos=positions[i]
       const prevStatus=s.status
       const prevSelected=s.selected
-      const prevLog=s.hasLog
+      const prevLogSig=s.logSig
       s.x=pos.x
       s.z=pos.z
       s.date=d.date
@@ -269,6 +269,7 @@ export function pondCalendar(scene,camera,controls,terrain,impacts,domElement,re
       s.today=!!d.today
       s.selected=!!d.selected
       s.hasLog=!!d.hasLog
+      s.logSig=d.logSig||''
 
       const pal=PALETTES[s.status]||PALETTES['']
       s.targetColor.setHex(pal.stone)
@@ -311,11 +312,13 @@ export function pondCalendar(scene,camera,controls,terrain,impacts,domElement,re
           // Satisfying bounce + water ripple when a day turns actual/changed.
           s.bounce.vel=max(s.bounce.vel,13.5)
           impacts?.add(s.x,s.z,clockT,s.status==='actual'?1.15:.75)
+        }else if(prevLogSig!==s.logSig){
+          // Gentle duang + ripple whenever flow/symptoms/mood are recorded.
+          s.bounce.vel=max(s.bounce.vel,9.2)
+          impacts?.add(s.x,s.z,clockT,.68)
         }else if(!prevSelected&&s.selected){
           s.bounce.vel=max(s.bounce.vel,8.5)
           impacts?.add(s.x,s.z,clockT,.55)
-        }else if(!prevLog&&s.hasLog){
-          s.bounce.vel=max(s.bounce.vel,7.5)
         }
       }
     }

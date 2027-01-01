@@ -31,6 +31,7 @@ export interface PondDayStone {
   today: boolean;
   selected: boolean;
   hasLog: boolean;
+  logSig: string;
 }
 
 export interface PondCalendarState {
@@ -46,7 +47,14 @@ export interface PondBridge {
 }
 
 type DrawerMode = null | 'daily' | 'cycle';
+type DailyTab = 'flow' | 'symptoms' | 'mood';
 type CycleTab = 'history' | 'settings';
+
+function moodTone(label: string): 'warm' | 'calm' | 'cool' {
+  if (label === '开心') return 'warm';
+  if (label === '平静' || label === '放松') return 'calm';
+  return 'cool';
+}
 
 function buildMonthStones(
   month: string,
@@ -61,6 +69,7 @@ function buildMonthStones(
     const date = dateKey(first + i);
     const daily = data.days[date];
     const hasLog = Boolean(daily && (daily.flow || daily.mood || daily.symptoms.length > 0));
+    const logSig = daily ? `${daily.flow ?? ''}|${daily.mood ?? ''}|${daily.symptoms.join(',')}` : '';
     days.push({
       date,
       day: i + 1,
@@ -68,6 +77,7 @@ function buildMonthStones(
       today: date === today,
       selected: date === selected,
       hasLog,
+      logSig,
     });
   }
   return { month, days };
@@ -101,6 +111,7 @@ export default function PeriodPondOverlay({
   const [month, setMonth] = useState(() => localToday().slice(0, 7));
   const [closing, setClosing] = useState(false);
   const [drawer, setDrawer] = useState<DrawerMode>(null);
+  const [dailyTab, setDailyTab] = useState<DailyTab>('flow');
   const [cycleTab, setCycleTab] = useState<CycleTab>('history');
   const [editing, setEditing] = useState<{ id: string; start: string; end: string; isNew?: boolean } | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
@@ -421,35 +432,68 @@ export default function PeriodPondOverlay({
 
       <div className="pond-bottom">
         {drawer === 'daily' && (
-          <div className="pond-sheet" role="region" aria-label={`${shortDate(selected)} 每日记录`}>
-            <div className="pond-sheet-head">
-              <strong>{shortDate(selected)} · 流量与症状</strong>
+          <div className="pond-daily-tray" role="region" aria-label={`${shortDate(selected)} 每日记录`}>
+            <div className="pond-daily-bar">
+              <div className="pond-daily-tabs" role="tablist" aria-label="每日记录分类">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={dailyTab === 'flow'}
+                  onClick={() => setDailyTab('flow')}
+                >
+                  流量
+                  {dailyEntry.flow && <span className="pond-tab-badge">{dailyEntry.flow}</span>}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={dailyTab === 'symptoms'}
+                  onClick={() => setDailyTab('symptoms')}
+                >
+                  症状
+                  {dailyEntry.symptoms.length > 0 && (
+                    <span className="pond-tab-badge pond-tab-badge--sage">{dailyEntry.symptoms.length}</span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={dailyTab === 'mood'}
+                  onClick={() => setDailyTab('mood')}
+                >
+                  心情
+                  {dailyEntry.mood && <span className="pond-tab-badge pond-tab-badge--sage">{dailyEntry.mood}</span>}
+                </button>
+              </div>
               <button type="button" className="pond-sheet-close" aria-label="收起每日记录" onClick={() => setDrawer(null)}>
                 <X size={16} />
               </button>
             </div>
-            <div>
-              <span className="pond-group-label">流量</span>
-              <div className="pond-chip-grid" role="group" aria-label="流量">
-                {flows.map(option => {
+
+            {dailyTab === 'flow' && (
+              <div className="pond-flow-scale" role="group" aria-label="流量">
+                {flows.map((option, idx) => {
                   const pressed = dailyEntry.flow === option;
                   return (
                     <button
                       key={option}
                       type="button"
-                      className="pond-chip pond-chip--coral"
+                      className="pond-flow-step"
                       aria-pressed={pressed}
                       disabled={!ready || saving}
                       onClick={() => handleDailyChange({ ...dailyEntry, flow: pressed ? undefined : option })}
                     >
-                      {option}
+                      <span className="pond-flow-drops" aria-hidden="true">
+                        {idx === 0 ? '—' : Array.from({ length: idx }, (_, n) => <i key={n} />)}
+                      </span>
+                      <span>{option}</span>
                     </button>
                   );
                 })}
               </div>
-            </div>
-            <div>
-              <span className="pond-group-label">症状</span>
+            )}
+
+            {dailyTab === 'symptoms' && (
               <div className="pond-chip-grid" role="group" aria-label="症状">
                 {symptoms.map(item => {
                   const pressed = dailyEntry.symptoms.includes(item);
@@ -457,7 +501,7 @@ export default function PeriodPondOverlay({
                     <button
                       key={item}
                       type="button"
-                      className="pond-chip"
+                      className="pond-chip-compact"
                       aria-pressed={pressed}
                       disabled={!ready || saving}
                       onClick={() =>
@@ -474,9 +518,9 @@ export default function PeriodPondOverlay({
                   );
                 })}
               </div>
-            </div>
-            <div>
-              <span className="pond-group-label">心情</span>
+            )}
+
+            {dailyTab === 'mood' && (
               <div className="pond-chip-grid" role="group" aria-label="心情">
                 {moods.map(item => {
                   const pressed = dailyEntry.mood === item;
@@ -484,17 +528,18 @@ export default function PeriodPondOverlay({
                     <button
                       key={item}
                       type="button"
-                      className="pond-chip"
+                      className="pond-chip-compact"
                       aria-pressed={pressed}
                       disabled={!ready || saving}
                       onClick={() => handleDailyChange({ ...dailyEntry, mood: pressed ? undefined : item })}
                     >
+                      <i className={`pond-mood-dot pond-mood-dot--${moodTone(item)}`} aria-hidden="true" />
                       {item}
                     </button>
                   );
                 })}
               </div>
-            </div>
+            )}
           </div>
         )}
 
@@ -682,13 +727,15 @@ export default function PeriodPondOverlay({
           </div>
         )}
 
-        <div className="pond-legend" aria-label="石头颜色图例">
-          <span><i className="actual" aria-hidden="true" />经期</span>
-          <span><i className="predicted" aria-hidden="true" />预测</span>
-          <span><i className="ovulation" aria-hidden="true" />排卵</span>
-          <span><i className="fertile" aria-hidden="true" />易孕</span>
-          <span><i className="dew" aria-hidden="true" />有记录</span>
-        </div>
+        {!drawer && (
+          <div className="pond-legend" aria-label="石头颜色图例">
+            <span><i className="actual" aria-hidden="true" />经期</span>
+            <span><i className="predicted" aria-hidden="true" />预测</span>
+            <span><i className="ovulation" aria-hidden="true" />排卵</span>
+            <span><i className="fertile" aria-hidden="true" />易孕</span>
+            <span><i className="dew" aria-hidden="true" />有记录</span>
+          </div>
+        )}
 
         <div className="pond-dock">
           <div className="pond-dock-head">

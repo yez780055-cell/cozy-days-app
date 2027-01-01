@@ -1,3 +1,5 @@
+import {horizon} from './horizon.js'
+import {shoal} from './shoal.js'
 import {detail,profiles,stats} from './quality.js'
 import {surfaceState,advance,canopy} from './traces.js'
 import {atmosphere,conditions,forecasts,tour} from './atmosphere.js'
@@ -48,6 +50,7 @@ const u=climate(model), fly=wildlife(scene,model), fall=precipitation(scene,mode
 const trace=surfaceState(),shed=canopy(scene,model,u.impacts)
 let rainStart=-1,winterPeak=0
 const lod=detail(model)
+const distant=horizon(scene,camera,controls,u),swim=shoal(scene)
 const reflectWater=reflections(renderer,scene,camera,model,u)
 const $=selector=>document.querySelector(selector)
 const cycle=$('#cycle'), pause=$('#pause'), season=$('#season'), weather=$('#skyMode')
@@ -197,6 +200,8 @@ function draw(delta,now=0){
   fall(t,dt,wind,rain,snow)
   shed(t,dt,wind,trace.dew,seasons,trace.pack)
   u.hasHits.value=u.hits.value.some(hit=>t-hit.z<.74)
+  swim(dt,trace.iceCover,u.daylight.value)
+  distant(t,haze,quality.value,focus.selectedIndex===8)
   reflectWater(profile.mirror)
   if(t-lastShadow>=profile.interval||lastShadow<0||instant&&dirty){renderer.shadowMap.needsUpdate=true;lastShadow=t}
   renderer.render(scene,camera)
@@ -232,7 +237,9 @@ function setFocus(index){
     [-93,22,33,580,670,1750,3.6],
     [-150,177,-125,-540,390,1800,2.12],
     [0,-88,0,540,-390,1800,.94],
-    [-224,39,238,210,690,1650,3.7]
+    [-224,39,238,210,690,1650,3.7],
+    [126,9,-173,170,1490,1280,3.28],
+    [0,92,0,-560,495,1880,.74]
   ]
   resetMeter()
   main.classList.toggle('detail',index!==0)

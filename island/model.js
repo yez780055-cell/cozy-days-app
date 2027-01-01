@@ -1,4 +1,5 @@
 import {limestone,tendrils} from './limestone.js'
+import {steps,pathDistance,groundCover,channelBed,bank,riverside} from './landscape.js'
 import {plantSeasons} from './seasons.js'
 import {sow,ferns} from './meadow.js'
 import {basin,waterGeometry,channel} from './water.js'
@@ -65,7 +66,9 @@ export function buildIsland(){
   const height=(x,z)=>{
     const d=pool(x,z)
     const h=10+79*hill(x,z)+4*sin(.031*x+.011*z)+3*cos(z*.05)+2*sin(.056*x-.073*z)
-    return min(h,d*.68)+.45*sin(x*.26+z*.33)
+    const shelf=exp(-(((x-196)/31)**2+((z+122)/26)**2))
+    const terrain=min(h,d*.68*(1-.66*shelf))+.45*sin(x*.26+z*.33)
+    return channelBed(x,z,terrain)
   }
   const at=(x,z,h=0)=>V(x,height(x,z)+h,z)
   const rocks=[]
@@ -73,9 +76,11 @@ export function buildIsland(){
     const light=.5+.24*sin(x*.056+z*.044)+.17*cos(x*.09-z*.037)+.12*sin(z*.13)
     const rootDist=hypot(x+194,z+143)
     const bare=clamp((42+7*sin(.24*x)-rootDist)/23)
+    const wear=1-T.MathUtils.smoothstep(pathDistance(x,z),.88,1.62+.19*cos(x*.34))
     return mix(0x668730,0xc0d73d,light)
       .lerp(C(0x476928),clamp(1-rootDist/106))
-      .lerp(C(0x856142),bare).multiplyScalar(.62+.51*clamp(edge(x,z)/21))
+      .lerp(C(0x856142),bare).lerp(C(0x947044),wear*.82)
+      .lerp(C(0x767051),1-T.MathUtils.smoothstep(bank(x,z),-2,6)).multiplyScalar(.62+.51*clamp(edge(x,z)/21))
   }
   ground.grid(134,320,(t,u)=>{
     const a=tau*u, r=rim(a)*t, x=r*cos(a),z=r*sin(a)
@@ -91,11 +96,17 @@ export function buildIsland(){
         mix(0x9f9291,0xfff6e7,.56+.4*cos(l)+vary(.09))]
     })
   }
-  const steps=[]
-  for(let i=0;i<13;i++){
-    const t=i/12,x=-145-42*sin(PI*t)+146*t**2,z=84-256*t
-    steps.push([x,z])
-    stone(x,z,21-t*7,4,10-t*2)
+  for(const [i,[x,z,r,w,c,s]] of steps.entries()){
+    const y=height(x,z),slopeX=(height(x+9,z)-height(x-9,z))/18,slopeZ=(height(x,z+7)-height(x,z-7))/14
+    stones.grid(9,16,(t,u)=>{
+      const a=u*tau,l=PI*t
+      const k=sin(l)**.58*(1+.1*cos(3*a+i)+.045*sin(7*a+i))
+      const X=r*k*cos(a),Z=w*k*sin(a),dx=X*c-Z*s,dz=X*s+Z*c
+      const top=Math.tanh(2.55*cos(l))*4.8
+      const tint=mix(0x887668,0xf4e5cc,.58+.29*cos(l)+.09*cos(i*5)+vary(.048))
+      tint.lerp(C(0x596b2d),clamp((k-.78)*3)*(.5+.48*sin(i+a*2)))
+      return [V(x+dx,y+.84*(dx*slopeX+dz*slopeZ)+top-1+.47*sin(i*4+X*.21),z+dz),tint]
+    })
   }
   for(let i=0;i<85;i++){
     const a=rand(tau),r=305+vary(17),x=cos(a)*r,z=sin(a)*r
@@ -159,20 +170,20 @@ export function buildIsland(){
   // Short shoots share their centreline with leaf bases. Each petiole
   // continues into the midrib, including when the tip twists in the wind.
   function tuft(p,size){
-    const hue=rand()
+    const hue=rand(),depth=clamp(.53+p.z*.0024+(p.y-240)*.003)
     for(let i=0;i<10;i++){
-      const a=i*2.4+vary(.34),len=size*(.62+rand(.52))
-      const d=V(cos(a),vary(.76)+.23,sin(a)).setLength(len)
+      const a=i*2.4+vary(.34),len=size*(.68+rand(.64))
+      const d=V(cos(a),vary(1.05)+.25,1.25*sin(a)).setLength(len)
       const end=p.clone().add(d)
       const path=[p,p.clone().addScaledVector(d,.5).add(V(0,2,0)),end]
       branch(wood,path,[.54,.14],bark,3,5)
       const sites=new T.CatmullRomCurve3(path).getSpacedPoints(5)
       for(let j=1;j<=5;j++)for(const side of [-1,1]){
         const q=sites[j],b=a+side*(.96+vary(.32))
-        const leafDir=V(cos(b),vary(.54)+.31,sin(b)).setLength(7+rand(6))
-        const c=mix(0x246127,0xcada30,.22+.28*d.y/len+.3*hue+.06*j+vary(.16))
+        const leafDir=V(cos(b),vary(.54)+.31,sin(b)).setLength(8.5+rand(7))
+        const c=mix(0x1c5823,0xdde939,.04+.29*d.y/len+.28*hue+.055*j+.26*depth+vary(.14))
         for(let k=0;k<5;k++)crownBases.push(q.x,q.y,q.z)
-        blade(foliage,q,leafDir,1.95+rand(1.82),c)
+        blade(foliage,q,leafDir,2.28+rand(2.06),c)
       }
     }
   }
@@ -183,7 +194,7 @@ export function buildIsland(){
     branch(wood,[p,p.clone().addScaledVector(d,.55).add(V(vary(7),vary(6),vary(7))),q],[r,r*.68,r*.39],bark,6,5)
     if(n===0){buds.push(q);return}
     for(const sign of [-1,1]){
-      const v=d.clone().multiplyScalar(.61).add(V(sign*(10+rand(12)),vary(16),vary(25)))
+      const v=d.clone().multiplyScalar(.61).add(V(sign*(10+rand(12)),vary(20),vary(32)))
       fork(q,v,r*.59,n-1)
     }
   }
@@ -195,9 +206,13 @@ export function buildIsland(){
     [150,137,2,41,21,-39],[206,150,-8,18,-15,38],[206,150,-8,12,13,-7],
     [46,84,4,35,13,-69],[8,101,2,-30,18,66],[68,210,-8,32,7,-28]
   ])fork(attach(local(x,y,z)),V(X,Y,Z),4,3)
-  for(const p of buds)tuft(p,16+rand(10))
+  for(const p of buds)tuft(p,18+rand(11))
   const stub=attach(local(6,85,3))
   branch(wood,[stub,stub.clone().add(V(-8,4,10)),stub.clone().add(V(-11,8,16))],[6,4,1.1],bark,11,6)
+  for(const [x,y,z,r] of [[11,54,14,6],[5,91,-7,4],[-51,122,1,3]]){
+    const p=attach(local(x,y,z))
+    branch(wood,[p,p.clone().add(V(-r,r*.82,r*2)),p.clone().add(V(-r*1.5,r*1.64,r*3.3))],[r*1.4,r*.86,r*.67],0x69492f,11,8)
+  }
   seed=3319006779
 
   // Each flower bends around its own root. Retain flower centres for pollinators.
@@ -241,9 +256,9 @@ export function buildIsland(){
       pinPlant(p,2)
     }
   }
-  for(let i=0;i<230;i++){
+  for(let i=0;i<148;i++){
     const a=rand(tau),r=rim(a)-rand(24),x=cos(a)*r,z=sin(a)*r
-    if(pool(x,z)>2&&cos(9*a)+sin(6*a)>-.35)flower(x,z,3+rand(4),false)
+    if(bank(x,z)>5&&pool(x,z)>2&&cos(9*a)+sin(6*a)>-.35)flower(x,z,3+rand(4),false)
   }
   for(let i=0;i<17;i++){
     const a=rand(tau),r=rim(a),p=at(r*cos(a),r*sin(a),3)
@@ -261,18 +276,20 @@ export function buildIsland(){
     if(abs(channel(x,z))>.101)stone(x,z,9+rand(6),5+rand(5),(12+rand(6))*(.72+.42*cos(i*1.35)))
   }
   for(let i=0;i<12;i++)flower(-232+vary(33),236+vary(18),10+rand(6),false)
+  groundCover({at,branch,blade,leaves,petals,pinPlant,rand,vary,pool,flower})
+  riverside({stones,at,pool,stone,leaves,branch,blade,pinPlant,rand,vary})
   ferns({rocks,at,pool,edge,rand,vary,branch,blade,leaves,pinPlant})
   waterGeometry({island,Surface,pond,rim,edge,pool,height,stone,rand,vary})
   // Static contact occlusion follows footprints only. Directional shadows
   // are cast by the moving light, independent of this short-range falloff.
   const contacts=[...rocks.map(([x,z,r])=>[x,z,r,r]),[-194,-143,34,28],
-    ...steps.map(([x,z],i)=>[x,z,21-i*.6,10])]
+    ...steps]
   for(let k=0;k<ground.positions.length;k+=3){
     const x=ground.positions[k],z=ground.positions[k+2]
     let occlusion=0
-    for(const [cx,cz,rx,rz] of contacts){
+    for(const [cx,cz,rx,rz,c=1,s=0] of contacts){
       if(abs(cx-x)>rx*1.7||abs(cz-z)>rz*1.7)continue
-      occlusion=max(occlusion,clamp(1.55-hypot((x-cx)/rx,(z-cz)/rz)))
+      occlusion=max(occlusion,clamp(1.55-hypot(((x-cx)*c+(z-cz)*s)/rx,((z-cz)*c-(x-cx)*s)/rz)))
     }
     for(let j=0;j<3;j++)ground.colors[k+j]*=1-.53*occlusion
   }
@@ -305,7 +322,7 @@ export function buildIsland(){
     mesh.geometry.setAttribute('rootPoint',new T.Float32BufferAttribute(roots,3))
   }
   Object.defineProperty(island,'blooms',{value:blooms})
-  Object.defineProperty(island,'terrain',{value:{height,rim,pool}})
+  Object.defineProperty(island,'terrain',{value:{height,rim,pool,steps}})
   plantSeasons({Surface,island,crownBases,rocks,at,pool,edge,rand,vary,blade,branch,steps})
   tendrils({Surface,island,wall,branch,blade,vines,at,rim})
   vines.add(island,'Trailing ivy')

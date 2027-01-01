@@ -192,3 +192,9 @@
 - 设置 `CHROMIUM_PATH=/usr/bin/chromium`。对旧源码运行 `node island/perf.mjs baseline`，对新源码运行 `node island/perf.mjs balanced`。五个场景的实测数据和限制见 [P1 本地性能记录](../../island/ROADMAP.md)。仅裁剪草叶时，雨中池塘平均提交 690,696 面，中位耗时从 3,181 ms 增到 3,252 ms。扩展到地形等大批次后复测为 324,020 面、1,925 ms。两次均衡档的池塘末帧 PNG 字节一致。
 - 运行 `node island/build.mjs`、`node island/quality.check.mjs` 和 `node island/check.mjs` 检查离线版。覆盖 DPR 2 三档切换、暂停与模拟页面隐藏和恢复、减少动态效果、季节天气轮播。修正窄屏设置文字截断、底部按钮遮盖控件。证据位于本机 artifacts/ 的 perf-baseline、perf-first、perf-balanced、perf-controls、CozyDays-Island-P1.html 和 Island-P1-Report.html，未入库。
 - 暂无目标手机，实际帧时间、长时发热和耗电待设备复核。软件渲染同步回读仅作局部排障。首次进入近景需要建立分区，峰值内存和切换延迟也应在真机检查。后续候选 E1 调整花草与石径时复用本轮场景。
+
+## 云岛第五轮 E1–E4 岛上与远方
+- 基于 `90ba6fb`，仅改独立样稿。E1 共用贴坡石径与植被遮罩，增加磨损土边和花草群落。E2 扩展树冠纵深、树皮细节与枝影。E3 连接后坡溪床、碎石浅滩和池塘，增加水草、浮萍、香蒲及五条鱼。E4 增加五座远岛和分层云片，节能档保留两岛。新增林间溪流、远岛云海机位。
+- 运行 island/ 下的 measure.mjs、conditions.test.mjs、quality.test.mjs、nature.test.mjs 和 landscape.test.mjs。修正陡岸强风穿地，复测四档通过。花根避让、鱼群路径、远岛视差和分档数量见 [第五轮记录](../../island/ROADMAP.md)。静态主岛均衡档面数较 P1 增加约 4.2%，不含远岛及鱼群。
+- 运行 build.mjs、check.mjs、quality.check.mjs 与 landscape.check.mjs，天气轮播、三档切换、暂停恢复及窄屏设置检查通过。使用 Chromium 对照旧、新离线版。发现暂停时雪景后的暖季机位残留积雪，改在雪景前采集并重新拍摄两处新机位。本机 artifacts/E-before、E-after 共 18 张 360 × 640 样图。离线版 CozyDays-E1-E4.html 和同机位对照 CozyDays-E1-E4-Gallery.html 未入库。
+- 远岛按镜头方向模拟视差，云雾为分层贴片，近景隐藏远景。鱼群在高光中偏淡。仍需真机复查缩放切换、鱼群辨识度、帧时间、耗电和温升。正式首页、数据及发布流程未动。

@@ -1,3 +1,4 @@
+import {bank as creekBank,pathDistance} from './landscape.js'
 import * as T from 'three'
 const {sin,cos,exp,hypot,abs,min,max,PI,sqrt}=Math
 const V=(...a)=>new T.Vector3(...a)
@@ -19,22 +20,22 @@ export function sow({grass,at,rim,height,pool,meadow,rand,vary,steps,rocks}){
   for(let i=0;i<57000;i++){
     const a=rand(2*PI),r=sqrt(rand())*rim(a),x=r*cos(a),z=r*sin(a)
     const bank=pool(x,z)
-    if(bank<1)continue
+    if(bank<1||creekBank(x,z)<2)continue
     const shade=ramp(1-hypot(x+194,z+143)/102)
-    const path=steps.reduce((d,[sx,sz],j)=>min(d,hypot((x-sx)/(20-j*.55),(z-sz)/9)),10)
+    const path=pathDistance(x,z)
     const patch=.5+.25*sin(.06*x+.05*z)+.25*cos(.12*z-.032*x)
-    if(path<1||rand()<shade*.88+.26*(1-patch))continue
+    if(path<1.02||rand()<shade*.88+.26*(1-patch))continue
     const p=at(x,z,-.72)
     const reed=ramp(1-bank/22)
     // On the hill, project the slope towards the sun. Dry exposed patches
     // stay shorter than damp hollows. The riverbank has its own reed mix.
     const aspect=x<80?((height(x+4,z+3)-height(x-4,z-3))/10):0
     const moisture=ramp(.5-aspect*.7+shade*.22)
-    const length=(.85+.3*moisture)*(4+rand(6)+patch*3+reed*(6+rand(15)))*(1-.48*shade)*(.48+.52*ramp(path-1))
+    const length=(.85+.3*moisture)*(4+rand(6)+patch*3+reed*(6+rand(15)))*(1-.48*shade)*(.31+.69*ramp(path-1.1))
     const lx=vary(.35)+.12,lz=vary(.36),width=.62+rand(.96),b=rand(2*PI)
     const light=meadow(x,z).multiplyScalar((.66+rand(.68))*(1.12-.24*moisture))
     const tip=light.clone().lerp(new T.Color(reed>.4?0x9ed08c:0xf5f67a),rand(.64))
-    const exposure=shelter(x,z,obstacles)
+    const exposure=shelter(x,z,obstacles)*(.28+.72*ramp((min(bank,creekBank(x,z))-4)/18))
     const pos=p.clone()
     const k=grass.positions.length/3
     for(let j=0;j<=3;j++){

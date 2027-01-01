@@ -63,3 +63,9 @@
 1. `node island/quality.test.mjs` 检查三档索引、草尖、近景可见性、缩放阈值与导出几何。`node island/build.mjs` 后运行 `node island/quality.check.mjs` 和 `node island/check.mjs` 验证离线页面，按需指定 CHROMIUM_PATH。
 2. `node island/perf.mjs balanced` 对当前源码采样，可改为 high 或 eco。产物在 artifacts/perf-档位/ 下。基线使用改造前源码和同一脚本，参数 baseline 只在旧源码不带画质选择器时使用。复测前保存旧证据。一次只测一档。
 3. 使用 360 × 640、DPR 1 视口，按顺序模拟五个场景。每段先设置季节和天气并预绘一次，再以每步 50 ms 推进 8 帧。FRAMES 可增加样本数。每帧同步回读一个像素，计时包括 CPU、GPU 等待和回读开销，未计入整个页面合成与启动。8 帧的 P95 等于最大值，软件渲染结果仅供排障。真实设备应使用页面性能读数和平台分析工具。
+
+## 岛上与远方 E1–E4
+
+右上齿轮的「观察位置」新增「林间溪流」和「远岛云海」。春日看石径、枝影与溪流，夏日用「池塘与泉眼」观察鱼群和浮萍。旋转全景观察远岛视差。节能档只保留两座远岛，近景隐藏远景层。鱼群、远岛与云层属于网页运行时，未包含在主岛 GLB 内。
+
+运行 `node island/landscape.test.mjs` 验证花丛、地形、鱼群和远岛。构建离线版后运行 `CHROMIUM_PATH=/usr/bin/chromium node island/landscape.check.mjs` 生成十张样图。可用环境变量 `SHOTS=brook,vista` 单独检查新机位。若已保存旧版 artifacts/CozyDays-Island-P1.html，可附加参数 `before` 输出八张同机位基准。暂停时积雪保留，采集暖季需放在雪景之前。

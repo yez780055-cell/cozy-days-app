@@ -1,3 +1,4 @@
+import {brook} from './landscape.js'
 import {ringCount} from './traces.js'
 import * as T from 'three'
 
@@ -35,11 +36,33 @@ export function waterGeometry({island,Surface,pond,rim,edge,pool,height,stone,ra
     if(d<0&&d>-27)stone(x,z,1+rand(4),1+rand(2),1+rand(4))
   }
   const source=new Surface()
-  source.grid(20,10,(s,u)=>{
-    const x=194+(u-.5)*(4+7*s)
-    return [V(x,4.3-4.8*s*s+.45*sin(u*9),-145+14*s),C(0x93ebea)]
+  // Travel down two shallow rock steps and fade into the pool at the mouth.
+  source.grid(90,10,(t,u)=>{
+    const x=54+140*t,p=brook(x)
+    return [V(x,p.y,p.z+(2*u-1)*(p.w+2)),C(0x74d4d5)]
   })
   liquid(source,'Seep',.84)
+  const weed=new Surface(),duckweed=new Surface()
+  for(let j=0;j<47;j++){
+    const x=153+vary(14),z=-7+vary(38)
+    if(pool(x,z)>-8)continue
+    const y=height(x,z),length=min(-y-2,5+rand(13))
+    for(let k=0;k<4;k++){
+      const a=k*2.4+j
+      weed.grid(5,1,(t,u)=>{
+        const width=(u-.5)*2.6*(1-t*t)
+        return [V(x+cos(a)*5*t-sin(a)*width,y+t*length,z+sin(a)*5*t+cos(a)*width),C(0x4d9145).multiplyScalar(.48+t)]
+      })
+    }
+  }
+  for(let j=0;j<70;j++){
+    const x=282+vary(17),z=-24+vary(20)
+    if(pool(x,z)>-7)continue
+    const r=.7+rand(1.7)
+    duckweed.grid(1,7,(t,u)=>[V(x+cos(u*6.283)*t*r,.63,z+sin(u*6.283)*t*r*.81),C(j%3?0x87a842:0x62893a)])
+  }
+  weed.add(island,'Eelgrass').castShadow=false
+  duckweed.add(island,'Duckweed').castShadow=false
   const grid=new Map(), depth=[]
   function point(x,z){
     const id=x*1000+z
@@ -207,10 +230,24 @@ const poolFragment=`
 
 // Inject after Three's vertex-color stage so lights and fog remain shared.
 export const waterShaders={
+  Eelgrass:{
+    header:'',fragmentHeader:'',fragment:'',
+    vertex:'float tip=float((gl_VertexID/2)%6)/5.;transformed.xz+=vec2(1.5*sin(clockTime*1.8+position.z*.15),2.+runoff*2.)*tip*tip;'
+  },
+  Duckweed:{
+    header:'',fragmentHeader:'',fragment:'',
+    vertex:'transformed.xz+=vec2(sin(clockTime*.63+position.z*.08),cos(clockTime*.48+position.x*.04))*(1.-iceCover)*2.; transformed.y+=.17*sin(clockTime*2.+position.x*.28)-iceCover*2.;'
+  },
   Seep:{
-    header:'varying vec3 springPos;', fragmentHeader:'varying vec3 springPos;',
-    vertex:'springPos=position;transformed.y+=.26*sin(position.z*1.2-clockTime*12.+position.x)+.47*runoff;',
-    fragment:'diffuseColor.rgb+=.24*sin(springPos.z*1.7-clockTime*17.+sin(springPos.x*2.));'
+    header:'varying vec3 springPos;',fragmentHeader:'varying vec3 springPos;',
+    vertex:'springPos=position;transformed.y+=(.19*sin(position.z*.42-clockTime*4.+position.x)+.53*runoff)*(1.-smoothstep(178.,194.,position.x));',
+    fragment:`
+      float travel=springPos.x*.57-clockTime*4.8;
+      float foam=sin(travel+1.3*sin(.74*springPos.z+travel*.33));
+      float rapids=exp(-.021*pow(abs(springPos.x-108.),2.))+exp(-.028*pow(abs(springPos.x-155.),2.));
+      diffuseColor.rgb+=.12*foam+.37*rapids*smoothstep(-.4,.8,foam);
+      diffuseColor.a=(.69+.13*foam+.14*rapids)*(1.-smoothstep(184.,194.,springPos.x));
+    `
   },
   Mist:{
     header:'attribute vec4 sprite;varying vec3 mistUV;',fragmentHeader:'varying vec3 mistUV;',

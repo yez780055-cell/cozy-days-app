@@ -26,6 +26,9 @@ const grassColor = `
   float tone=dot(vColor,vec3(.34,.53,.13));
   vec3 field=vColor*(seasons.x*vec3(1.08,1.1,1.25)+seasons.y*vec3(.62,.86,1.4));
   field+=tone*(seasons.z*vec3(1.61,.89,.28)+seasons.w*vec3(.99,.76,.46));
+  vec2 underCrown=position.xz+sunDir.xz*max(0.,223.-position.y)/max(.19,sunDir.y);
+  float shade=1.-smoothstep(.35,1.05,length((underCrown-vec2(-157.,-144.))/vec2(178.,108.)));
+  field*=1.-shade*(.31+.13*sin(position.x*.16+position.z*.08+clockTime*.91))*daylight*(1.-overcast)*(1.-seasons.w);
   float drift=.54+.23*sin(position.x*.052+sin(position.z*.045))+.22*cos(position.z*.085);
   float frost=smoothstep(.18,.95,pack*(.67+.25*drift+.13*cold)+drift*.14);
   vColor=mix(field,vec3(.74,.85,1.)*(.52+.58*tone),frost)*(1.-.36*wet);
@@ -37,12 +40,16 @@ const bark={
   fragment:`
     float u=barkUV.x*6.2831853;
     float v=barkUV.y;
-    float whorl=u+.052*sin(5.*u+v*.08)+.024*sin(v*.27+u*3.);
+    vec2 knot=vec2(atan(sin(u-1.8),cos(u-1.8))*barkUV.z,v-43.);
+    float ring=length(knot*vec2(1.,.64));
+    float callus=exp(-.015*ring*ring)*smoothstep(8.,15.,barkUV.z);
+    float whorl=u+callus*.27*sin(atan(knot.y,knot.x))+.052*sin(5.*u+v*.08)+.024*sin(v*.27+u*3.);
     float grain=.5+.5*sin(whorl*29.+.15*v+2.*sin(9.*u-v*.041));
     float groove=pow(grain,5.)*(.45+.55*sin(11.*u+.11*v));
     float fibre=sin(whorl*86.+sin(.16*v+4.*u));
     diffuseColor.rgb*=1.+smoothstep(1.,10.,barkUV.z)*(.11*fibre-.52*groove+.12*cos(16.*whorl));
-    float moss=smoothstep(6.,9.,barkUV.z)*(1.-smoothstep(0.,28.,v))*(.5+.38*sin(3.*u+v*.16));
+    diffuseColor.rgb*=1.+callus*(.43*cos(ring*2.3)-.27);
+    float moss=smoothstep(6.,9.,barkUV.z)*(1.-smoothstep(0.,46.+11.*sin(u*4.),v))*(.5+.38*sin(3.*u+v*.16));
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.088,.144,.027),moss);
   `
 }

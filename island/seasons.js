@@ -127,8 +127,8 @@ export function plantSeasons({Surface,island,crownBases,rocks,at,pool,edge,rand,
     const p=at(x,z,r*.45)
     caps.plant(p,()=>caps.oval(p,r*.98,r*.46,r*.85,0xf7fbff))
   }
-  for(const [x,z] of steps){
-    const p=at(x,z-5,3)
+  for(const [x,z,r,w,c,s] of steps){
+    const p=at(x+s*3,z-c*3,3)
     caps.plant(p,()=>caps.oval(p,13,3,6,0xf7fbff))
   }
   for(let j=0;j<18;j++){

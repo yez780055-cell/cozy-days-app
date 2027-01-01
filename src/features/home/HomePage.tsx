@@ -223,29 +223,31 @@ export function HomePage({ islandTrial = false, onNavigate, onSettings, startup,
               </h1>
             </div>
           </div>
-          <div className="world-topbar-right">
-            <button
-              type="button"
-              className="home-quickadd-btn world-icon-badge"
-              aria-label="快速记一条待办"
-              aria-expanded={quickAddOpen}
-              onClick={() => {
-                setQuickAddOpen(open => !open);
-                setQuickAddError('');
-              }}
-            >
-              {quickAddOpen ? <X size={19} strokeWidth={2.1} /> : <Plus size={19} strokeWidth={2.1} />}
-            </button>
-            <button
-              type="button"
-              className="home-settings world-icon-badge"
-              aria-label="打开应用设置"
-              onClick={onSettings}
-            >
-              <SlidersHorizontal size={19} />
-              {hasSettingsAlert && <span className="world-icon-badge-dot home-settings-badge" aria-hidden="true" />}
-            </button>
-          </div>
+          {!islandTrial && (
+            <div className="world-topbar-right">
+              <button
+                type="button"
+                className="home-quickadd-btn world-icon-badge"
+                aria-label="快速记一条待办"
+                aria-expanded={quickAddOpen}
+                onClick={() => {
+                  setQuickAddOpen(open => !open);
+                  setQuickAddError('');
+                }}
+              >
+                {quickAddOpen ? <X size={19} strokeWidth={2.1} /> : <Plus size={19} strokeWidth={2.1} />}
+              </button>
+              <button
+                type="button"
+                className="home-settings world-icon-badge"
+                aria-label="打开应用设置"
+                onClick={onSettings}
+              >
+                <SlidersHorizontal size={19} />
+                {hasSettingsAlert && <span className="world-icon-badge-dot home-settings-badge" aria-hidden="true" />}
+              </button>
+            </div>
+          )}
         </header>
 
         {(quickAddOpen || quickAddError || todoNotice || error || !loaded) && (
@@ -296,8 +298,13 @@ export function HomePage({ islandTrial = false, onNavigate, onSettings, startup,
 
         {IslandStage && islandTrial ? (
           <Suspense fallback={<p role="status">正在打开云岛…</p>}>
-            <IslandStage summary={worldSummary} receded={receded}
-              onSelectZone={(zone, journal, pond) => onNavigate(zone, undefined, journal, pond)} />
+            <IslandStage
+              summary={worldSummary}
+              receded={receded}
+              hasSettingsAlert={hasSettingsAlert}
+              onOpenSettings={onSettings}
+              onSelectZone={(zone, journal, pond) => onNavigate(zone, undefined, journal, pond)}
+            />
           </Suspense>
         ) : <World25dStage
           summary={worldSummary}

@@ -225,6 +225,7 @@ export function pondCalendar(scene,camera,controls,terrain,impacts,domElement,re
 
   let active=false
   let closing=false
+  let awaitCam=false
   let onSelectCb=null
   let closeDoneCb=null
   let currentMonth=''
@@ -300,7 +301,7 @@ export function pondCalendar(scene,camera,controls,terrain,impacts,domElement,re
         s.pop.target=1
         s.bounce.v=0
         s.bounce.vel=0
-        s.delay=.05+i*.012
+        s.delay=.03+i*.022
         s.rippled=false
         s.mat.color.copy(s.targetColor)
         s.mat.emissive.copy(s.targetEmissive)
@@ -321,12 +322,12 @@ export function pondCalendar(scene,camera,controls,terrain,impacts,domElement,re
   }
 
   function onPointerDown(e){
-    if(!active||closing||e.button>0)return
+    if(!active||closing||awaitCam||e.button>0)return
     downPos={x:e.clientX,y:e.clientY}
   }
 
   function onPointerUp(e){
-    if(!active||closing||!downPos)return
+    if(!active||closing||awaitCam||!downPos)return
     const dx=e.clientX-downPos.x,dy=e.clientY-downPos.y
     downPos=null
     if(hypot(dx,dy)>10)return
@@ -365,6 +366,7 @@ export function pondCalendar(scene,camera,controls,terrain,impacts,domElement,re
     }
     applyState(state,newMonth)
     if(!canMove()){
+      awaitCam=false
       camT=1;camMoving=false
       controls.target.copy(pondTarget)
       camera.position.copy(pondTarget).add(pondOffset)
@@ -379,10 +381,12 @@ export function pondCalendar(scene,camera,controls,terrain,impacts,domElement,re
       onReady?.()
       return
     }
+    // Focus camera onto the pond first, then pop stones sequentially.
+    awaitCam=true
     camFrom=camT
     camTo=1
     camStart=0
-    camDur=760
+    camDur=720
     camMoving=true
     onReady?.()
   }
@@ -397,10 +401,11 @@ export function pondCalendar(scene,camera,controls,terrain,impacts,domElement,re
   function close(done){
     if(!active){done?.();return}
     closing=true
+    awaitCam=false
     closeDoneCb=done||null
     for(let i=0;i<currentCount;i++){
       stones[i].pop.target=0
-      stones[i].delay=i*.008
+      stones[i].delay=i*.006
     }
     if(!canMove()){
       stop()
@@ -417,6 +422,7 @@ export function pondCalendar(scene,camera,controls,terrain,impacts,domElement,re
   function stop(){
     active=false
     closing=false
+    awaitCam=false
     camMoving=false
     camT=0
     group.visible=false
@@ -458,12 +464,21 @@ export function pondCalendar(scene,camera,controls,terrain,impacts,domElement,re
           cb?.()
           return false
         }
+        // Camera has focused on the pond: now release the duang-duang stone ring.
+        awaitCam=false
       }
     }
 
     const stepDt=min(.05,max(.001,dt))
     for(let i=0;i<currentCount;i++){
       const s=stones[i]
+      if(awaitCam){
+        // Hold stones submerged until the camera finishes focusing on the pond.
+        s.pivot.visible=false
+        moving=true
+        continue
+      }
+      s.pivot.visible=true
       if(s.delay>0){
         s.delay-=stepDt
         moving=true
@@ -513,6 +528,7 @@ export function pondCalendar(scene,camera,controls,terrain,impacts,domElement,re
   return {
     get active(){return active},
     get moving(){return camMoving},
+    get awaitingFocus(){return awaitCam},
     open,
     update,
     close,

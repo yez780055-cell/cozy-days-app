@@ -14,7 +14,7 @@ const LIGHTING_OPTIONS: { id: WorldLightingMode; name: string; desc: string }[] 
   { id: 'evening', name: '恒定暖夜', desc: '柔和暮色夜空与台灯花园微光' },
 ];
 
-export function SettingsPage({ onBack }: { onBack: () => void }) {
+export function SettingsPage({ onBack, islandMode = false }: { onBack: () => void; islandMode?: boolean }) {
   const [section, setSection] = useState<'appearance' | 'cycle' | 'backup' | 'cloud'>();
   const [navDir, setNavDir] = useState<'' | 'forward' | 'backward'>('');
   const account = useCloudAccount();
@@ -67,7 +67,7 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
     : undefined;
 
   return <div key="root" className={stageClass}><section className="settings-page" aria-label="应用设置">
-    <SettingsHeader title="设置" eyebrow="小饱日常 · 2.0" backLabel="返回上一页" onBack={onBack}/>
+    <SettingsHeader title={islandMode ? '数据与同步' : '设置'} eyebrow={islandMode ? '云岛' : '小饱日常 · 2.0'} backLabel="返回小岛" onBack={onBack}/>
     {account && cloudStatus ? (
       <button type="button" className="settings-identity-card settings-identity-card--interactive" onClick={() => openSection('cloud')}>
         <div className="settings-identity-left">
@@ -93,20 +93,22 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
         </div>
       </div>
     )}
-    <section aria-labelledby="settings-preferences">
-      <h2 id="settings-preferences" className="settings-section-title">偏好与记录</h2>
-      <div className="settings-group">
-        <button type="button" className="settings-row" onClick={() => openSection('appearance')}>
-          <Sparkles size={20} aria-hidden="true"/><span>外观与光影</span>
-          <small>{activeLighting.name}</small>
-          <ChevronRight size={18} aria-hidden="true"/>
-        </button>
-        <button type="button" className="settings-row" onClick={() => openSection('cycle')}>
-          <CalendarDays size={20} aria-hidden="true"/><span>周期信息</span>
-          <ChevronRight size={18} aria-hidden="true"/>
-        </button>
-      </div>
-    </section>
+    {!islandMode && (
+      <section aria-labelledby="settings-preferences">
+        <h2 id="settings-preferences" className="settings-section-title">偏好与记录</h2>
+        <div className="settings-group">
+          <button type="button" className="settings-row" onClick={() => openSection('appearance')}>
+            <Sparkles size={20} aria-hidden="true"/><span>外观与光影</span>
+            <small>{activeLighting.name}</small>
+            <ChevronRight size={18} aria-hidden="true"/>
+          </button>
+          <button type="button" className="settings-row" onClick={() => openSection('cycle')}>
+            <CalendarDays size={20} aria-hidden="true"/><span>周期信息</span>
+            <ChevronRight size={18} aria-hidden="true"/>
+          </button>
+        </div>
+      </section>
+    )}
     <section aria-labelledby="settings-space-data">
       <h2 id="settings-space-data" className="settings-section-title">{account ? '双人空间与数据' : '数据'}</h2>
       <div className="settings-group">

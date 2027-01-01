@@ -263,7 +263,7 @@ export default function App() {
           </div>
         ) : (
           <div key={page} className={`view-stage${viewTransition ? ` view-stage--${viewTransition}` : ''}`}>
-            <SettingsPage onBack={() => navigateTo(returnPage)}/>
+            <SettingsPage islandMode={islandTrial} onBack={() => navigateTo(returnPage)}/>
           </div>
         )}
       </main>

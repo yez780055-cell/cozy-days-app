@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Droplet, History, SlidersHorizontal, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { ChevronLeft, ChevronRight, Droplet, Pencil, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import { useAndroidBack } from '../native/back';
 import { localId } from '../data/localId';
 import {
@@ -11,17 +11,15 @@ import {
   localToday,
   shiftMonth,
   shortDate,
+  sortedPeriods,
   validatePeriod,
   type DailyEntry,
   type PeriodEntry,
 } from '../features/period/model';
 import { usePeriod } from '../features/period/usePeriod';
-import { clearPeriodDraft, usePeriodDraft } from '../features/period/recovery';
-import { PeriodDailyFields } from '../features/period/DailyPeriodRecord';
-import { PeriodEditor, PeriodHistory, PeriodSettings } from '../features/period/PeriodForms';
+import { usePeriodDraft } from '../features/period/recovery';
+import { flows, moods, symptoms } from '../features/period/DailyPeriodRecord';
 import { stateLabels } from '../features/period/PeriodCalendar';
-import { Modal } from '../components/Modal';
-import { Button } from '../components/Button';
 import './period-pond.css';
 
 export interface PondDayStone {
@@ -44,6 +42,9 @@ export interface PondBridge {
   close(done?: () => void): void;
   stop(): void;
 }
+
+type DrawerMode = null | 'daily' | 'cycle';
+type CycleTab = 'history' | 'settings';
 
 function buildMonthStones(
   month: string,
@@ -97,12 +98,15 @@ export default function PeriodPondOverlay({
   const [selected, setSelected] = useState(() => localToday());
   const [month, setMonth] = useState(() => localToday().slice(0, 7));
   const [closing, setClosing] = useState(false);
-  const [dailyOpen, setDailyOpen] = useState(false);
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [editing, setEditing] = useState<PeriodEntry>();
-  const [cancelTarget, setCancelTarget] = useState<PeriodEntry>();
+  const [drawer, setDrawer] = useState<DrawerMode>(null);
+  const [cycleTab, setCycleTab] = useState<CycleTab>('history');
+  const [editing, setEditing] = useState<{ id: string; start: string; end: string } | null>(null);
+  const [removingId, setRemovingId] = useState<string | null>(null);
+  const [confirmCancel, setConfirmCancel] = useState<PeriodEntry | null>(null);
   const [toggleError, setToggleError] = useState('');
+  const [cycleInput, setCycleInput] = useState('');
+  const [periodInput, setPeriodInput] = useState('');
+  const [settingsMsg, setSettingsMsg] = useState('');
   const [quickUndo, setQuickUndo] = usePeriodDraft<{ id?: string }>('same-day-start', () => ({}));
 
   const closingRef = useRef(false);
@@ -116,9 +120,15 @@ export default function PeriodPondOverlay({
   const pondStateRef = useRef(pondState);
   pondStateRef.current = pondState;
 
+  useEffect(() => {
+    setCycleInput(String(data.settings.cycleLength));
+    setPeriodInput(String(data.settings.periodLength));
+  }, [data.settings.cycleLength, data.settings.periodLength]);
+
   const handleSelectFromPond = useCallback((date: string) => {
     setSelected(date);
     setMonth(date.slice(0, 7));
+    setConfirmCancel(null);
     setToggleError('');
   }, []);
 
@@ -137,8 +147,14 @@ export default function PeriodPondOverlay({
   }, [pond, pondState]);
 
   const handleBack = useCallback(() => {
-    if (dailyOpen) {
-      setDailyOpen(false);
+    if (drawer) {
+      setDrawer(null);
+      setEditing(null);
+      setRemovingId(null);
+      return;
+    }
+    if (confirmCancel) {
+      setConfirmCancel(null);
       return;
     }
     if (closingRef.current) return;
@@ -155,16 +171,14 @@ export default function PeriodPondOverlay({
       try { pond.stop(); } finally { finish(); }
     }, 1200);
     try { pond.close(finish); } catch { finish(); }
-  }, [dailyOpen, onBackHome, pond]);
-
-  const hasModal = Boolean(historyOpen || settingsOpen || editing || cancelTarget);
+  }, [confirmCancel, drawer, onBackHome, pond]);
 
   useEffect(() => {
     registerBackHandler?.(handleBack);
     return () => registerBackHandler?.(null);
   }, [handleBack, registerBackHandler]);
 
-  useAndroidBack('page', !hasModal, handleBack);
+  useAndroidBack('page', true, handleBack);
 
   const stats = useMemo(() => cycleStats(data, today), [data, today]);
   const selectedStatus = dateStatus(selected, data, today);
@@ -201,8 +215,11 @@ export default function PeriodPondOverlay({
   function handlePrimaryAction() {
     if (!ready || selectedFuture) return;
     setToggleError('');
+    setConfirmCancel(null);
     if (selectedClosed) {
-      setEditing(selectedClosed);
+      setDrawer('cycle');
+      setCycleTab('history');
+      setEditing({ id: selectedClosed.id, start: selectedClosed.start, end: selectedClosed.end ?? '' });
       return;
     }
     if (selectedCurrent) {
@@ -213,7 +230,7 @@ export default function PeriodPondOverlay({
       } else if (selectedCurrent.start === today && quickUndo.id === selectedCurrent.id) {
         if (writePeriod(selectedCurrent, 'cancel')) setQuickUndo({});
       } else {
-        setCancelTarget(selectedCurrent);
+        setConfirmCancel(selectedCurrent);
       }
       return;
     }
@@ -232,6 +249,40 @@ export default function PeriodPondOverlay({
       else days[next.date] = next;
       return { ...d, days };
     });
+  }
+
+  async function saveEditedPeriod(e: FormEvent) {
+    e.preventDefault();
+    if (!editing) return;
+    const next: PeriodEntry = { id: editing.id, start: editing.start, end: editing.end || undefined };
+    const msg = validatePeriod(next, data.periods, today);
+    if (msg) {
+      setToggleError(msg);
+      return;
+    }
+    setToggleError('');
+    const ok = await update(d => ({
+      ...d,
+      periods: [...d.periods.filter(p => p.id !== next.id), next],
+    }));
+    if (ok) setEditing(null);
+  }
+
+  async function saveCycleSettings(e: FormEvent) {
+    e.preventDefault();
+    const cycleLength = Number(cycleInput);
+    const periodLength = Number(periodInput);
+    if (!Number.isInteger(cycleLength) || cycleLength < 15 || cycleLength > 90) {
+      setSettingsMsg('周期长度需在 15–90 天之间。');
+      return;
+    }
+    if (!Number.isInteger(periodLength) || periodLength < 1 || periodLength > Math.min(15, cycleLength)) {
+      setSettingsMsg('经期长度需在 1–15 天之间且不超过周期长度。');
+      return;
+    }
+    setSettingsMsg('');
+    const ok = await update(d => ({ ...d, settings: { cycleLength, periodLength } }));
+    setSettingsMsg(ok ? '已保存周期设置' : '保存失败，请重试。');
   }
 
   const primaryLabel = selectedFuture
@@ -272,14 +323,25 @@ export default function PeriodPondOverlay({
               const nextMonth = shiftMonth(month, -1);
               setMonth(nextMonth);
               setSelected(`${nextMonth}-01`);
+              setConfirmCancel(null);
               setToggleError('');
             }}
           >
             <ChevronLeft size={18} />
           </button>
-          <span className="pond-month-label">
+          <button
+            type="button"
+            className="pond-month-label"
+            title="回到今天"
+            onClick={() => {
+              setMonth(today.slice(0, 7));
+              setSelected(today);
+              setConfirmCancel(null);
+              setToggleError('');
+            }}
+          >
             {Number(month.slice(0, 4))}年{Number(month.slice(5))}月
-          </span>
+          </button>
           <button
             type="button"
             aria-label="下个月"
@@ -287,6 +349,7 @@ export default function PeriodPondOverlay({
               const nextMonth = shiftMonth(month, 1);
               setMonth(nextMonth);
               setSelected(`${nextMonth}-01`);
+              setConfirmCancel(null);
               setToggleError('');
             }}
           >
@@ -294,24 +357,20 @@ export default function PeriodPondOverlay({
           </button>
         </div>
 
-        <div className="pond-top-actions">
-          <button
-            type="button"
-            className="pond-icon-btn"
-            aria-label="历史经期记录"
-            onClick={() => setHistoryOpen(true)}
-          >
-            <History size={18} />
-          </button>
-          <button
-            type="button"
-            className="pond-icon-btn"
-            aria-label="周期设置"
-            onClick={() => setSettingsOpen(true)}
-          >
-            <SlidersHorizontal size={18} />
-          </button>
-        </div>
+        <button
+          type="button"
+          className="pond-icon-btn"
+          aria-label="周期与记录"
+          aria-expanded={drawer === 'cycle'}
+          onClick={() => {
+            setDrawer(cur => (cur === 'cycle' ? null : 'cycle'));
+            setEditing(null);
+            setRemovingId(null);
+            setSettingsMsg('');
+          }}
+        >
+          <SlidersHorizontal size={18} />
+        </button>
       </header>
 
       {(toggleError || error) && (
@@ -322,31 +381,263 @@ export default function PeriodPondOverlay({
 
       {conflict && conflictData && (
         <div className="pond-recovery-card" role="alert">
-          <p>{error || '记录库与恢复草稿存在冲突，双方均已保留。'}</p>
-          {notice && <p className="period-fine">{notice}</p>}
+          <strong>记录存在冲突，双方均已保留</strong>
+          {notice && <p className="pond-hint">{notice}</p>}
           <div className="pond-dock-actions">
-            <Button variant="soft" disabled={restoring} onClick={() => resolveConflict('database')}>保留记录库</Button>
-            <Button variant="soft" disabled={restoring} onClick={() => resolveConflict('draft')}>恢复本地草稿</Button>
-            <Button variant="ghost" disabled={restoring} onClick={() => void retry()}>重试</Button>
+            <button type="button" className="pond-action-secondary" disabled={restoring} onClick={() => resolveConflict('database')}>
+              保留记录库
+            </button>
+            <button type="button" className="pond-action-secondary" disabled={restoring} onClick={() => resolveConflict('draft')}>
+              恢复草稿
+            </button>
+            <button type="button" className="pond-action-secondary" disabled={restoring} onClick={() => void retry()}>
+              重试
+            </button>
           </div>
         </div>
       )}
 
       <div className="pond-bottom">
-        {dailyOpen && (
-          <div className="pond-daily-sheet" role="region" aria-label={`${shortDate(selected)} 每日记录`}>
-            <div className="pond-daily-head">
+        {drawer === 'daily' && (
+          <div className="pond-sheet" role="region" aria-label={`${shortDate(selected)} 每日记录`}>
+            <div className="pond-sheet-head">
               <strong>{shortDate(selected)} · 流量与症状</strong>
+              <button type="button" className="pond-sheet-close" aria-label="收起每日记录" onClick={() => setDrawer(null)}>
+                <X size={16} />
+              </button>
+            </div>
+            <div>
+              <span className="pond-group-label">流量</span>
+              <div className="pond-chip-grid" role="group" aria-label="流量">
+                {flows.map(option => {
+                  const pressed = dailyEntry.flow === option;
+                  return (
+                    <button
+                      key={option}
+                      type="button"
+                      className="pond-chip pond-chip--coral"
+                      aria-pressed={pressed}
+                      disabled={!ready || saving}
+                      onClick={() => handleDailyChange({ ...dailyEntry, flow: pressed ? undefined : option })}
+                    >
+                      {option}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div>
+              <span className="pond-group-label">症状</span>
+              <div className="pond-chip-grid" role="group" aria-label="症状">
+                {symptoms.map(item => {
+                  const pressed = dailyEntry.symptoms.includes(item);
+                  return (
+                    <button
+                      key={item}
+                      type="button"
+                      className="pond-chip"
+                      aria-pressed={pressed}
+                      disabled={!ready || saving}
+                      onClick={() =>
+                        handleDailyChange({
+                          ...dailyEntry,
+                          symptoms: pressed
+                            ? dailyEntry.symptoms.filter(s => s !== item)
+                            : [...dailyEntry.symptoms, item],
+                        })
+                      }
+                    >
+                      {item}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div>
+              <span className="pond-group-label">心情</span>
+              <div className="pond-chip-grid" role="group" aria-label="心情">
+                {moods.map(item => {
+                  const pressed = dailyEntry.mood === item;
+                  return (
+                    <button
+                      key={item}
+                      type="button"
+                      className="pond-chip"
+                      aria-pressed={pressed}
+                      disabled={!ready || saving}
+                      onClick={() => handleDailyChange({ ...dailyEntry, mood: pressed ? undefined : item })}
+                    >
+                      {item}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {drawer === 'cycle' && (
+          <div className="pond-sheet" role="region" aria-label="周期与记录">
+            <div className="pond-sheet-head">
+              <strong>周期与记录</strong>
               <button
                 type="button"
-                className="pond-daily-close"
-                aria-label="收起每日记录"
-                onClick={() => setDailyOpen(false)}
+                className="pond-sheet-close"
+                aria-label="收起周期与记录"
+                onClick={() => { setDrawer(null); setEditing(null); setRemovingId(null); }}
               >
                 <X size={16} />
               </button>
             </div>
-            <PeriodDailyFields entry={dailyEntry} disabled={!ready || saving} onChange={handleDailyChange} />
+
+            <div className="pond-tabs" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={cycleTab === 'history'}
+                onClick={() => setCycleTab('history')}
+              >
+                概览与历史
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={cycleTab === 'settings'}
+                onClick={() => setCycleTab('settings')}
+              >
+                周期设置
+              </button>
+            </div>
+
+            {cycleTab === 'history' ? (
+              <>
+                <div className="pond-stats-row">
+                  <div className="pond-stat-card">
+                    <strong>{stats.cycleLength} 天</strong>
+                    <small>平均周期</small>
+                  </div>
+                  <div className="pond-stat-card">
+                    <strong>{stats.periodLength} 天</strong>
+                    <small>平均经期</small>
+                  </div>
+                  <div className="pond-stat-card">
+                    <strong>{stats.next ? shortDate(stats.next) : '—'}</strong>
+                    <small>预计下次</small>
+                  </div>
+                </div>
+
+                {editing && (
+                  <form className="pond-history-item" onSubmit={e => void saveEditedPeriod(e)}>
+                    <strong style={{ fontSize: 13 }}>修改经期日期</strong>
+                    <label className="pond-field">
+                      <span>开始日期</span>
+                      <input
+                        type="date"
+                        required
+                        max={today}
+                        value={editing.start}
+                        onChange={e => setEditing({ ...editing, start: e.target.value })}
+                      />
+                    </label>
+                    <label className="pond-field">
+                      <span>结束日期</span>
+                      <input
+                        type="date"
+                        min={editing.start}
+                        max={today}
+                        value={editing.end}
+                        onChange={e => setEditing({ ...editing, end: e.target.value })}
+                      />
+                    </label>
+                    <div className="pond-dock-actions">
+                      <button type="button" className="pond-action-secondary" onClick={() => setEditing(null)}>取消</button>
+                      <button type="submit" className="pond-action-primary pond-action-primary--soft" disabled={saving}>
+                        保存修改
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                <ul className="pond-history-list">
+                  {sortedPeriods(data.periods).reverse().map(entry => (
+                    <li key={entry.id} className="pond-history-item">
+                      <div className="pond-history-row">
+                        <span>{entry.start} — {entry.end ? shortDate(entry.end) : '进行中'}</span>
+                        <div className="pond-history-actions">
+                          <button
+                            type="button"
+                            className="pond-mini-btn"
+                            aria-label={`修改 ${entry.start}`}
+                            onClick={() => setEditing({ id: entry.id, start: entry.start, end: entry.end ?? '' })}
+                          >
+                            <Pencil size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            className="pond-mini-btn pond-mini-btn--danger"
+                            aria-label={`删除 ${entry.start}`}
+                            onClick={() => setRemovingId(entry.id)}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </div>
+                      {removingId === entry.id && (
+                        <div className="pond-confirm-strip">
+                          <span>确认删除本次记录？</span>
+                          <div className="pond-history-actions">
+                            <button type="button" className="pond-mini-btn" onClick={() => setRemovingId(null)}>取消</button>
+                            <button
+                              type="button"
+                              className="pond-mini-btn pond-mini-btn--danger"
+                              onClick={() => {
+                                void update(d => ({ ...d, periods: d.periods.filter(p => p.id !== entry.id) }));
+                                setRemovingId(null);
+                              }}
+                            >
+                              删除
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                {!data.periods.length && <p className="pond-hint">还没有经期记录，点池塘小石头即可开始记录。</p>}
+              </>
+            ) : (
+              <form className="pond-form-grid" onSubmit={e => void saveCycleSettings(e)}>
+                <label className="pond-field">
+                  <span>默认周期长度（天）</span>
+                  <input
+                    type="number"
+                    min={15}
+                    max={90}
+                    required
+                    value={cycleInput}
+                    onChange={e => setCycleInput(e.target.value)}
+                  />
+                </label>
+                <label className="pond-field">
+                  <span>默认经期长度（天）</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={15}
+                    required
+                    value={periodInput}
+                    onChange={e => setPeriodInput(e.target.value)}
+                  />
+                </label>
+                <p className="pond-hint">
+                  历史记录不足时使用默认设置；排卵日按预计下次前 14 天估算，仅供日常记录参考。
+                </p>
+                {settingsMsg && <p className="pond-hint" role="status">{settingsMsg}</p>}
+                <button type="submit" className="pond-action-primary pond-action-primary--soft" disabled={saving}>
+                  保存周期设置
+                </button>
+              </form>
+            )}
           </div>
         )}
 
@@ -365,101 +656,50 @@ export default function PeriodPondOverlay({
             </span>
             <span className="pond-dock-meta">{statusText}</span>
           </div>
-          <div className="pond-dock-actions">
-            <button
-              type="button"
-              className={`pond-action-primary${selectedCurrent || selectedClosed ? ' pond-action-primary--soft' : ''}`}
-              disabled={!ready || saving || selectedFuture}
-              onClick={handlePrimaryAction}
-            >
-              {primaryLabel}
-            </button>
-            <button
-              type="button"
-              className="pond-action-secondary"
-              disabled={!ready}
-              aria-expanded={dailyOpen}
-              onClick={() => setDailyOpen(v => !v)}
-            >
-              <Droplet size={15} />
-              {hasDailyLog ? '已记症状' : '记症状'}
-            </button>
-          </div>
+
+          {confirmCancel ? (
+            <div className="pond-confirm-strip">
+              <span>撤销 {shortDate(confirmCancel.start)} 开始的经期？</span>
+              <div className="pond-history-actions">
+                <button type="button" className="pond-mini-btn" onClick={() => setConfirmCancel(null)}>保留</button>
+                <button
+                  type="button"
+                  className="pond-mini-btn pond-mini-btn--danger"
+                  onClick={() => {
+                    if (writePeriod(confirmCancel, 'cancel') && quickUndo.id === confirmCancel.id) {
+                      setQuickUndo({});
+                    }
+                    setConfirmCancel(null);
+                  }}
+                >
+                  确认撤销
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="pond-dock-actions">
+              <button
+                type="button"
+                className={`pond-action-primary${selectedCurrent || selectedClosed ? ' pond-action-primary--soft' : ''}`}
+                disabled={!ready || saving || selectedFuture}
+                onClick={handlePrimaryAction}
+              >
+                {primaryLabel}
+              </button>
+              <button
+                type="button"
+                className="pond-action-secondary"
+                disabled={!ready}
+                aria-expanded={drawer === 'daily'}
+                onClick={() => setDrawer(cur => (cur === 'daily' ? null : 'daily'))}
+              >
+                <Droplet size={15} />
+                {hasDailyLog ? '已记症状' : '记症状'}
+              </button>
+            </div>
+          )}
         </div>
       </div>
-
-      {historyOpen && (
-        <PeriodHistory
-          data={data}
-          error={error}
-          saving={saving}
-          onRetry={() => void retry()}
-          onEdit={entry => {
-            setHistoryOpen(false);
-            setEditing(entry);
-          }}
-          onRemove={id => {
-            void update(d => ({ ...d, periods: d.periods.filter(p => p.id !== id) }));
-          }}
-          onClose={() => setHistoryOpen(false)}
-        />
-      )}
-
-      {editing && (
-        <PeriodEditor
-          entry={editing}
-          data={data}
-          today={today}
-          onSave={async next => {
-            const ok = await update(d => ({
-              ...d,
-              periods: [...d.periods.filter(p => p.id !== next.id), next],
-            }));
-            if (ok) {
-              clearPeriodDraft(`editor-${next.id}`);
-              setEditing(undefined);
-            }
-            return ok;
-          }}
-          onClose={() => setEditing(undefined)}
-        />
-      )}
-
-      {settingsOpen && (
-        <PeriodSettings
-          data={data}
-          today={today}
-          onSave={async next => {
-            const ok = await update(d => ({ ...d, settings: next }));
-            if (ok) {
-              clearPeriodDraft('settings');
-              setSettingsOpen(false);
-            }
-            return ok;
-          }}
-          onClose={() => setSettingsOpen(false)}
-        />
-      )}
-
-      {cancelTarget && (
-        <Modal title="撤销这次经期开始？" onClose={() => setCancelTarget(undefined)} className="period-dialog">
-          <p>将移除 {shortDate(cancelTarget.start)} 开始的本次经期记录，该日期的流量与症状日记会保留。</p>
-          <footer className="modal-actions">
-            <Button variant="soft" onClick={() => setCancelTarget(undefined)}>保留</Button>
-            <Button
-              variant="danger"
-              onClick={() => {
-                if (writePeriod(cancelTarget, 'cancel') && quickUndo.id === cancelTarget.id) {
-                  setQuickUndo({});
-                }
-                setCancelTarget(undefined);
-              }}
-            >
-              确认撤销
-            </Button>
-          </footer>
-        </Modal>
-      )}
     </section>
   );
 }

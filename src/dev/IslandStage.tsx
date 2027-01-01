@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, Droplet, Gift, CloudSun } from 'lucide-react';
+import { CloudSun, Droplet, Gift } from 'lucide-react';
 import type { WorldSummary, WorldZone } from '../world/types';
 import { World25dStage } from '../world/World25dStage';
 import { islandSignals, type IslandSignals } from './islandSignals';
@@ -17,10 +17,12 @@ type Stage = Window & {
 type Props = {
   summary: WorldSummary;
   receded: boolean;
+  hasSettingsAlert?: boolean;
+  onOpenSettings?: () => void;
   onSelectZone: (zone: WorldZone, journal?: Journal, pond?: PondBridge) => void;
 };
 
-export default function IslandStage({ summary, receded, onSelectZone }: Props) {
+export default function IslandStage({ summary, receded, hasSettingsAlert = false, onOpenSettings, onSelectZone }: Props) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [stage, setStage] = useState<Stage>();
   const [editing, setEditing] = useState(false);
@@ -61,6 +63,7 @@ export default function IslandStage({ summary, receded, onSelectZone }: Props) {
         stage?.document.getElementById('gear')?.click();
       }}>
         <CloudSun size={17} /> 岛上时光
+        {hasSettingsAlert && <span className="island-alert-dot" aria-hidden="true" />}
       </button>
     </div>
     {slot && createPortal(<>
@@ -68,11 +71,32 @@ export default function IslandStage({ summary, receded, onSelectZone }: Props) {
         <input type="checkbox" checked={allowPeriod} onChange={e => setAllowPeriod(e.target.checked)} />
       </label>
       <small>开启后，今天有实际经期记录时，池水会呈现珠光。旁人可能看到，关闭即恢复。</small>
+      {onOpenSettings && (
+        <button
+          type="button"
+          style={{
+            marginTop: 10,
+            width: '100%',
+            padding: '10px 14px',
+            borderRadius: 16,
+            border: '1px solid #bfd3cc',
+            background: '#edf6f2',
+            color: '#25443a',
+            fontSize: 14,
+            fontWeight: 600,
+            cursor: 'pointer',
+          }}
+          onClick={() => {
+            stage?.document.querySelector('dialog')?.close();
+            setEditing(false);
+            onOpenSettings();
+          }}
+        >
+          账号同步与数据备份 ↗
+        </button>
+      )}
     </>, slot)}
     <nav aria-label="云岛功能">
-      <button type="button" onClick={() => onSelectZone('todo', stage?.cozyJournal)}>
-        <BookOpen />待办 <small>{summary.todo.done}/{summary.todo.total}</small>
-      </button>
       <button type="button" onClick={() => onSelectZone('period', undefined, stage?.cozyPond)}><Droplet />生理期</button>
       <button type="button" onClick={() => onSelectZone('anniversary')}><Gift />纪念日</button>
     </nav>

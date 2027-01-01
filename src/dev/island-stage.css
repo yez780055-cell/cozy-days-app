@@ -1,10 +1,12 @@
 .island-trial {position:absolute;inset:0;background:linear-gradient(#93bdf0,#f6e7da);color:#283e56}
 .island-trial iframe {position:absolute;inset:0;border:0;width:100%;height:100%}
-.island-trial-tools,.island-trial nav {display:flex;align-items:center;position:absolute;left:4%;right:4%;gap:6px}
-.island-trial-tools {top:calc(74px + env(safe-area-inset-top));flex-wrap:wrap;justify-content:space-between}
+.island-trial-tools,.island-trial nav {display:flex;align-items:center;position:absolute;gap:6px}
+.island-trial-tools {top:calc(16px + env(safe-area-inset-top));right:4%;justify-content:flex-end;z-index:12}
+.island-trial nav {left:4%;right:4%}
 .island-trial-tools button,.island-trial nav {background:#f6fbffda;backdrop-filter:blur(14px);border:1px solid #ffffffb0;border-radius:26px;box-shadow:0 3px 14px #18365a0d}
-.island-trial button {display:flex;align-items:center;justify-content:center;color:inherit;gap:5px;min-height:44px;cursor:pointer}
-.island-trial-tools button {padding:0 10px;font-size:12px}
+.island-trial button {display:flex;align-items:center;justify-content:center;color:inherit;gap:5px;min-height:44px;cursor:pointer;position:relative}
+.island-trial-tools button {padding:0 14px;font-size:13px;font-weight:500}
+.island-alert-dot {width:7px;height:7px;border-radius:50%;background:#cf6363;display:inline-block}
 .island-trial nav {bottom:calc(4% + env(safe-area-inset-bottom));padding:4px;gap:0}
 .island-trial nav button {flex:1;background:none;border:0;font-size:14px;padding:0}
 .island-trial nav svg {width:17px;stroke-width:1.6}

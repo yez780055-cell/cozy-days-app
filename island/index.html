@@ -26,8 +26,6 @@ canvas{z-index:1}
 #shade:after{content:"";position:absolute;inset:0;background:linear-gradient(#051531,#1c3764 47%,#42608c99);opacity:var(--night)}
 #stars em{position:absolute;aspect-ratio:1;border-radius:50%;background:white;box-shadow:0 0 5px #c4dcff}
 #sun{position:absolute;transform:translate(-50%,-50%);width:32%;aspect-ratio:1;background:radial-gradient(closest-side,#fff 8%,#fffcbded 12%,#ffdc7588 26%,#ffe89124 58%,transparent);pointer-events:none}
-#sun:not(.moon) canvas{display:none}
-#sun.moon{background:radial-gradient(closest-side,#e5faff92 16%,#c5ddff42 45%,transparent)}
 #stars em:nth-child(3n){opacity:var(--spark)!important}
 #lowCloud{inset:64% -22% -15%;background:radial-gradient(ellipse 30% 22% at 20% 56%,#fff,transparent),radial-gradient(ellipse 40% 24% at 74% 41%,#edf6ff,transparent);filter:url(#cloudNoise) blur(4px);mask-image:linear-gradient(transparent,#000 42%)}
 #glow{z-index:2;background:white}
@@ -85,7 +83,7 @@ main.detail #gear{background:#ffffffab;border-radius:50%}
 <label>季节<select id="season"><option>春天</option><option>夏天</option><option>秋天</option><option>冬天</option></select></label>
 <label>环境音<input id="sound" type="checkbox"></label>
 <label>音量<input id="volume" type="range" min="0" max="100" value="38"></label><small id="soundStatus" role="status"></small>
-<label>月相<select id="moonPhase"><option>跟随今天</option><option>新月</option><option>上弦月</option><option>满月</option><option>下弦月</option></select></label>
+<label>月相<select id="moonPhase"><option>跟随今天</option><option>新月</option><option>上弦月</option><option>满月</option><option>下弦月</option><option>蛾眉月</option><option>盈凸月</option><option>亏凸月</option><option>残月</option></select></label>
 <label>节气<select id="term"><option>随季节</option><option>跟随今天</option></select></label>
 <label>奇遇<select id="event"><option>自然发生</option><option>预览雨后彩虹</option><option>预览流星</option><option>预览冬夜极光</option><option>预览候鸟迁徙</option><option>关闭</option></select></label>
 <label>时刻 <output for="hour"></output><input type="range" min="0" max="23.75" step=".25" value="9" id="hour"></label>

@@ -1,7 +1,7 @@
 import {chromium} from 'playwright'
 import {mkdirSync,readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-const dir='artifacts/E12'
+const dir=process.env.CAPTURE_DIR||'artifacts/E12'
 mkdirSync(dir,{recursive:true})
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--enable-unsafe-swiftshader']})
 try{
@@ -22,7 +22,7 @@ try{
   assert(await page.evaluate(()=>!q('sound').checked&&!window.audio))
   let now=100
   for(const [name,f,m=0,h=10] of [['cave',13],['web',15,0,6.75],['garden',12],['full',0,3],['pool',14,3],['wax',0,2],
-    ['wane',0,4],['dark',0,1],['home',0],['leaf',9],['path',3],['shore',2]]){
+    ['wane',0,4],['crescent',0,5],['waning',0,8],['waxPool',14,2],['gibbous',0,6],['late',0,7],['dark',0,1],['home',0],['leaf',9],['path',3],['shore',2]]){
     if(process.env.SHOTS&&!process.env.SHOTS.split(',').includes(name))continue
     await page.evaluate(([f,m,h,now])=>{
       q('pause').checked=true

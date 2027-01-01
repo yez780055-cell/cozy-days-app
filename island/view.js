@@ -88,6 +88,7 @@ function followDate(d){
   setStage(index,fraction)
 }
 const sound=soundscape(camera,controls,model,pause),dripping=seepage(scene,model),silk=web(scene,model)
+const phasePresets=[null,0,.25,.5,.75,.125,.375,.625,.875]
 const moonPhase=$('#moonPhase')
 moonPhase.onchange=()=>{
   manual()
@@ -250,7 +251,7 @@ function draw(delta,now=0){
   storm+=(Number(weather.value==='雷阵雨')-storm)*amount
   u.clockTime.value=t
   u.wind.value.fromArray(windState(t))
-  u.phaseAngle.value=moonPhase.selectedIndex?(moonPhase.selectedIndex-1)/4:lunarPhase(today*86400000+43200000)
+  u.phaseAngle.value=phasePresets[moonPhase.selectedIndex]??lunarPhase(today*86400000+43200000)
   u.macro.value=quality.value==='eco'?0:T.MathUtils.smoothstep(camera.zoom,1.52,3.6)
   light(t,sunHour(hour,phenology.hours),haze,storm,reduced.matches,pause.checked)
   // Entering winter supplies an initial snowpack. A warm spell can then

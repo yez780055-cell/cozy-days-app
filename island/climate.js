@@ -8,7 +8,8 @@ import * as T from 'three'
 const common = `
 uniform float clockTime, windPower, rain, snow, overcast, runoff;
 uniform vec4 seasons;
-uniform float phaseAngle,moonlight,macro;
+uniform vec3 lunarDirection;
+uniform float moonlight,macro;
 uniform vec3 growthScale;
 uniform float cold,daylight,wet,dew,pack,iceCover;
 uniform vec3 sunDir,skyTint;
@@ -143,7 +144,7 @@ const colors={
   `,
 }
 export function climate(model){
-  const uniforms={phaseAngle:{value:0},moonlight:{value:0},macro:{value:0},growthScale:{value:new T.Vector3(1,1,1)},daylight:{value:1},cold:{value:0},sunDir:{value:new T.Vector3(-.5,.7,-.5)},skyTint:{value:new T.Color(0xaaddff)},wind:{value:new T.Vector3(1,0,1)},reflected:{value:null},mirrorVP:{value:new T.Matrix4()},runoff:{value:0},seasons:{value:new T.Vector4(1,0,0,0)}}
+  const uniforms={lunarDirection:{value:new T.Vector3()},phaseAngle:{value:0},moonlight:{value:0},macro:{value:0},growthScale:{value:new T.Vector3(1,1,1)},daylight:{value:1},cold:{value:0},sunDir:{value:new T.Vector3(-.5,.7,-.5)},skyTint:{value:new T.Color(0xaaddff)},wind:{value:new T.Vector3(1,0,1)},reflected:{value:null},mirrorVP:{value:new T.Matrix4()},runoff:{value:0},seasons:{value:new T.Vector4(1,0,0,0)}}
   const impacts=impactBuffer()
   uniforms.hasHits={value:false}
   uniforms.hits={value:impacts.hits}

@@ -1,4 +1,4 @@
-import {illumination,moonFace} from './moon.js'
+import {illumination,moonBody} from './moon.js'
 import * as T from 'three'
 
 // cloud cover %, visibility km, °C, precipitation %, phase, wind
@@ -42,7 +42,7 @@ export function atmosphere(main,scene,camera,controls,key,fill,ambient,u){
   const fog=new T.Fog(0xcedaee,1500,5000)
   scene.fog=fog
   const sky=$('sky'),mist=$('mist'),shade=$('shade'),sun=$('sun'),stars=$('stars')
-  const paint=moonFace(sun)
+  const lunar=moonBody(scene,camera,u.lunarDirection)
   const warm=new T.Color(0xffa168),noon=new T.Color(0xfff3d4),moon=new T.Color(0x86aaff)
   const air=new T.Color(),pos=new T.Vector3()
   for(let i=1;i<=125;i++){
@@ -94,15 +94,14 @@ export function atmosphere(main,scene,camera,controls,key,fill,ambient,u){
     pos.copy(key.position).setLength(392)
     pos.y+=88
     pos.project(camera)
-    if(night>.5){
-      paint(phase)
-      pos.x=.43-.42*x+.19*parallax
-      pos.y=.58-.28*(1-Math.abs(y))
-    }
+    const transmission=(1-cloud)**1.5*(1-haze)*smooth(Math.abs(y),.04,.18)
+    const mx=.43-.42*x+.19*parallax,my=.58-.28*(1-Math.abs(y))
+    lunar(mx,my,phase,night*passing*transmission,.52+.16*parallax+.08*x)
+    stars.style.maskImage=night*lit>.001?
+      'radial-gradient(circle at '+(50+mx*50)+'% '+(50-my*50)+'%,transparent 4.45cqw,black 4.9cqw)':'none'
     sun.style.left=(50+pos.x*50)+'%'
     sun.style.top=(50-pos.y*50)+'%'
-    sun.style.opacity=(night>.5?passing*Math.min(1,lit*6):1)*(1-cloud)**1.5*(1-haze)*smooth(Math.abs(y),.04,.18)
-    sun.classList.toggle('moon',night>.5)
+    sun.style.opacity=daylight*transmission
     $('glow').style.opacity=flash*.21
   }
 }

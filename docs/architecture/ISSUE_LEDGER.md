@@ -215,3 +215,8 @@
 - island/ 下的 explore.test.mjs、nature.test.mjs、quality.test.mjs、inspection.test.mjs、measure.mjs 通过。覆盖八种相位面积、两个参考日期、旋转及缩放声像、十次滴水、岩层接缝、三档索引及草尖四档风场。静态主岛精细、均衡、节能档分别为 901365、621031、585113 面。均衡较上轮增加约 5%，不等于帧时间变化。
 - build.mjs 构建。设置 CHROMIUM_PATH=/usr/bin/chromium，explore.check.mjs 采集 12 张 360 × 640 样图，检查默认静音、六路声像及暂停增益。quality.check.mjs 通过三档切换、暂停恢复、减少动态与窄屏设置检查。listen.mjs 用相同声音引擎离线渲染 16 秒 24 kHz 双声道，峰值 0.078。explore.gallery.mjs 生成内嵌试听的图册。证据在本机 artifacts/E12、CozyDays-E9-E12.html、CozyDays-E9-E12-Gallery.html、CozyDays-Island.wav，未入库。
 - 声音采用程序合成，月相按平均朔望月估计，星位及倒影为视觉近似。手机帧率、发热、耗电与实际听感待验证。下一批候选 E13 生活物件，沿用首页留白要求。
+
+## 云岛 E12 月面修订
+- 基于 `42d5934`。用户指出旧版弦月像贴纸。移除二维月盘和固定深色暗面，用 Three.js 球面网格、程序起伏、法线光照及偏向亮面的柔光绘制。月盘遮住后方星点，水面采用相同的入射光方向与独立水波。新增四种中间相位，保持旧预设顺序。
+- 运行 island/ 下的 moon.test.mjs、explore.test.mjs、build.mjs，使用 `CAPTURE_DIR=artifacts/Moon SHOTS=wax,wane,crescent,waning,full,pool,waxPool,gibbous,late,dark CHROMIUM_PATH=/usr/bin/chromium node island/explore.check.mjs`。八种月相、四档缩放、两个参考日期、晴夜十张截图与音频回归通过。moon.gallery.mjs 对照上轮 artifacts/E12 截图，生成 CozyDays-Moon-Gallery.html。动态版 CozyDays-Moon.html 位于 artifacts/，均未入库。
+- 亮面倾角、位置及水面反射为视觉模拟，无精确天文定位。独立预览之外未改动正式首页，真机复核仍待进行。

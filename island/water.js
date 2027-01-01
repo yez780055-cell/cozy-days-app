@@ -230,9 +230,11 @@ const poolFragment=`
     vec2 disc=(p-vec2(226.+27.*sunDir.x-29.*eye.x,4.-29.*eye.z))/vec2(20.,29.);
     disc+=vec2(c*.04,slope*.21);
     float edgeMoon=1.-smoothstep(.88,1.05,length(disc));
-    float lit=disc.x*sin(phaseAngle*6.283185)-sqrt(max(0.,1.-dot(disc,disc)))*cos(phaseAngle*6.283185);
-    float shine=edgeMoon*smoothstep(-.035,.04,lit)+.23*exp(-dot(disc,disc)*.5);
-    totalEmissiveRadiance+=vec3(.88,.95,1.)*moonlight*shine*(1.-ice);
+    float lit=dot(lunarDirection,vec3(disc,sqrt(max(0.,1.-dot(disc,disc)))));
+    float shine=edgeMoon*smoothstep(-.07,.27,lit)*(.5+.5*max(0.,lit));
+    vec2 halo=disc-lunarDirection.xy*.48;
+    shine+=.19*exp(-dot(halo,halo)*.65);
+    totalEmissiveRadiance+=vec3(.88,.95,1.)*sqrt(moonlight)*shine*(1.-ice);
   }
   if(macro>0.){
     vec2 dust=p*.13+vec2(.09*sin(t*.5),-.061*t);
